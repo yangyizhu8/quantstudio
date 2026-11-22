@@ -29,5 +29,6 @@
 - 原③：前置＝副本工作树干净（他线在途改动须协调后清理）。
 - 新③：前置＝**入站路径 ∩ 在途路径 = ∅**（机检＋在途清单快照留痕）。
 - 裁定背景：339 笔批量窗（11-10→11-23）推送后同步门被 129 个在途文件阻塞；实测仅 11 件与入站真交集（逐位比对 0 冗余），`git merge-tree` 干跑证实已提交层零冲突可自动合并。原全净口径要求 129 件多线协调，而保护对象＝merge 零触碰在途文件——零交集即等效保护。用户 2026-11-23 会话原话「批准」。
-- 执行细则：跑门时机检＝`git diff --name-only HEAD..origin/main` ∩ `git status --porcelain` 清单；交集清单随台账落盘留痕；交集非空 ⇒ 仍按原口径协调收口后再跑。
+- 执行细则（**2026-11-23 U4 用户裁定修正**：机检口径改 base→theirs）：跑门时机检＝`git diff --name-only $(git merge-base HEAD origin/main)..origin/main` ∩ `git status --porcelain` 清单——即 **merge 真实写入面**（base→theirs 改动的路径 merge 才会写）；交集清单随台账落盘留痕；交集非空 ⇒ 仍按原口径协调收口后再跑。
+- U4 修正依据（B87-U1 案·节点9 发现/ZCode 复核）：两点差分 `HEAD..origin/main` 会把**副本独有路径**（origin/main 自 merge-base 即不存在，如 trading-runtime/）误计入"入站"——B87-U1 六 Rust M 属此形（入站侧零改动，两点口径过计）；base→theirs 口径实测交集=0，与"merge 零触碰在途件"保护意图严格一致。用户 2026-11-23 原话「U1~U4 均照准（甲）」。
 - 常驻版同步：AGENTS.md v2.5（31,987B，四查全绿）。
