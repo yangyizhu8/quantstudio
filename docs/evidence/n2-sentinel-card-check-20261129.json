@@ -1,0 +1,27 @@
+{
+  "card": "D:\\miniQMT策略实盘\\QuantStudio\\docs\\handoff\\task-cards\\node2\\N2-SENTINEL-DAILY-r1.md",
+  "card_bytes": 23009,
+  "card_sha256": "7698913ceae92bb778027d3be7c3a62c5674813d95cae97893815d19061aea6a",
+  "schema_sha256": "4528e2bc80396d05d4fc45172d63b3bb6e7e41874922daa2e6f8bca2fd02aaeb",
+  "checked_at": "2026-11-29T15:51:26+08:00",
+  "findings": [
+    {
+      "code": "DECISION_PENDING",
+      "severity": "info",
+      "pointer": "/decisions_needed/0",
+      "detail": "'N2-R35-SENTINEL-OVERLAP' is not in the ledger yet (awaiting a ruling)"
+    },
+    {
+      "code": "DECISION_PENDING",
+      "severity": "info",
+      "pointer": "/decisions_needed/1",
+      "detail": "'N2-R35-CARD-ID-NAMING' is not in the ledger yet (awaiting a ruling)"
+    }
+  ],
+  "result": "WARN",
+  "summary": {
+    "error": 0,
+    "warn": 0,
+    "info": 2
+  }
+}

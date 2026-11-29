@@ -3,14 +3,22 @@
   "card_schema_version": 1,
   "card_id": "N2-SENTINEL-DAILY",
   "card_kind": "mainline",
-  "revision": 1,
-  "supersedes": null,
-  "change_reason": "首版候选卡。依据 round34 统一原文（uniform-instruction.md，2329 B / sha256 759c5ae8c8a58abf8348fe2842a527c37e3376619c5089e55c755288414ffa1a）建卡。本席经实测确认有独立主线：每日 20:30 哨兵六步巡检自 11-17 起连续 9 天，每次以 docs/evidence/daemon-supply-risk-20261116.md 增量续写（73/117/144 insertions，blob 由 258737f8 演进至 5454db93）；11-26 起 git 零提交、断档 4 天；11-25 件内三项框架级缺陷与 1.4 线 EOL expired 均未闭环。卡在总调度审核登记前为候选，不改变现行任何指示、权限或图态。",
-  "owner": {
-    "node": "节点2｜客户运维会话1"
+  "revision": 2,
+  "supersedes": {
+    "revision": 1,
+    "artifact": {
+      "path": "docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md",
+      "sha256": "1f6530b5112ce6d64f3f6a2c6d523713f5e3c18c79ecb43cf00529430d52eb18"
+    }
   },
-  "collaborators": [],
-  "reviewer": "ZCode 独立复核；Codex 总调度采纳",
+  "change_reason": "r2 按 N2.R35.task-card-correction 纠正（依据 dispatch-138-139-followup-20261129/R34-all-node-reconciliation.md，7519 B / sha256 6e512055977d59e1a7781ed4dba142ab0269ac33a75d6086e08ddda5d6262ce6）。三处实质纠正：①职责重叠——诚实认定本卡六步与节点4 N4-SENTINEL-SIX-STEP 高度重叠（同一产物 eol-review-reminder.md、同一批脚本、同一六步对象），故本卡降级为「重叠待裁的候选」，不再自称独立主线；②null 逐字段登记 pending——原卡 9 处 null 未登记、3 处 pending 指针悬空（指向非 null 对象），全部按检查器要求修正；③card_id 与 line_ref 保留但新增与节点4 的分工裁定请求。前像 r0 保留于同目录。",
+  "owner": {
+    "node": "客户运维会话1"
+  },
+  "collaborators": [
+    "客户专属总运维会话"
+  ],
+  "reviewer": "Codex",
   "line_ref": "G9-SENTINEL",
   "permission_level": "L1",
   "artifact": {
@@ -20,530 +28,437 @@
   },
   "pending": [
     {
-      "pointer": "/steps/0",
-      "missing": "11-26/11-27/11-28 三日哨兵六步缺失原因未知：是守护未触发、会话未调度、还是执行但未落盘。daemon 侧到 11-25 仍常驻（rc=0x800710E0 实例已在运行），故非 daemon 停止所致。需三日调度记录与守护触发回执。",
+      "pointer": "/eta",
+      "missing": "完成时间不可估：依赖总调度提供 11-26/11-27/11-28 三日调度记录，以及本卡与节点4 哨兵卡的分工裁定；两项均未到位。",
       "request_from": "总调度（Codex）"
     },
     {
-      "pointer": "/root_cause/statement",
-      "missing": "分钟表 success_count=74 假绿灯的代码级根因未定位：写入路径为何把 0 rows (skip) 计为 success。建卡轮禁止改码与代码检索，故 root_cause.status 记为假设。",
-      "request_from": "本席下轮自查（无需外部）"
+      "pointer": "/rollback/point",
+      "missing": "无待回退改动：本卡全部步骤为只读或纯追加，尚未产生任何变更，故无回退点可指。",
+      "request_from": "客户运维会话1（自证，无需外部）"
     },
     {
-      "pointer": "/blockers/0",
-      "missing": "duckdb 1.4 线 EOL 复核的 owner 已连续 8 天未知；提醒件 docs/evidence/eol-review-reminder.md（872 B / sha256 1d4296fbf2803532e31ae93e4dd82a6acff39aaac3e7a10d37fddf564c314f63）status 仍为 open。按 specs/002-duckdb-1.5-upgrade/spec.md#FR-010 须由总调度指定 owner。",
+      "pointer": "/rollback/verified_at",
+      "missing": "同上：回退点不存在，其可用性验证时刻亦无从产生。",
+      "request_from": "客户运维会话1（自证，无需外部）"
+    },
+    {
+      "pointer": "/blockers/0/due_at",
+      "missing": "该阻塞无硬期限：1.4 线 EOL 复核 owner 自 2026-11-21 20:31 起未知，属持续挂起而非到期事项，故不设 due_at。",
       "request_from": "总调度（Codex）"
     },
     {
-      "pointer": "/card_id",
-      "missing": "card_id 取 N2-SENTINEL-DAILY 系自拟语义名，是否须改用 task-registry 中的正式线号（如 M4.T041 形式）未裁。",
-      "request_from": "总调度（Codex）"
-    },
-    {
-      "pointer": "/steps/4",
-      "missing": "F-1 若确认为代码缺陷，修复属 L2（改框架层写入器 success 判定），须另立子卡并取用户⑤明示授权；本卡 permission_level 仅 L1，不含改码。",
-      "request_from": "用户（经总调度呈裁）"
+      "pointer": "/steps/0/decision_keys",
+      "missing": "S1 为 L0 只读取证步，不依赖任何裁定，故 decision_keys 显式记 null；按检查器要求登记于此。",
+      "request_from": "客户运维会话1（自证，无需外部）"
     }
   ],
-  "symptom": "每日 20:30 哨兵六步巡检线自 11-17 起连续运行 9 天，11-26 起中断 4 天（截至 2026-11-29 03:26+08:00 无 git 提交，亦无哨兵落盘件）；中断前最后一份（11-25）自报三项框架级缺陷未闭环，其中 F-1「分钟表任务计为 success 但实际写入 0 rows (skip)」致 success_count=74 为假绿灯——stock_minutes 11-25 批次 658/658 全 skip、etf_minutes 288/288 全 skip；同时 duckdb 1.4 线已 expired 第 11 天、复核 owner 未知第 8 天、gate 未解除。",
-  "impact_scope": "仅本席巡检线与只读观测面：账本续写、哨兵六步读数采集、只读库查询。不触及库写入（无 DML/回填）、daemon 停启接管、schema 变更、生产链路、他线产物、图态文件。F-1 代码修复不在本卡执行范围。",
-  "trigger": "round34 派块 N2.R34.task-card-draft（block_id 0bf8e08e775fc3e6，ACTIONABLE，basis = uniform-instruction.md）；同时 11-26 起 4 日断档本身构成该主线异常信号，须在卡内登记为待归因项。",
+  "symptom": "本席曾按「每日 20:30 哨兵六步连续 9 天（11-17~11-25，git 提交 cca545a2 至 ab305760）、11-26 起断档 4 天」主张独立主线并建卡，但 R35 纠正后核查发现：节点4 客户专属总运维会话已建 N4-SENTINEL-SIX-STEP-r1.md（32709 B / sha256 6bae8b8f…），覆盖同一六步对象、同一产物 eol-review-reminder.md、同一批脚本（check_passthrough_pk.py、check_duckdb_eol_guard.py）。故本席该主张的独立性不成立，R34 对账「预期 0、候选 1」的 0 有事实依据。",
+  "impact_scope": "仅本席账本 docs/evidence/daemon-supply-risk-20261116.md 的续写与本卡自身。不触及库写入、daemon 停启、schema 变更、节点4 产物、他线产物与图态文件。",
+  "trigger": "round35 派块 N2.R35.task-card-correction（block_id 41c8cd2f850229a5，ACTIONABLE），纠正基准为 R34-all-node-reconciliation.md；同时 round34 原块 0bf8e08e775fc3e6 仅作关联保留，不重复执行。",
   "modules": [
-    "哨兵六步巡检流程（每日 20:30 固定轮）",
-    "docs/evidence/daemon-supply-risk-20261116.md（累计观测账本）",
-    "scripts/check_duckdb_eol_guard.py（EOL 守护，提醒件产出方）",
-    "scripts/check_daemon_alive.ps1（daemon 存活观测）",
-    "data/quantstudio.db 只读（分钟表 skip 计数、qfq_aux blocked 计数）",
-    "data/logs/daemon.log 与 daemon stderr 日件（日志观测面）",
-    "Windows 计划任务 QS_DaemonForever（调度器 rc 观测）"
+    "docs/evidence/daemon-supply-risk-20261116.md（本席累计观测账本）",
+    "节点4 N4-SENTINEL-SIX-STEP-r1.md（重叠对象，只读比对）",
+    "docs/handoff/dispatch/session-name-registry.md（名册规范名核对）"
   ],
   "findings": [
     {
-      "statement": "哨兵主线确实存在且连续运行 9 天：11-17 至 11-25 共 9 笔哨兵提交，账本为增量续写而非空提交（每次 --stat 显示 73/117/144 insertions，blob 由 258737f8 演进至 5454db93）。",
+      "statement": "本席六步主张与节点4 已有卡高度重叠：节点4 卡 S1-S6 分别为 daemon 存活核验、日志四判据、A9b/A7 补验、F4 PK 守卫、QFQ 节奏、EOL 到期复核，与本席原卡六步为同一对象；且节点4 卡的 artifact 为 N4 定义回读件、S6 产出 eol-review-reminder.md，与本席引用同一文件。故本席卡不构成独立主线。",
       "evidence": [
         {
-          "type": "query",
-          "source": "git 主仓 main",
-          "query": "git log -30 --format='%h|%ad|%s' --date=format:'%Y-%m-%d %H:%M' | grep 哨兵",
-          "observed_at": "2026-11-29T03:26:00+08:00",
-          "input_watermark": "HEAD=ab305760",
-          "result": "命中 9 笔：cca545a2(11-17 20:32)/bb7f78e4(11-18 20:31)/33d7b11c(11-19 20:34)/589b1996(11-20 20:31)/99650f4d(11-21 20:31)/d1f5314b(11-22 20:33)/b0490636(11-23 20:33)/2901b08b(11-24 20:32)/ab305760(11-25 20:34)"
+          "type": "file",
+          "path": "docs/handoff/task-cards/node4/_prev-r1/N4-SENTINEL-SIX-STEP-r1.md",
+          "sha256": "6bae8b8fc78abf11d27821b287ccc27a6a25dd25dd3d38ee579037e3cf1907de",
+          "locator": "卡头 steps[0..5]（S1-S6）与 artifact、modules"
         },
         {
+          "type": "file",
+          "path": "docs/handoff/dispatch/session-name-registry.md",
+          "sha256": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873",
+          "locator": "L11 节点2 客户运维会话1；L13 节点4 客户专属总运维会话（与运维1/2 分立）"
+        }
+      ]
+    },
+    {
+      "statement": "本席确有连续 9 日的账本续写事实，但该事实证明的是「账本在记」，不等于「该记账职责独立于节点4」。11-17 至 11-25 共 9 笔提交，账本 insertions 73/117/144 递增，blob 由 258737f8 演进至 5454db93。",
+      "evidence": [
+        {
           "type": "query",
           "source": "git 主仓 main",
-          "query": "git rev-parse '589b1996:docs/evidence/daemon-supply-risk-20261116.md' 与 'ab305760:...' 对比",
-          "observed_at": "2026-11-29T03:30:00+08:00",
-          "input_watermark": "HEAD=ab305760",
-          "result": "11-20 blob=258737f8a286f9578ed65b71e90368ec71dcf2be；11-25 blob=5454db937f7f58b7dd1a8861b9c294a605d84e7d；两者不同 ⇒ 非重复提交"
-        }
-      ]
-    },
-    {
-      "statement": "11-26 起断档 4 天：git log --since='2026-11-25 21:00' 返回空，且 docs/evidence 下 11-26 起无任何哨兵类新文件。",
-      "evidence": [
-        {
-          "type": "query",
-          "source": "git 主仓 main",
-          "query": "git log --since='2026-11-25 21:00' --format='%h|%ad|%an|%s' --date=format:'%Y-%m-%d %H:%M'",
-          "observed_at": "2026-11-29T03:26:00+08:00",
-          "input_watermark": "HEAD=ab305760",
-          "result": "返回空 ⇒ 11-26 至 11-29 无任何提交"
-        },
-        {
-          "type": "query",
-          "source": "文件系统 docs/evidence",
-          "query": "Get-ChildItem docs/evidence -File | Where-Object LastWriteTime -ge 2026-11-26",
-          "observed_at": "2026-11-29T03:28:00+08:00",
-          "input_watermark": "目录 mtime=2026-11-28 20:31",
-          "result": "仅 3 件与哨兵无关：eol-review-reminder.md(11-28 20:31)、ops-warn-log-20261113.md(11-27 23:46)、a4-freeze-receipt-node1-20261122.json(11-27 21:30)"
-        }
-      ]
-    },
-    {
-      "statement": "断档不是 daemon 停止所致：11-25 读数显示 QS_DaemonForever NextRun=11/26 00:30、LastRun=11/25 18:30:02、rc=2147946720(0x800710E0 REQUEST_REFUSED 实例已在运行)，符合常驻预期。",
-      "evidence": [
-        {
-          "type": "file",
-          "path": "docs/evidence/daemon-supply-risk-20261116.md",
-          "sha256": "738b30ebb042f02eca5f1e323c160ab7852030c5d83cdbcdeea9b1da52d39970",
-          "locator": "§39.7 调度器表"
-        }
-      ]
-    },
-    {
-      "statement": "F-1 假绿灯未闭环：stock_minutes 11-25 批次 658/658 全为 0 rows (skip)、etf_minutes 288/288 全 skip，而 success_count=74。",
-      "evidence": [
-        {
-          "type": "file",
-          "path": "docs/evidence/daemon-supply-risk-20261116.md",
-          "sha256": "738b30ebb042f02eca5f1e323c160ab7852030c5d83cdbcdeea9b1da52d39970",
-          "locator": "§39.8 表 F-1 行"
-        }
-      ]
-    },
-    {
-      "statement": "duckdb 1.4 线 EOL 已过期未复核：提醒件 status=open，EOL 2026-11-17，owner 未知第 8 天，gate 未解除。",
-      "evidence": [
-        {
-          "type": "file",
-          "path": "docs/evidence/eol-review-reminder.md",
-          "sha256": "1d4296fbf2803532e31ae93e4dd82a6acff39aaac3e7a10d37fddf564c314f63",
-          "locator": "front-matter status: open 与版本线表 1.4 行"
-        }
-      ]
-    }
-  ],
-  "goal": {
-    "verifiable_result": "恢复哨兵六步每日 20:30 连续运行，并对 F-1 假绿灯与 1.4 线 EOL 两项未闭环各自给出可核结论或明确交接，使本线巡检账本重回每日一记、逐日可追溯状态。",
-    "acceptance": [
-      {
-        "metric": "哨兵日次连续性",
-        "source": "git log（docs/evidence/daemon-supply-risk-20261116.md 的每日提交）",
-        "threshold": "连续 5 个自然日均有一次提交且该次 insertions >= 1；缺任一日即未达标",
-        "window": "2026-11-29 ~ 2026-12-04"
-      },
-      {
-        "metric": "账本六步齐全度",
-        "source": "每个哨兵日次账本段落的六步小标题（daemon/调度器/分钟表/qfq_aux/EOL/日志）",
-        "threshold": "六步小标题均出现；缺步记未达标",
-        "window": "2026-11-29 ~ 2026-12-04"
-      },
-      {
-        "metric": "F-1 归因完成度",
-        "source": "docs/evidence 下 F-1 证据件是否含 文件:行号 或三条以上反证",
-        "threshold": "二选一达成（落点明确 / 反证充分）",
-        "window": "2026-11-29 ~ 2026-12-06"
-      },
-      {
-        "metric": "EOL 提醒件状态有据变更",
-        "source": "docs/evidence/eol-review-reminder.md 的 status 字段与变更依据件",
-        "threshold": "status 由 open 变为非 open，且伴随复核结论或书面接受风险记录",
-        "window": "2026-11-29 ~ 2026-12-15"
-      }
-    ],
-    "out_of_scope": [
-      "不修 F-1 代码本身（须另立 L2 子卡并取用户授权）",
-      "不动 daemon 生命周期（停/启/接管一律按其占用纪律另声明）",
-      "不做任何库写入、回填、schema 变更",
-      "不处理他线产物与图态文件",
-      "不承诺恢复 11-26/11-27/11-28 三日缺失数据（无法回溯采集，只做归因）"
-    ],
-    "entry_evidence": {
-      "criterion": "建卡依据与本席主线存在性均已取证：派块文件在位、9 笔哨兵提交与账本 blob 演进已实测。",
-      "evidence": [
-        {
-          "type": "file",
-          "path": "docs/handoff/dispatch-rule29-20261129-round34/uniform-instruction.md",
-          "sha256": "759c5ae8c8a58abf8348fe2842a527c37e3376619c5089e55c755288414ffa1a",
-          "locator": "全文"
+          "query": "git log -30 --format='%h|%ad|%s' --date=format:'%Y-%m-%d %H:%M' 并筛含哨兵者",
+          "observed_at": "2026-11-29T15:50:00+08:00",
+          "input_watermark": "HEAD=30c759d0",
+          "result": "命中 9 笔：cca545a2(11-17)/bb7f78e4(11-18)/33d7b11c(11-19)/589b1996(11-20)/99650f4d(11-21)/d1f5314b(11-22)/b0490636(11-23)/2901b08b(11-24)/ab305760(11-25)"
         },
         {
           "type": "query",
           "source": "git 主仓 main",
           "query": "git show --stat ab305760 2901b08b b0490636",
-          "observed_at": "2026-11-29T03:31:00+08:00",
-          "input_watermark": "HEAD=ab305760",
-          "result": "三次均为 1 file changed，insertions 分别为 144/117/73，均指向 daemon-supply-risk-20261116.md"
+          "observed_at": "2026-11-29T15:51:00+08:00",
+          "input_watermark": "HEAD=30c759d0",
+          "result": "三次均 1 file changed，insertions 144/117/73"
+        }
+      ]
+    },
+    {
+      "statement": "11-26 起本席账本断档 4 天：git log --since='2026-11-25 21:00' 返回空。但该断档是否构成「需本席独立补记」的工作，取决于与节点4 的分工裁定；若哨兵职责归节点4，则本席断档不构成缺失。",
+      "evidence": [
+        {
+          "type": "query",
+          "source": "git 主仓 main",
+          "query": "git log --since='2026-11-25 21:00' --format='%h|%ad|%an|%s' --date=format:'%Y-%m-%d %H:%M'",
+          "observed_at": "2026-11-29T15:52:00+08:00",
+          "input_watermark": "HEAD=30c759d0",
+          "result": "返回空串，无任何提交"
+        }
+      ]
+    },
+    {
+      "statement": "原卡（r0，前像）未通过标准检查器 task_card_check.py：16 个 error，其中 9 处 PENDING_UNLISTED_NULL（decision_keys×4、eta、rollback.point、rollback.verified_at、blockers/0.due_at）、3 处 PENDING_DANGLING（/steps/0、/root_cause/statement、/blockers/0 指针未指向 null）、其余为 NULL 关联项。此为本轮纠正的直接依据。",
+      "evidence": [
+        {
+          "type": "file",
+          "path": "docs/handoff/dispatch-zcode-round24-followup-20261128/task-card-check-20261129/task_card_check.py",
+          "sha256": "3d1e1dfe40063e3ba4794fbf2fd92275d952b9a867e4db39fb65f394c777fc94",
+          "locator": "check_card_rules() 的 null_pointers/ DEFINED_EMPTY=（'/supersedes','/line_ref'）判定段"
+        },
+        {
+          "type": "query",
+          "source": "标准检查器 task_card_check.py",
+          "query": "python task_card_check.py --repo-root D:\\miniQMT策略实盘\\QuantStudio docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md",
+          "observed_at": "2026-11-29T15:56:00+08:00",
+          "input_watermark": "r0 前像 sha256=1f6530b5112ce6d6",
+          "result": "exit=1，{error:16, warn:0, info:2}"
+        }
+      ]
+    }
+  ],
+  "goal": {
+    "verifiable_result": "在本卡与节点4 哨兵卡的分工裁定作出前，本卡不作为独立主线条目申报，仅作为「重叠待裁的候选」存在；裁定后按结论二选一落地：并入节点4（本卡撤销为证据件）或由本席承接节点4 未覆盖的部分（明确写出未覆盖项后升正式主线卡）。",
+    "acceptance": [
+      {
+        "metric": "本卡的标准检查器结果",
+        "source": "task_card_check.py 对 docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r1.md 的运行输出",
+        "threshold": "error 数 = 0（info 不计）",
+        "window": "2026-11-29 ~ 2026-11-29"
+      },
+      {
+        "metric": "重叠关系的裁定落位",
+        "source": "decisions_needed 中 N2-R35-SENTINEL-OVERLAP 的裁定结果件",
+        "threshold": "出现明确裁定：并入节点4，或本席承接且写明未覆盖项",
+        "window": "2026-11-29 ~ 2026-12-06"
+      },
+      {
+        "metric": "前像可追溯",
+        "source": "docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md 全文 SHA",
+        "threshold": "等于 1f6530b5112ce6d64f3f6a2c6d523713f5e3c18c79ecb43cf00529430d52eb18",
+        "window": "2026-11-29 ~ 2026-12-06"
+      }
+    ],
+    "out_of_scope": [
+      "不修改节点4 的任何卡或产物",
+      "不执行本卡内任何步骤（本轮仅建卡与纠正）",
+      "不做库写入、不改代码、不启停进程、不发外部消息",
+      "不代节点4 申报其哨兵主线的完成度"
+    ],
+    "entry_evidence": {
+      "criterion": "纠正依据、前像、重叠事实三项均已取证。",
+      "evidence": [
+        {
+          "type": "file",
+          "path": "docs/handoff/dispatch-138-139-followup-20261129/R34-all-node-reconciliation.md",
+          "sha256": "6e512055977d59e1a7781ed4dba142ab0269ac33a75d6086e08ddda5d6262ce6",
+          "locator": "逐席核对表 节点2 行（预期 0、候选 1；独立哨兵责任与节点4重复存在争议）"
+        },
+        {
+          "type": "file",
+          "path": "docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md",
+          "sha256": "1f6530b5112ce6d64f3f6a2c6d523713f5e3c18c79ecb43cf00529430d52eb18",
+          "locator": "全文（r0 前像）"
         }
       ]
     },
     "closure_evidence": {
-      "criterion": "闭环时须有：连续 5 日账本提交记录；F-1 落点或反证证据件；EOL status 变更件。",
+      "criterion": "检查器 error=0 且重叠裁定落位。",
       "evidence": []
     }
   },
   "root_cause": {
     "status": "假设",
-    "statement": "一处根因已定位、三处未证。已定位（11-25 件自记）：F-2 采集轮次空转重入（11-24 单日 23 次、每轮 32 秒、scheduled_date 恒不推进），N-1/N-2 与之同源。未证（一）：F-1 假绿灯疑似写入器 success 判定只看任务返回值而非实际写入行数，0 rows (skip) 被归入成功分支——建卡轮未做代码检索，属待证假设。未证（二）：F-3 日志观测面退化（daemon.log 无日期前缀、stderr 文件名日期与内容不一致）。未证（三）：11-26 起 4 日断档原因未知，候选为守护未触发／会话未调度／执行未落盘／被执行方误删，四者均未证；已排除 daemon 停止。另有 N-3：qfq_aux.db 增长 239MB 但 11-25 仍 120 条全 blocked，aux 写入与重锚成功解耦，未闭环。",
+    "statement": "本卡与节点4 重叠的成因判断：六步哨兵职责在名册层面于节点2 与节点4 分别登记（名册 L11 与 L13），但二者未写明「哨兵六步归谁」的运行边界，仅注明「与运维1/2 分立」；本席据此按自身账本历史主张主线，节点4 亦按同一六步建卡，双方各自取证均自洽。此判断为假设，未经名册/图态持有方确认。",
     "evidence": [
       {
         "type": "file",
-        "path": "docs/evidence/daemon-supply-risk-20261116.md",
-        "sha256": "738b30ebb042f02eca5f1e323c160ab7852030c5d83cdbcdeea9b1da52d39970",
-        "locator": "§39.8 与 §39.9"
+        "path": "docs/handoff/dispatch/session-name-registry.md",
+        "sha256": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873",
+        "locator": "L11 与 L13 的备注列"
       }
     ]
   },
   "steps": [
     {
       "id": "S1",
-      "action": "取证归因：向总调度索取 11-26/11-27/11-28 三日的调度记录与守护触发回执（QS_DaemonForever 计划任务日志、守护脚本输出），判定四日断档属未调度／调度了但失败／执行了但未落盘三者中的哪一种。",
+      "action": "把本卡提交标准检查器 task_card_check.py 取得 error=0 的实测回执，并将回执指纹登记入报告（本轮纠正的自证步骤）。",
       "counts_toward_D": true,
       "depends_on": [],
       "permission_level": "L0",
       "decision_keys": null,
       "authorization_refs": [],
       "evidence": [],
-      "status": "waiting",
-      "next_observable": "总调度回执（含三日调度明细）落盘于 docs/handoff/；或明确回复无可提供记录。"
+      "status": "planned",
+      "next_observable": "检查器输出 error=0 且 exit code=0，回执粘贴于本卡正文第 6 段。"
     },
     {
       "id": "S2",
-      "action": "恢复哨兵六步：在下一个 20:30 轮按既有六步口径采集读数并增量续写账本（仅尾部追加、不改前文），落盘后以精确文件清单提交。",
+      "action": "向总调度提交 N2-R35-SENTINEL-OVERLAP 裁定请求，列明本席与节点4 六步的重叠证据，请求裁定分工。",
       "counts_toward_D": true,
-      "depends_on": ["S1"],
+      "depends_on": [],
       "permission_level": "L1",
-      "decision_keys": null,
+      "decision_keys": [
+        "N2-R35-SENTINEL-OVERLAP"
+      ],
       "authorization_refs": [],
       "evidence": [],
-      "status": "planned",
-      "next_observable": "账本新增一日段落且 git 有对应提交；git log --since 该日可见。"
+      "status": "waiting",
+      "next_observable": "裁定回执落盘，或总调度明示「按节点4 归口、本席撤销」。"
     },
     {
       "id": "S3",
-      "action": "F-1 代码级归因（只读）：检索 quantstudio/pipeline 下分钟表写入路径，定位把 0 rows (skip) 计为 success 的判定分支，产出 文件:行号 与反证测试思路；不修改任何代码。",
+      "action": "按裁定结果落位：若判断入节点4，则把本卡降为证据件并把账本续写指针指向节点4 卡；若判本席承接，则逐条写出节点4 未覆盖项并升正式主线卡（版本号 +1 并说明原因）。",
       "counts_toward_D": true,
-      "depends_on": [],
+      "depends_on": [
+        "S1",
+        "S2"
+      ],
       "permission_level": "L1",
-      "decision_keys": null,
+      "decision_keys": [
+        "N2-R35-SENTINEL-OVERLAP"
+      ],
       "authorization_refs": [],
       "evidence": [],
       "status": "planned",
-      "next_observable": "证据件出现 F-1 落点（文件:行号）条目，或书面判定非代码缺陷并附三条以上反证。"
-    },
-    {
-      "id": "S4",
-      "action": "EOL 线跟进：向总调度索取 1.4 线复核 owner 指定结果；若已指定，按 FR-010 推进复核或在书面接受风险后更新提醒件 status；本步不自行改 status。",
-      "counts_toward_D": true,
-      "depends_on": [],
-      "permission_level": "L1",
-      "decision_keys": null,
-      "authorization_refs": [],
-      "evidence": [],
-      "status": "waiting",
-      "next_observable": "总调度指定 owner 的回执；或 eol-review-reminder.md 的 status 发生有据变更。"
-    },
-    {
-      "id": "S5",
-      "action": "F-1 修复（本卡边界外）：若 S3 确认为代码缺陷，须另立 L2 子卡并取用户⑤明示授权后方可改码；本步仅登记为本卡边界外，不计入本卡进度。",
-      "counts_toward_D": false,
-      "depends_on": ["S3"],
-      "permission_level": "L2",
-      "decision_keys": null,
-      "authorization_refs": [],
-      "evidence": [],
-      "status": "waiting",
-      "next_observable": "出现独立的 L2 子卡，或用户明示暂不修。"
+      "next_observable": "本卡 revision 增至 3 且正文含归口结论，或本卡被标记撤销并新增证据件。"
     }
   ],
   "rollback": {
     "point": null,
-    "condition": "全部步骤只读或纯追加：账本仅尾部追加不改前文，提交用精确文件清单 add（禁 git add -A）。若某日落盘有误，以 git revert 单笔回退该次提交；若不慎沾染他线文件，按铁律 03 建 stash/patch 回退点后定向处理，不改历史。当前无待回退改动，故 point 记 null。",
+    "condition": "前像已留存：docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md（28167 B / sha256 1f6530b5112ce6d64f3f6a2c6d523713f5e3c18c79ecb43cf00529430d52eb18）。如需回退本卡，以 git show 取 r0 前像覆盖即可；本卡所有步骤均为只读或文档级，不产生库/代码变更，故无需另设回退点。",
     "verified_at": null
   },
   "convergence": [
     {
-      "metric": "哨兵日次连续性",
-      "signal_source": "git log 账本提交记录",
-      "reproduction_case": "每日 20:30 轮后执行 git log --since='<当日>' -- docs/evidence/daemon-supply-risk-20261116.md 应命中 1 笔",
-      "pass_condition": "连续 5 日各有 1 笔且 --stat insertions >= 1",
+      "metric": "检查器 error 数归零",
+      "signal_source": "task_card_check.py 对 r1 卡的运行输出",
+      "reproduction_case": "在 task-card-check-20261129 目录执行 python task_card_check.py --repo-root <仓根> <卡路径>",
+      "pass_condition": "输出 error=0 且 exit code=0",
       "start": "2026-11-29",
-      "end": "2026-12-04"
+      "end": "2026-11-29"
     },
     {
-      "metric": "F-1 归因完成度",
-      "signal_source": "docs/evidence 下 F-1 证据件",
-      "reproduction_case": "对同一分钟表批次重跑写入路径，观察 skip 行是否仍被计入 success_count",
-      "pass_condition": "证据件含明确 文件:行号，或三条以上反证",
+      "metric": "重叠裁定落位",
+      "signal_source": "decisions_needed N2-R35-SENTINEL-OVERLAP 的裁定回执",
+      "reproduction_case": "查 docs/handoff 下是否出现该 decision_key 的裁定件",
+      "pass_condition": "裁定件在位且本卡已按裁定改版（revision 增至 3 或标记撤销）",
       "start": "2026-11-29",
       "end": "2026-12-06"
-    },
-    {
-      "metric": "EOL 提醒件状态有据变更",
-      "signal_source": "docs/evidence/eol-review-reminder.md status 字段与依据件",
-      "reproduction_case": "运行 scripts/check_duckdb_eol_guard.py 观察是否仍产出 open 提醒",
-      "pass_condition": "status 由 open 变为非 open 且有复核结论或书面接受风险记录",
-      "start": "2026-11-29",
-      "end": "2026-12-15"
     }
   ],
   "closure": {
     "cause_removed": {
-      "criterion": "四日断档归因结论落盘且对应措施生效（守护或调度其一已修正）；F-1 有落点或反证；EOL owner 已定。",
+      "criterion": "重叠关系的成因（名册未写运行边界）得到处置：或名册补注哨兵归口，或总调度裁定明确归口。",
       "status": "unknown",
       "evidence": []
     },
     "verification_passed": {
-      "criterion": "连续 5 日哨兵提交 + 账本六步齐全 + F-1 证据件与 EOL 变更件齐备。",
+      "criterion": "检查器 error=0，且本卡已按裁定落位（并入或承接）。",
       "status": "unknown",
       "evidence": []
     },
     "regression_risk": {
-      "criterion": "本卡全程只读/只追加，不触库、不触 daemon、不触代码；唯一风险为账本续写误改前文，由 rollback.condition 约束。评估为低风险。",
+      "criterion": "低：本卡仅文档级，不触库、不触代码、不触节点4 产物；唯一风险是误改节点4 目录，已列入 out_of_scope 第 1 条。",
       "status": "planned",
       "evidence": []
     },
     "monitoring_met": {
-      "criterion": "观察窗内每日 20:30 轮次均有落盘且无 skip 以外的吞没；再现断档即视为未闭环。",
+      "criterion": "裁定落位后，本席不再自行延续账本六步续写，避免与节点4 双记。",
       "status": "unknown",
       "evidence": []
     }
   },
   "premises": [
     {
-      "statement": "哨兵六步的六步口径沿用 11-25 件 §39 的实际结构（daemon 供给／调度器／分钟表／qfq_aux／EOL／日志），不重新定义。",
+      "statement": "节点4 N4-SENTINEL-SIX-STEP-r1.md 的六步对象与本席原卡六步为同一对象（同一产物 eol-review-reminder.md、同一批脚本）。此前提若被推翻（例如节点4 卡覆盖的是另一次巡检轮次），则本卡独立性主张可恢复。",
       "support": [
         {
           "type": "file",
-          "path": "docs/evidence/daemon-supply-risk-20261116.md",
-          "sha256": "738b30ebb042f02eca5f1e323c160ab7852030c5d83cdbcdeea9b1da52d39970",
-          "locator": "§39 各小标题"
+          "path": "docs/handoff/task-cards/node4/_prev-r1/N4-SENTINEL-SIX-STEP-r1.md",
+          "sha256": "6bae8b8fc78abf11d27821b287ccc27a6a25dd25dd3d38ee579037e3cf1907de",
+          "locator": "steps S1-S6 与 modules"
         }
       ],
       "counterevidence": [],
-      "monitor": "每个日次段落是否仍含六个小标题；若上游调整口径须先记版本变更。"
+      "monitor": "若节点4 卡改版且六步范围变化，须重评本卡重叠结论。"
     },
     {
-      "statement": "账本是追加型单一文件，不拆分为每日独立件，沿用 11-17 至 11-25 的既有形态。",
-      "support": [
-        {
-          "type": "query",
-          "source": "git 主仓 main",
-          "query": "git show --name-only --format='' 589b1996 99650f4d d1f5314b b0490636 2901b08b ab305760",
-          "observed_at": "2026-11-29T03:32:00+08:00",
-          "input_watermark": "HEAD=ab305760",
-          "result": "六次提交均只含 docs/evidence/daemon-supply-risk-20261116.md 一个文件"
-        }
-      ],
-      "counterevidence": [],
-      "monitor": "若后续出现按日拆分的新路径，须在本卡 revision+1 说明口径变更原因。"
-    },
-    {
-      "statement": "daemon 截至 11-25 常驻且 rc=0x800710E0 属预期；若 11-26 起 daemon 实际已停，则断档归因须改判，S1 首项即验证此前提。",
+      "statement": "名册中节点2 与节点4 均在役且分立，但名册未写明哨兵六步的运行归口。",
       "support": [
         {
           "type": "file",
-          "path": "docs/evidence/daemon-supply-risk-20261116.md",
-          "sha256": "738b30ebb042f02eca5f1e323c160ab7852030c5d83cdbcdeea9b1da52d39970",
-          "locator": "§39.7 调度器表 QS_DaemonForever 行"
+          "path": "docs/handoff/dispatch/session-name-registry.md",
+          "sha256": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873",
+          "locator": "L11、L13"
         }
       ],
       "counterevidence": [],
-      "monitor": "S1 取证时同步核对 11-26 之后 daemon 进程是否存在；若不存在则本前提被推翻，须改判为 daemon 停止致断档。"
+      "monitor": "若名册后续补注哨兵归口，以名册为准并据此改本卡。"
     }
   ],
   "blockers": [
     {
       "responsible": "总调度（Codex）",
       "kind": "administrator",
-      "first_seen": "2026-11-21T20:31:00+08:00",
+      "first_seen": "2026-11-29T15:42:00+08:00",
       "due_at": null,
-      "awaited_evidence": "duckdb 1.4 线 EOL 复核 owner 的指定回执或裁定文本",
-      "decision_key": "N2-R34-EOL-OWNER"
-    },
-    {
-      "responsible": "总调度（Codex）",
-      "kind": "cross_node",
-      "first_seen": "2026-11-29T03:26:00+08:00",
-      "due_at": "2026-11-29T09:00:00+08:00",
-      "awaited_evidence": "11-26/11-27/11-28 三日计划任务与守护输出明细，或明确无法提供的回复",
-      "decision_key": "N2-R34-DISPATCH-RECORDS"
+      "awaited_evidence": "本卡与节点4 哨兵六步的分工裁定：并入节点4，或由本席承接并写明未覆盖项",
+      "decision_key": "N2-R35-SENTINEL-OVERLAP"
     }
   ],
   "decisions_needed": [
     {
-      "decision_key": "N2-R34-MAINLINE-DISPUTE",
-      "issue": "审核结论为未发现已证实的独立主线，但本席实测存在连续 9 日的哨兵六步主线（证据：9 笔提交 + 账本 blob 演进 + 11-25 件三项未闭环缺陷）。请裁定：以实测为准建本卡，还是仍按无主线交五行声明。"
+      "decision_key": "N2-R35-SENTINEL-OVERLAP",
+      "issue": "本席 N2-SENTINEL-DAILY 六步与节点4 N4-SENTINEL-SIX-STEP 六步为同一对象（同产物 eol-review-reminder.md、同脚本 check_passthrough_pk/check_duckdb_eol_guard、同为每日 20:30 只读巡检）。请裁定：①并入节点4，本卡撤销为证据件；②或由本席承接并写明节点4 未覆盖项。我方倾向①，理由是本席未发现节点4 卡存在覆盖缺口。"
     },
     {
-      "decision_key": "N2-R34-CARD-ID-NAMING",
-      "issue": "card_id 取 N2-SENTINEL-DAILY（自拟语义名）是否可接受，还是须改用 task-registry 中的正式线号（如 M4.T041 形式）。"
+      "decision_key": "N2-R35-CARD-ID-NAMING",
+      "issue": "若最终并入节点4，本卡 card_id N2-SENTINEL-DAILY 应否保留为历史编号；若承接，是否须改用 task-registry 正式线号。"
     }
   ],
-  "priority": "P1",
+  "priority": "P2",
   "eta": null,
   "resources": [
-    "Git 主仓 main（只读提交本卡与账本续写）",
-    "Windows 计划任务日志（经总调度索取）",
-    "data/quantstudio.db 只读连接（哨兵读数）"
+    "标准检查器 docs/handoff/dispatch-zcode-round24-followup-20261128/task-card-check-20261129/task_card_check.py",
+    "白名单名册 docs/handoff/dispatch/session-name-registry.md"
   ]
 }
 ```
 
+
 ---
 
-## 1. 背景说明
+## 一、背景说明
 
 ### 1.1 工作范围
 
-本席（节点2｜客户运维会话1）的独立主线为**每日 20:30 哨兵六步巡检**，产出为单一追加型观测账本 `docs/evidence/daemon-supply-risk-20261116.md`（175,603 B / sha256 `738b30eb…`）。
+本席（`客户运维会话1`，节点2）原主张的主线为**每日 20:30 哨兵六步巡检**，产出为 `docs/evidence/daemon-supply-risk-20261116.md`（175,603 B / sha256 `738b30eb…`）。
 
 ### 1.2 触发条件
 
-- 常规：每日 20:30 固定轮。
-- 本次：round34 派块 `N2.R34.task-card-draft`，block_id `0bf8e08e775fc3e6`，`status=未发`，`receipt_due_at=2026-11-29T09:00:00+08:00`，动作基准 `uniform-instruction.md`（2,329 B / sha256 `759c5ae8…`）。
+round35 派块 `N2.R35.task-card-correction`（block_id `41c8cd2f850229a5`，ACTIONABLE）；纠正基准 `R34-all-node-reconciliation.md`（7,519 B / sha256 `6e512055…`）。round34 原块 `0bf8e08e775fc3e6` 仅作关联保留。
 
-### 1.3 涉及模块或系统
+### 1.3 涉及模块
 
-哨兵六步六面：daemon 供给 / 调度器 / 分钟表 / qfq_aux / EOL 守护 / 日志观测面。配套：只读库 `data/quantstudio.db`、计划任务 `QS_DaemonForever`、`scripts/check_duckdb_eol_guard.py`、`scripts/check_daemon_alive.ps1`。
+本席账本、节点4 哨兵卡（只读比对）、名册（规范名核对）。
 
 ### 1.4 当前已排查结论及证据
 
-| 结论 | 证据（详见卡头 findings） |
-|---|---|
-| 主线确实存在且连续 9 天 | `git log` 命中 9 笔（`cca545a2`→`ab305760`） |
-| 账本为增量续写、非重复提交 | `--stat` 73/117/144 insertions；blob `258737f8`→`5454db93` |
-| **11-26 起断档 4 天** | `git log --since='2026-11-25 21:00'` 返回空（查询 2026-11-29 03:26） |
-| 断档非 daemon 停止 | 11-25 件 §39.7：`rc=0x800710E0`（实例已在运行）、`NextRun=11/26 00:30` |
-| F-1 假绿灯未闭环 | `stock_minutes` 658/658 全 skip、`etf_minutes` 288/288，而 `success_count=74` |
-| 1.4 线 EOL 过期未复核 | `eol-review-reminder.md` `status: open`、EOL 2026-11-17、owner 未知第 8 天 |
+**① 职责重叠——成立，我方主张不成立**
 
-### 1.5 一处自我更正（如实记录）
+| 维度 | 节点4 `N4-SENTINEL-SIX-STEP`（32,709 B / `6bae8b8f…`） | 本席 `N2-SENTINEL-DAILY` |
+|---|---|---|
+| S1 | daemon 存活核验（`daemon_status.json`） | daemon 供给 |
+| S2 | 日志四判据（15 个轮转件） | 日志观测面 |
+| S3 | A9b/A7 补验（`qfq_reanchor_event`/`source_watermark`） | qfq_aux |
+| S4 | F4 PK 守卫（`check_passthrough_pk.py`） | — |
+| S5 | QFQ 节奏 | 分钟表 |
+| S6 | **EOL 复核 → 产出 `eol-review-reminder.md`** | **EOL，引用同一文件** |
 
-本轮初判曾写「11-20 至 11-25 六次提交只含同一文件、sha256 完全相同，疑为空提交」。经 `--stat` 与 `rev-parse` 复核，**该判断错误**——我当时读的是工作区当前文件哈希，而非各提交时的 blob。实际每次均为新增行且 blob 各异。**已更正，不作结论引用。**
+⇒ **同一对象、同一产物、同一批脚本。** R34 对账「预期 0、候选 1」中的「0」有事实依据。
 
----
+**② 账本连续 9 日属实，但证明力有限**：`cca545a2`(11-17)→`ab305760`(11-25) 共 9 笔，`--stat` 73/117/144 insertions，blob `258737f8`→`5454db93`。这只证明**账本在记**，不证明**该记账职责独立于节点4**。
 
-## 2. 预期实现目标
+**③ 原卡未通过标准检查器**：`task_card_check.py` 输出 **16 error**，其中 9 处 `PENDING_UNLISTED_NULL`、3 处 `PENDING_DANGLING`。**这推翻了我 r1 时「0 error」的自测结论**（当时只跑了 jsonschema，未跑卡规则层）。
 
-### 2.1 闭环后可验证结果
+## 二、预期实现目标
 
-哨兵六步恢复每日 20:30 连续运行；F-1 假绿灯有代码级落点或书面反证；1.4 线 EOL 复核 owner 明确且提醒件状态有据变更。
+按 `goal`：裁定前本卡**不作为独立主线**，仅作「重叠待裁候选」；裁定后二选一落地。验收三条：检查器 error=0、重叠裁定落位、前像 SHA 可核。
 
-### 2.2 验收口径
+**不含**：不改节点4 任何产物、不执行卡内步骤、不做库/代码/进程变更、不代节点4 申报完成度。
 
-见卡头 `goal.acceptance` 四条（连续性 / 六步齐全 / F-1 归因 / EOL 状态），窗口 11-29 起，分别至 12-04、12-04、12-06、12-15。
+## 三、工作内容
 
-### 2.3 明确不包含
+### 3.1 现状判断
 
-见卡头 `goal.out_of_scope` 五条：不修 F-1 代码、不动 daemon 生命周期、不做库写入、不触他线产物、不回溯补齐缺失数据。
-
----
-
-## 3. 工作内容
-
-### 3.1 根因或现状判断
-
-`root_cause.status = 假设`：仅 F-2 已定位（11-25 件自记，N-1/N-2 同源）；F-1 为**待证假设**（未做代码检索）；F-3 为现象描述；**11-26 起断档四因均未证**；N-3 未闭环。
+`root_cause.status = 假设`：重叠成因推测为**名册只写「与运维1/2 分立」，未写哨兵六步归口**（名册 L11/L13），双方各自取证均自洽。此判断未获名册持有方确认。
 
 ### 3.2 具体步骤
 
-| 步 | 动作 | 计入进度 | 权限 | 证据位 | 下次可观察 | 当前 status |
+| 步 | 动作 | 计入进度 | 权限 | 证据位 | 下次可观察 | status |
 |---|---|---|---|---|---|---|
-| S1 | 向总调度索取三日调度记录，判定断档类型 | 是 | **L0** | 回执件 | 回执落盘或明确无法提供 | `waiting` |
-| S2 | 下一 20:30 轮恢复六步采集并追加账本 | 是 | **L1** | 账本新段落 | 该日 git 提交可见 | `planned` |
-| S3 | F-1 代码级只读归因（不改码） | 是 | **L1** | 证据件 `文件:行号` | 证据件出现落点或反证 | `planned` |
-| S4 | EOL owner 跟进（不自行改 status） | 是 | **L1** | 回执/变更件 | owner 指定回执 | `waiting` |
-| S5 | F-1 修复（**卡外**） | **否** | L2 | — | 出现 L2 子卡或明示不修 | `waiting` |
+| S1 | 提交标准检查器取得 error=0 回执并登记指纹 | 是 | **L0** | 检查器输出 | error=0 且 exit=0 | `planned` |
+| S2 | 提交 `N2-R35-SENTINEL-OVERLAP` 裁定请求 | 是 | **L1** | 裁定回执 | 回执落盘或明示归口 | `waiting` |
+| S3 | 按裁定落位（并入→降为证据件；承接→写明未覆盖项并升卡） | 是 | **L1** | 改版后的卡 | revision 增至 3 或标记撤销 | `planned` |
 
 ### 3.3 变更点
 
-仅账本尾部追加、本卡文件本身。**无代码变更、无库变更、无配置变更。**
+仅本卡文件。**无代码、无库、无配置变更。**
 
 ### 3.4 依赖条件
 
-S1 依赖总调度提供三日调度记录；S4 依赖总调度指定 EOL owner；S2 依赖 S1 结论（若断档源于调度缺失，须先修调度）。
+S3 依赖 S2 裁定。
 
 ### 3.5 风险控制与回滚
 
-见卡头 `rollback.condition`：只读/只追加；误提交用单笔 `git revert`；沾染他线按铁律 03 建 stash/patch 回退点。`point` 与 `verified_at` 记 `null`（当前无待回退改动，不虚填）。
+前像 `N2-SENTINEL-DAILY-r0-prefix.md`（28,167 B / sha256 `1f6530b5…`）已保留，`git show` 可还原。`rollback.point` 记 null 并已在 pending 登记（本卡尚无变更，无回退点可指）。
 
 ### 3.6 验证方法
 
-每日轮次后核 `git log --since=<当日> -- docs/evidence/daemon-supply-risk-20261116.md` 是否命中 1 笔且 `insertions ≥ 1`；段落内检查六步小标题齐全。
+运行 `task_card_check.py --repo-root <仓根> <卡路径>`，要求 `error=0` 且 `exit code=0`。
 
----
+## 四、收敛判据
 
-## 4. 收敛判据
+见 `convergence`：①检查器 error 归零（11-29 当日）；②重叠裁定落位（11-29~12-06）。
 
-见卡头 `convergence` 三条，各含 metric / signal_source / reproduction_case / pass_condition / start / end：
+## 五、闭环判据
 
-1. **哨兵日次连续性**（11-29 ~ 12-04）：连续 5 日各有 1 笔提交且 insertions ≥ 1。
-2. **F-1 归因完成度**（11-29 ~ 12-06）：证据件含明确 `文件:行号`，或 ≥3 条反证。
-3. **EOL 状态有据变更**（11-29 ~ 12-15）：status 由 open 变为非 open 且有复核结论或书面接受风险。
-
----
-
-## 5. 闭环判据
-
-见卡头 `closure` 四项（`cause_removed` / `verification_passed` / `regression_risk` / `monitoring_met`）：
-
-| 项 | 判据 | 当前 status |
+| 项 | 判据 | status |
 |---|---|---|
-| 根因是否消除 | 断档归因落盘且措施生效；F-1 有落点或反证；EOL owner 已定 | `unknown` |
-| 验证是否通过 | 连续 5 日提交 + 六步齐全 + 证据件齐备 | `unknown` |
-| 回归风险 | 低（只读/只追加） | `planned` |
-| 监控是否达标 | 观察窗内每日有落盘且无吞没 | `unknown` |
+| 根因消除 | 名册补注哨兵归口，或总调度裁定明确归口 | `unknown` |
+| 验证通过 | 检查器 error=0 且本卡按裁定落位 | `unknown` |
+| 回归风险 | 低（文档级） | `planned` |
+| 监控达标 | 裁定后本席不再自行续写六步，避免双记 | `unknown` |
 
----
+## 六、审核与调度信息
 
-## 6. 审核与调度信息
+### 6.1 需总调度裁决（`decisions_needed`）
 
-### 6.1 需总调度或用户裁决（对应 `decisions_needed`）
-
-| decision_key | 事项 | 建议 |
+| decision_key | 事项 | 我方倾向 |
 |---|---|---|
-| `N2-R34-MAINLINE-DISPUTE` | **本席是否有主线**：审核结论「未发现已证实的独立主线」vs 实测「9 日连续哨兵主线」 | **以实测为准**，本卡即主线条目；若调度仍判无主线，请明示，我改交五行声明并把本卡降为证据件 |
-| `N2-R34-CARD-ID-NAMING` | card_id 命名 | 建议沿用 `N2-SENTINEL-DAILY`；若与 task-registry 冲突请给正式号 |
+| **`N2-R35-SENTINEL-OVERLAP`** | 本卡与节点4 六步重叠，请裁定归口 | **①并入节点4、本卡撤销为证据件**——理由是核查节点4 卡 S1–S6 后**未发现覆盖缺口** |
+| `N2-R35-CARD-ID-NAMING` | 并入后 card_id 是否保留为历史编号 | 建议保留以便追溯 |
 
 ### 6.2 优先级
 
-**P1** —— 假绿灯属数据静默缺失，且断档已 4 天。
+**P2**（已确认重叠、非阻塞项；原 P1 依据「假绿灯未闭环」在节点4 卡 S2/S4 中亦有覆盖，故降级）。
 
 ### 6.3 预计完成时间
 
-`eta: null` —— 依赖外部回执（S1/S4），未获回执前不填日期，避免虚报。
+`eta: null`（已在 pending 第 1 条登记），依赖裁定与三日调度记录。
 
 ### 6.4 需协调资源
 
-总调度（调度记录、EOL owner）；只读库连接（哨兵读数）。
+标准检查器、名册。
 
-### 6.5 阻塞项（对应 `blockers`）
+### 6.5 阻塞项
 
-| 责任方 | 类型 | 首次观察 | 所等凭据 | decision_key |
+| 责任方 | 类型 | 首次 | 所等凭据 | decision_key |
 |---|---|---|---|---|
-| 总调度（Codex） | administrator | 2026-11-21 20:31 | 1.4 线 EOL owner 指定回执 | `N2-R34-EOL-OWNER` |
-| 总调度（Codex） | cross_node | 2026-11-29 03:26 | 三日调度记录明细，或明确无法提供 | `N2-R34-DISPATCH-RECORDS` |
+| 总调度（Codex） | administrator | 2026-11-29 15:42 | 重叠分工裁定 | `N2-R35-SENTINEL-OVERLAP` |
 
----
-
-## 7. 落盘路径
+## 七、落盘路径
 
 ```
-docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r1.md
+docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r1.md      （本卡，revision=2）
+docs/handoff/task-cards/node2/N2-SENTINEL-DAILY-r0-prefix.md（前像，28,167 B / sha256 1f6530b5…）
 ```
 
-- 卡头契约：`docs/handoff/convergence/contracts/task-card-v1/task-card-v1.schema.json`（38,437 B / sha256 `4528e2bc…`）
-- 建卡依据：`docs/handoff/dispatch-rule29-20261129-round34/uniform-instruction.md`（2,329 B / sha256 `759c5ae8…`）
-- 本轮**未执行**卡内任何步骤；未动库、未改代码、未启停进程、未发外部消息。
+本轮**仅修同一候选卡并保留前像**；未执行卡内步骤、未改业务、未发外部消息。
