@@ -1,0 +1,20 @@
+/* 自动生成：tools/gen_tokens_css.py —— 禁止手改。
+ * 来源：quantstudio/gui/skin.py sha256=d013fcab8689caeb7c9cfde250794cbb956e0fa95f6c81dde8b2c9687b2ca877
+ */
+:root {
+  --qs-bg-page: #0d1117;
+  --qs-bg-sidebar: #0f141a;
+  --qs-sidebar-border: #1f2630;
+  --qs-bg-card: #161b22;
+  --qs-bg-elevated: #1c2128;
+  --qs-border: #30363d;
+  --qs-text-1: #e6edf3;
+  --qs-text-2: #8b949e;
+  --qs-text-3: #6e7681;
+  --qs-accent: #2f81f7;
+  --qs-accent-hover: #388bfd;
+  --qs-success: #3fb950;
+  --qs-warning: #d29922;
+  --qs-danger: #f85149;
+  --qs-mono: Cascadia Code, Consolas, monospace;
+}

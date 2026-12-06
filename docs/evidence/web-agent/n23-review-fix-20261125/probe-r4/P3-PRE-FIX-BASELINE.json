@@ -1,0 +1,1619 @@
+{
+ "schema_id": "n23-p3-pre-fix-baseline-v1",
+ "batch": "20261126-R4",
+ "block_id": "5d4c1dcd609c58e7",
+ "supplement_id": "supplement:23:7f78ffde73fb491e",
+ "observed_at": "2026-11-26T03:03:08+08:00",
+ "method": "只读探测：在系统临时目录里调用现行代码（数据根、锁目录、导出根、演示根均指向临时目录；内核入口换成替身，按内核口径落产物），逐例读取修前栏所述事实。仓库零写入，生产 data/ 零接触（四通道审计）。",
+ "status_legend": {
+  "measured": "修前栏各步均有读数且与文档一致",
+  "partial": "判别性事实已实测，另有未测部分（见 unmeasured）",
+  "equivalent": "现行代码下与另一例是同一流程，按等同计入",
+  "not_measured": "未执行，仍为读码推断"
+ },
+ "sources": {
+  "script": {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe_r4.py",
+   "sha256": "e5d4f5d186e67ad9aa56024c377bd1054d877dcd6ffffe01980b279eeafc218d"
+  },
+  "readings": {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe-readings.json",
+   "sha256": "b2a708ad22c6b1fe0c002f89a1da1e8214d6400144d4c1f0ab0b7cbd7652b837"
+  },
+  "plan": {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v3.md",
+   "sha256": "ad70bebceb6f7d21563f7e0d053f1fd7678d1612f52fbe396ca3ada5c77213c2"
+  }
+ },
+ "audit": {
+  "probes": 45,
+  "raised": [],
+  "prod_touch_count": 0,
+  "probe_finished_at": "2026-11-26T02:52:36+0800"
+ },
+ "counts": {
+  "total": 42,
+  "by_class": {
+   "缺陷复现": 37,
+   "正向对照": 2,
+   "回归": 3
+  },
+  "by_status": {
+   "measured": 28,
+   "equivalent": 2,
+   "not_measured": 9,
+   "partial": 3
+  },
+  "controls_pre_fix_measured_green": [
+   "D1-07",
+   "D3-04"
+  ],
+  "regressions_pre_fix_measured_green": [
+   "D5-03"
+  ],
+  "regressions_pre_fix_not_measured": [
+   "D4-03",
+   "D4-04"
+  ]
+ },
+ "cases": [
+  {
+   "case": "D1-01",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-01_no_runbook_key"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "runbook_not_registered",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "kernel_returned_no_runbook_key",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "rc": 0,
+    "state": "done",
+    "runbook_not_registered": true,
+    "kernel_returned_no_runbook_key": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "`rc=0`，清单与 GET 均为 `done`",
+   "post_fix_in_v3": "`rc≠0`；清单与 GET 均为 `err`，`error.code=ARTIFACT_INTEGRITY_FAILED`，消息点名 `runbook`"
+  },
+  {
+   "case": "D1-02",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-02_report_missing"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "missing_report_skipped",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "kernel_still_lists_report",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "rc": 0,
+    "state": "done",
+    "missing_report_skipped": true,
+    "kernel_still_lists_report": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "缺失文件被静默跳过，`done`",
+   "post_fix_in_v3": "同 D1-01，消息点名缺失文件"
+  },
+  {
+   "case": "D1-03",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-03_no_gen"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "no_gen_sidecar_registered",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "rc": 0,
+    "state": "done",
+    "no_gen_sidecar_registered": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "`done`",
+   "post_fix_in_v3": "同 D1-01，消息点名 GEN 旁挂件"
+  },
+  {
+   "case": "D1-04",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D1-04_tamper_listed_artifact"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "get.state",
+     "value": "err",
+     "pass": true
+    },
+    {
+     "fact": "get.error",
+     "value": "DEPLOY_FAILED",
+     "pass": true
+    },
+    {
+     "fact": "manifest_state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "error_type",
+     "value": "str",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "get.state": "err",
+    "get.error": "DEPLOY_FAILED",
+    "manifest_state": "done",
+    "error_type": "str"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "GET 为 `err`，但错误码是 `DEPLOY_FAILED`，清单仍写 `done`",
+   "post_fix_in_v3": "GET 与清单同为 `err/ARTIFACT_INTEGRITY_FAILED`"
+  },
+  {
+   "case": "D1-05",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-05_other_dir"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "artifacts_in_other_dir_under_demo_root",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "artifact_count",
+     "value": 5,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "rc": 0,
+    "state": "done",
+    "artifacts_in_other_dir_under_demo_root": true,
+    "artifact_count": 5
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "`done`",
+   "post_fix_in_v3": "`err`，消息指明实际目录与期望目录"
+  },
+  {
+   "case": "D1-06",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D1-06_get_after_missing_runbook"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "child.rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "get.state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "manifest_state",
+     "value": "done",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "child.rc": 0,
+    "get.state": "done",
+    "manifest_state": "done"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "GET 报 `done`",
+   "post_fix_in_v3": "GET 与清单同为 `err/ARTIFACT_INTEGRITY_FAILED`"
+  },
+  {
+   "case": "D1-07",
+   "class": "正向对照",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-07_complete",
+    "P3.manager.D1-07_restart_adopts_complete_manifest"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": true,
+   "checks": [
+    {
+     "fact": "rc",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "artifact_count",
+     "value": 5,
+     "pass": true
+    },
+    {
+     "fact": "after_restart.state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "recorded_pid_is_dead",
+     "value": 999999,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "rc": 0,
+    "state": "done",
+    "artifact_count": 5,
+    "after_restart.state": "done",
+    "recorded_pid_is_dead": 999999
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "`done`（`rc=0`）；重启后仍 `done`",
+   "post_fix_in_v3": "仍为 `done`；重启后经必需集复核仍 `done`"
+  },
+  {
+   "case": "D2-01",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-01_D2-09_cancel_distribution"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "cancel_return",
+     "value": {
+      "unconfirmed|CANCELLED_UNCONFIRMED|manual=yes": 15
+     },
+     "pass": true
+    },
+    {
+     "fact": "settled",
+     "value": {
+      "err|DEPLOY_FAILED|manual=no": 15
+     },
+     "pass": true
+    }
+   ],
+   "readings": {
+    "cancel_return": {
+     "unconfirmed|CANCELLED_UNCONFIRMED|manual=yes": 15
+    },
+    "settled": {
+     "err|DEPLOY_FAILED|manual=no": 15
+    }
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "终态被改成 `err/DEPLOY_FAILED`，人工检查路径消失",
+   "post_fix_in_v3": "保持 `unconfirmed`、`CANCELLED_UNCONFIRMED`，人工检查路径含备份与目标目录"
+  },
+  {
+   "case": "D2-02",
+   "class": "缺陷复现",
+   "status": "equivalent",
+   "probe_keys": [
+    "P3.manager.D2-01_D2-09_cancel_distribution"
+   ],
+   "matches_pre_fix_column": "not_applicable",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "现行没有阶段标记，cancel() 不区分写入阶段；D2-02、D2-03 与 D2-01 修前是同一流程，该流程的读数见 D2-01",
+   "pre_fix_in_v3": "现行不分阶段，走 D2-01 同一流程：取消接口返回 `unconfirmed`，收尾后落成 `err/DEPLOY_FAILED`，人工检查路径消失",
+   "post_fix_in_v3": "`cancelled`，人工检查路径为空"
+  },
+  {
+   "case": "D2-03",
+   "class": "缺陷复现",
+   "status": "equivalent",
+   "probe_keys": [
+    "P3.manager.D2-01_D2-09_cancel_distribution"
+   ],
+   "matches_pre_fix_column": "not_applicable",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "同 D2-02：现行不分阶段，没有「仅备份、目标未动」的说明",
+   "pre_fix_in_v3": "同 D2-02；没有「仅备份、目标未动」的说明",
+   "post_fix_in_v3": "`cancelled`，人工检查路径指向备份目录并注明目标未动"
+  },
+  {
+   "case": "D2-04",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-04_timeout_unconfirmed"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "after_timeout.state",
+     "value": "unconfirmed",
+     "pass": true
+    },
+    {
+     "fact": "after_timeout.error",
+     "value": "TIMEOUT",
+     "pass": true
+    },
+    {
+     "fact": "manual_check_path_present",
+     "value": "<TMP>\\p3\\m204\\web_agent_ptrade_deploy\\deploys\\d5e357714cef4cdf\\backup",
+     "pass": true
+    },
+    {
+     "fact": "tracked_after_timeout",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "kill_called",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "late_exit_not_recorded",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "late_exit_state_unchanged",
+     "value": "unconfirmed",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "after_timeout.state": "unconfirmed",
+    "after_timeout.error": "TIMEOUT",
+    "manual_check_path_present": "<TMP>\\p3\\m204\\web_agent_ptrade_deploy\\deploys\\d5e357714cef4cdf\\backup",
+    "tracked_after_timeout": false,
+    "kill_called": false,
+    "late_exit_not_recorded": null,
+    "late_exit_state_unchanged": "unconfirmed"
+   },
+   "unmeasured": [
+    "t",
+    "e",
+    "r",
+    "m",
+    "i",
+    "n",
+    "a",
+    "t",
+    "e",
+    " ",
+    "的",
+    "调",
+    "用",
+    "次",
+    "数",
+    "未",
+    "计",
+    "数",
+    "（",
+    "读",
+    "码",
+    "为",
+    "一",
+    "次",
+    "；",
+    "已",
+    "实",
+    "测",
+    "的",
+    "是",
+    "不",
+    "升",
+    "级",
+    " ",
+    "k",
+    "i",
+    "l",
+    "l",
+    "）"
+   ],
+   "note": "",
+   "pre_fix_in_v3": "只调一次 `terminate`、不升级 `kill`；作业被移出跟踪，后续退出不再记录",
+   "post_fix_in_v3": "先 `terminate` 后 `kill`；确认退出前一直在跟踪；最终 `unconfirmed`，人工检查路径存在"
+  },
+  {
+   "case": "D2-05",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-05_pid_reuse"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "state",
+     "value": "running",
+     "pass": true
+    },
+    {
+     "fact": "error",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "same_pid_and_cmdline",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "live_create_time_differs",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "state": "running",
+    "error": null,
+    "same_pid_and_cmdline": true,
+    "live_create_time_differs": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "判为存活，状态停在 `running`",
+   "post_fix_in_v3": "判 `mismatch`，状态 `recovery_pending`、`IDENTITY_MISMATCH`"
+  },
+  {
+   "case": "D2-06",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-01_D2-09_cancel_distribution"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "after_manager_rebuild",
+     "value": {
+      "err|DEPLOY_FAILED|manual=no": 15
+     },
+     "pass": true
+    },
+    {
+     "fact": "same_as_before_rebuild",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "after_manager_rebuild": {
+     "err|DEPLOY_FAILED|manual=no": 15
+    },
+    "same_as_before_rebuild": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "与重启前一致，但两边都是 `err/DEPLOY_FAILED`、无人工检查路径",
+   "post_fix_in_v3": "重启前后逐字段一致，取值为 `unconfirmed`、`CANCELLED_UNCONFIRMED`，人工检查路径存在"
+  },
+  {
+   "case": "D2-07",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-07_crash_manifest_running"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "state",
+     "value": "recovery_pending",
+     "pass": true
+    },
+    {
+     "fact": "error",
+     "value": "PROCESS_LOST",
+     "pass": true
+    },
+    {
+     "fact": "manual_check_path",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "backup_dir_exists_on_disk",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "state": "recovery_pending",
+    "error": "PROCESS_LOST",
+    "manual_check_path": null,
+    "backup_dir_exists_on_disk": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "状态与错误码已对（`recovery_pending/PROCESS_LOST`），人工检查路径为空",
+   "post_fix_in_v3": "人工检查路径由磁盘推导，指向备份目录"
+  },
+  {
+   "case": "D2-08",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-08_crash_manifest_done_missing_artifact"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "state",
+     "value": "done",
+     "pass": true
+    },
+    {
+     "fact": "runbook_listed",
+     "value": false,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "state": "done",
+    "runbook_listed": false
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "不复核，直接采纳 `done`",
+   "post_fix_in_v3": "先过 §2.1 必需集复核，判 `err/ARTIFACT_INTEGRITY_FAILED`"
+  },
+  {
+   "case": "D2-09",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D2-01_D2-09_cancel_distribution",
+    "P3.manager.D2-09_finish_then_cancel",
+    "P3.manager.D2-09_controlled_interleave"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "order_A_settled",
+     "value": {
+      "err|DEPLOY_FAILED|manual=no": 15
+     },
+     "pass": true
+    },
+    {
+     "fact": "order_B_cancel_raised",
+     "value": [
+      "PTradeDeployError",
+      "PTradeDeployError"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "order_B_after_cancel.state",
+     "value": [
+      "err"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "order_C_job_json_on_disk.state",
+     "value": "unconfirmed",
+     "pass": true
+    },
+    {
+     "fact": "order_C_same_manager_get.state",
+     "value": "err",
+     "pass": true
+    },
+    {
+     "fact": "order_C_after_manager_rebuild.state",
+     "value": "unconfirmed",
+     "pass": true
+    },
+    {
+     "fact": "order_C_interleave_fired",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "order_C_monitor_thread_finished",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "order_A_settled": {
+     "err|DEPLOY_FAILED|manual=no": 15
+    },
+    "order_B_cancel_raised": [
+     "PTradeDeployError",
+     "PTradeDeployError"
+    ],
+    "order_B_after_cancel.state": [
+     "err"
+    ],
+    "order_C_job_json_on_disk.state": "unconfirmed",
+    "order_C_same_manager_get.state": "err",
+    "order_C_after_manager_rebuild.state": "unconfirmed",
+    "order_C_interleave_fired": true,
+    "order_C_monitor_thread_finished": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "随两份落盘的先后而变（实测）：取消先落盘 ⇒ 收尾后 `err/DEPLOY_FAILED`（15/15）；进程先退出并收尾 ⇒ 取消被拒「任务已终态」；取消后落盘 ⇒ 磁盘与重启后是 `unconfirmed`，同一管理器内 GET 却是 `err`",
+   "post_fix_in_v3": "每次相同：意图先写者为准，只有一个终态；同一管理器内、磁盘、重启后三处一致"
+  },
+  {
+   "case": "D3-01",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D3-01_long_name"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "backup",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "raw_name_dir_exists",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "kernel_dir_name_len",
+     "value": 40,
+     "pass": true
+    },
+    {
+     "fact": "old_product_present_in_kernel_dir_tree",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "backup": null,
+    "raw_name_dir_exists": false,
+    "kernel_dir_name_len": 40,
+    "old_product_present_in_kernel_dir_tree": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "备份清单为空",
+   "post_fix_in_v3": "备份清单含旧产物；`backup.source_dir` 等于内核实际输出目录"
+  },
+  {
+   "case": "D3-02",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D3-02_unsafe_chars"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "backup",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "raw_name_dir_exists",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "kernel_dir_name",
+     "value": "de_mo___x_",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "backup": null,
+    "raw_name_dir_exists": false,
+    "kernel_dir_name": "de_mo___x_"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "原始名目录不存在，子进程无从备份，清单没有备份记录；内核写入替换非法字符后的目录",
+   "post_fix_in_v3": "备份记录指向内核实际目录，二者一致"
+  },
+  {
+   "case": "D3-03",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D3-03_D3-04_D3-05_target_key"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "two_sources_same_target",
+     "value": [
+      "created",
+      "created"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "derived_name.a",
+     "value": "demo",
+     "pass": true
+    },
+    {
+     "fact": "derived_name.b",
+     "value": "demo",
+     "pass": true
+    },
+    {
+     "fact": "sha_differs",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "same_source_twice",
+     "value": "CONFLICT/409",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "two_sources_same_target": [
+     "created",
+     "created"
+    ],
+    "derived_name.a": "demo",
+    "derived_name.b": "demo",
+    "sha_differs": true,
+    "same_source_twice": "CONFLICT/409"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "允许，产生两个写者",
+   "post_fix_in_v3": "`409 CONFLICT`，不建第二个作业"
+  },
+  {
+   "case": "D3-04",
+   "class": "正向对照",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D3-03_D3-04_D3-05_target_key"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": true,
+   "checks": [
+    {
+     "fact": "diff_targets",
+     "value": [
+      "created",
+      "created"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "derived_name.c",
+     "value": "alpha",
+     "pass": true
+    },
+    {
+     "fact": "derived_name.e",
+     "value": "beta",
+     "pass": true
+    },
+    {
+     "fact": "sha_differs",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "identical_content_second",
+     "value": [
+      "created",
+      "CONFLICT/409"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "derived_rule_matches_created_jobs",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "diff_targets": [
+     "created",
+     "created"
+    ],
+    "derived_name.c": "alpha",
+    "derived_name.e": "beta",
+    "sha_differs": true,
+    "identical_content_second": [
+     "created",
+     "CONFLICT/409"
+    ],
+    "derived_rule_matches_created_jobs": true
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "允许（实测两个作业均创建）",
+   "post_fix_in_v3": "仍允许（确认互斥没有过宽）"
+  },
+  {
+   "case": "D3-05",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.manager.D3-03_D3-04_D3-05_target_key"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "after_restart_same_target",
+     "value": "created",
+     "pass": true
+    },
+    {
+     "fact": "derived_name.d",
+     "value": "demo",
+     "pass": true
+    },
+    {
+     "fact": "sha_differs_from_a_b",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "after_restart_same_source",
+     "value": "CONFLICT/409",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "after_restart_same_target": "created",
+    "derived_name.d": "demo",
+    "sha_differs_from_a_b": true,
+    "after_restart_same_source": "CONFLICT/409"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "允许（按来源 SHA 查重，SHA 不同不冲突）",
+   "post_fix_in_v3": "`409 CONFLICT`（互斥键随作业记录持久化）"
+  },
+  {
+   "case": "D3-06",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.child.D1-07_complete",
+    "P3.child.D3-01_long_name"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "manifest_has_target",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "backup_has_source_dir",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "manifest_has_target.long_name",
+     "value": false,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "manifest_has_target": false,
+    "backup_has_source_dir": false,
+    "manifest_has_target.long_name": false
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "清单没有 `target` 与 `backup.source_dir`",
+   "post_fix_in_v3": "四者指向同一目录"
+  },
+  {
+   "case": "D4-01",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "提示「创建失败」，`job_id` 丢失",
+   "post_fix_in_v3": "保持跟踪，提示「已创建，查询失败」，下一轮重查同一 ID"
+  },
+  {
+   "case": "D4-02",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "无作业可取消",
+   "post_fix_in_v3": "对该 ID 发取消请求"
+  },
+  {
+   "case": "D4-03",
+   "class": "回归",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": true,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "恰为 1 次",
+   "post_fix_in_v3": "仍恰为 1 次（重试只重查状态，不再 POST）"
+  },
+  {
+   "case": "D4-04",
+   "class": "回归",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": true,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "回到空闲态，不发起任何查询",
+   "post_fix_in_v3": "不变"
+  },
+  {
+   "case": "D4-05",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "两次点击都进入提交，发出两个 POST",
+   "post_fix_in_v3": "只发出一个"
+  },
+  {
+   "case": "D4-06",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "前端级用例，未执行（纯函数模块尚不存在；页面行为未跑 Playwright）",
+   "pre_fix_in_v3": "作业引用丢失",
+   "post_fix_in_v3": "仍在跟踪同一 ID"
+  },
+  {
+   "case": "D5-01",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-01_to_D5-04_keep_versions_and_extra_fields"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "keep_5.7",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    },
+    {
+     "fact": "spawned",
+     "value": 1,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "keep_5.7": [
+     200,
+     null
+    ],
+    "spawned": 1
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "被转成 `5` 放行（200）",
+   "post_fix_in_v3": "`422 VALIDATION`，`detail.errors` 指明类型不符"
+  },
+  {
+   "case": "D5-02",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-01_to_D5-04_keep_versions_and_extra_fields"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "keep_str_10",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    },
+    {
+     "fact": "spawned",
+     "value": 1,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "keep_str_10": [
+     200,
+     null
+    ],
+    "spawned": 1
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "放行（200）",
+   "post_fix_in_v3": "`422 VALIDATION`，`detail.errors` 指明类型不符"
+  },
+  {
+   "case": "D5-03",
+   "class": "回归",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-01_to_D5-04_keep_versions_and_extra_fields"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": true,
+   "checks": [
+    {
+     "fact": "keep_true",
+     "value": [
+      422,
+      "VALIDATION"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "spawned",
+     "value": 0,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "keep_true": [
+     422,
+     "VALIDATION"
+    ],
+    "spawned": 0
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "`422 VALIDATION`",
+   "post_fix_in_v3": "仍为 `422 VALIDATION`（只断言状态码与错误码）"
+  },
+  {
+   "case": "D5-04",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-01_to_D5-04_keep_versions_and_extra_fields"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "extra_fields",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    },
+    {
+     "fact": "spawned",
+     "value": 1,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "extra_fields": [
+     200,
+     null
+    ],
+    "spawned": 1
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "静默忽略（200）",
+   "post_fix_in_v3": "`422`，逐个点名未知字段"
+  },
+  {
+   "case": "D5-05",
+   "class": "缺陷复现",
+   "status": "partial",
+   "probe_keys": [
+    "P3.api.D5-05_to_D5-09_stale_gen_and_options"
+   ],
+   "matches_pre_fix_column": "not_applicable",
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "stale_post",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    },
+    {
+     "fact": "freshness_verdict_stale",
+     "value": [
+      "IMPORT-FRESHNESS 产物生成时刻早于第一跳源码：GEN=2000-01-01 00:00:00 < quantstudio/strategy_compiler/source_import.py=2026-11-16 21:51:17 —— 请先重跑 `qs-compile import` 重生第一跳产物（PD-2026-0019 假重转）"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "fresh_product_passes_freshness",
+     "value": true,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "stale_post": [
+     200,
+     null
+    ],
+    "freshness_verdict_stale": [
+     "IMPORT-FRESHNESS 产物生成时刻早于第一跳源码：GEN=2000-01-01 00:00:00 < quantstudio/strategy_compiler/source_import.py=2026-11-16 21:51:17 —— 请先重跑 `qs-compile import` 重生第一跳产物（PD-2026-0019 假重转）"
+    ],
+    "fresh_product_passes_freshness": true
+   },
+   "unmeasured": [
+    "内核 P0 失败未等待"
+   ],
+   "note": "D5-05、D5-09：建作业成功（200）已实测；其后的内核 P0 失败未等待（内核新鲜度函数对夹具实测判为陈旧，P0 调用点为读码）",
+   "pre_fix_in_v3": "作业创建成功（200），随后在内核 P0 失败",
+   "post_fix_in_v3": "`409 IMPORT_STALE`，不建作业"
+  },
+  {
+   "case": "D5-06",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-05_to_D5-09_stale_gen_and_options"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "spawn_called",
+     "value": 1,
+     "pass": true
+    },
+    {
+     "fact": "job_dir_exists",
+     "value": true,
+     "pass": true
+    },
+    {
+     "fact": "job_state",
+     "value": "running",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "spawn_called": 1,
+    "job_dir_exists": true,
+    "job_state": "running"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "有作业目录，启动函数被调用",
+   "post_fix_in_v3": "无作业目录，启动函数零调用"
+  },
+  {
+   "case": "D5-07",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-05_to_D5-09_stale_gen_and_options"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "option_keys",
+     "value": [
+      "gen_sidecar",
+      "mtime",
+      "name",
+      "path",
+      "sha256",
+      "strategy_id"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "stale_option.eligible",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "stale_option.reason_code",
+     "value": null,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "option_keys": [
+     "gen_sidecar",
+     "mtime",
+     "name",
+     "path",
+     "sha256",
+     "strategy_id"
+    ],
+    "stale_option.eligible": null,
+    "stale_option.reason_code": null
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "只带 `gen_sidecar`，仍可选",
+   "post_fix_in_v3": "`eligible=false`、`reason_code=IMPORT_STALE`"
+  },
+  {
+   "case": "D5-08",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D5-05_to_D5-09_stale_gen_and_options"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "legacy_option.gen_sidecar",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "legacy_option.eligible",
+     "value": null,
+     "pass": true
+    },
+    {
+     "fact": "legacy_option.reason_code",
+     "value": null,
+     "pass": true
+    }
+   ],
+   "readings": {
+    "legacy_option.gen_sidecar": false,
+    "legacy_option.eligible": null,
+    "legacy_option.reason_code": null
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "没有 `eligible` 与 `reason_code`",
+   "post_fix_in_v3": "分别为 `LEGACY_ACK_REQUIRED` 与 `eligible=true`"
+  },
+  {
+   "case": "D5-09",
+   "class": "缺陷复现",
+   "status": "partial",
+   "probe_keys": [
+    "P3.api.D5-05_to_D5-09_stale_gen_and_options"
+   ],
+   "matches_pre_fix_column": "not_applicable",
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "fresh_post",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    },
+    {
+     "fact": "legacy_post",
+     "value": [
+      422,
+      "LEGACY_ACK_REQUIRED"
+     ],
+     "pass": true
+    },
+    {
+     "fact": "stale_post",
+     "value": [
+      200,
+      null
+     ],
+     "pass": true
+    }
+   ],
+   "readings": {
+    "fresh_post": [
+     200,
+     null
+    ],
+    "legacy_post": [
+     422,
+     "LEGACY_ACK_REQUIRED"
+    ],
+    "stale_post": [
+     200,
+     null
+    ]
+   },
+   "unmeasured": [
+    "陈旧产物创建之后的内核 P0 失败未等待"
+   ],
+   "note": "陈旧产物在列表里可选并创建成功（200）已实测；创建之后的失败未等待（同 D5-05）",
+   "pre_fix_in_v3": "陈旧产物在列表里可选，创建后才失败",
+   "post_fix_in_v3": "可选项全部创建成功；不可选项返回的错误码与列表一致"
+  },
+  {
+   "case": "D6-01",
+   "class": "缺陷复现",
+   "status": "measured",
+   "probe_keys": [
+    "P3.api.D6-01_get_contract_done"
+   ],
+   "matches_pre_fix_column": true,
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "has_top_source",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "has_top_report",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "has_top_target",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "stages_value_type",
+     "value": "dict",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "has_top_source": false,
+    "has_top_report": false,
+    "has_top_target": false,
+    "stages_value_type": "dict"
+   },
+   "unmeasured": [],
+   "note": "",
+   "pre_fix_in_v3": "缺顶层 `source`/`report`/`target`",
+   "post_fix_in_v3": "字段齐全、类型正确"
+  },
+  {
+   "case": "D6-02",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [
+    "P3.api.D6-01_get_contract_done"
+   ],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "源码级比对用例未执行；事实来源＝D6-01 的实测响应形态加 client.ts:115–123 的类型声明（读码）",
+   "pre_fix_in_v3": "三处都不符",
+   "post_fix_in_v3": "三处一致"
+  },
+  {
+   "case": "D6-03",
+   "class": "缺陷复现",
+   "status": "partial",
+   "probe_keys": [
+    "P3.api.D6-03_get_contract_failed_at_P5"
+   ],
+   "matches_pre_fix_column": "not_applicable",
+   "pre_fix_green_expected": false,
+   "checks": [
+    {
+     "fact": "state",
+     "value": "err",
+     "pass": true
+    },
+    {
+     "fact": "has_top_source",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "has_top_report",
+     "value": false,
+     "pass": true
+    },
+    {
+     "fact": "p5_reason_visible_in_stages",
+     "value": "白名单外 diff 2 处",
+     "pass": true
+    },
+    {
+     "fact": "p6_status",
+     "value": "SKIPPED",
+     "pass": true
+    }
+   ],
+   "readings": {
+    "state": "err",
+    "has_top_source": false,
+    "has_top_report": false,
+    "p5_reason_visible_in_stages": "白名单外 diff 2 处",
+    "p6_status": "SKIPPED"
+   },
+   "unmeasured": [
+    "页面不显示原因"
+   ],
+   "note": "API 侧已实测；页面侧未测",
+   "pre_fix_in_v3": "顶层没有 `source.sha256` 与 `report.sha256`，页面不显示原因",
+   "post_fix_in_v3": "`state=err`；`stages.P5_gates.reason` 非空；两个 SHA 在顶层可见；后续段为 `SKIPPED`"
+  },
+  {
+   "case": "D6-04",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [
+    "P3.api.D6-01_get_contract_done"
+   ],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "tsc 编译期用例未执行",
+   "pre_fix_in_v3": "编译不通过",
+   "post_fix_in_v3": "通过"
+  },
+  {
+   "case": "D6-05",
+   "class": "缺陷复现",
+   "status": "not_measured",
+   "probe_keys": [],
+   "matches_pre_fix_column": "not_measured",
+   "pre_fix_green_expected": false,
+   "checks": [],
+   "readings": {},
+   "unmeasured": [],
+   "note": "页面渲染用例未执行",
+   "pre_fix_in_v3": "只有状态与错误",
+   "post_fix_in_v3": "两路都显示 P0–P6 表、SHA、产物与备份（Playwright）"
+  }
+ ]
+}

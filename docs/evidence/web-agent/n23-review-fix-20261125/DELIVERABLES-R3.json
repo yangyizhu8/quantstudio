@@ -1,0 +1,38 @@
+{
+ "schema_id": "n23-review-fix-deliverables-v1",
+ "batch": "20261125-R3",
+ "observed_at": "2026-11-26T00:13:07+08:00",
+ "note": "三份修订稿各为新版本文件；R2 的 8 项交付（DELIVERABLES.json）未改动",
+ "items": [
+  {
+   "file": "P3-FIX-PLAN-v2.md",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v2.md",
+   "bytes": 35781,
+   "sha256": "6b423602f861d26830f3b1ceb2b5392e6a61e063a1b7750157c8a9a869f35a1d"
+  },
+  {
+   "file": "J3-DESIGN-v5.md",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v5.md",
+   "bytes": 56056,
+   "sha256": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b"
+  },
+  {
+   "file": "P4-PREFLIGHT-v5.md",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v5.md",
+   "bytes": 54441,
+   "sha256": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854"
+  },
+  {
+   "file": "selfcheck_r3.py",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck_r3.py",
+   "bytes": 11651,
+   "sha256": "799ff347840f1495f7cc330913f0cc5ecdae58b659395a2c15a0063f07a5e339"
+  },
+  {
+   "file": "SELF-CHECK-R3.json",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK-R3.json",
+   "bytes": 9054,
+   "sha256": "75f983c26458bdd50fb46fae33975a94721f12614c1f7e75cfe6286475458cf5"
+  }
+ ]
+}

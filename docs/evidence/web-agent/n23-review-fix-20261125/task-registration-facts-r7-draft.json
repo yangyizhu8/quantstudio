@@ -1,0 +1,1448 @@
+{
+  "schema_id": "node-admission-task-registration-facts-v1",
+  "purpose": "shadow",
+  "revision": "N23-20261125-r7",
+  "status": "DRAFT_FOR_REGISTRATION",
+  "observed_at": "2026-11-25T21:19:43+08:00",
+  "producer": "节点23｜Web页面功能开发会话（r7 草案；登记权仍在总调度）",
+  "authority_note": "本件是节点 23 提交的 r7 草案，不是 registry 写入。历史登记身份以不可变回执为准；当前发送授权须在发送时另验生效 M1、名册与 epoch，本草案不放行任何真实传输。T-D 保持 BLOCKED；所有任务 dispatch=false。",
+  "field_sources": {
+    "task_fields": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+    "registration_record_shape": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-active-orchestration-R50/task-registry-shadow-overlay-P0-R50.json",
+    "mapping_fields": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43.json",
+    "edge_fields": "docs/handoff/dispatch-active-orchestration-complete-repair-plan-v1.1-20261123.md 第 8.1 节",
+    "fact_rule": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/biz-fact-seed-schema-P0-R43.json 的 seed_rule"
+  },
+  "lint_report": "docs/evidence/web-agent/n23-review-fix-20261125/lint-readouts-r7-draft.json",
+  "node_identity": {
+    "proposed_table_no": 23,
+    "proposed_alias": "㉓",
+    "roster_name": "Web页面功能开发会话",
+    "header_form": "会话节点23｜Web页面功能开发会话",
+    "owner_session_value": "节点23｜Web页面功能开发会话",
+    "admission_state": "REGISTERED_SHADOW_STANDBY",
+    "scope": "Web 后端 quantstudio/web/、前端 webapp/、对应测试；以及与 Web 功能对应的 CLI、GUI 壳层——三端功能同步且一致（用户 2026-11-24 裁定）",
+    "single_upstream": "总调度",
+    "single_report_target": "总调度",
+    "roster_verification": {
+      "authoritative_roster_path": "docs/handoff/dispatch/session-name-registry.md",
+      "authoritative_roster_lines": 62,
+      "authoritative_roster_sha256": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873",
+      "registered_sha_location": ".dispatcher-federation/global-instructions.md 第 167–169 行（登记值不在名册文件内）",
+      "designated_by": ".dispatcher-federation/global-instructions.md 第 126 行、第 167 行",
+      "tables_1_to_22_occupied": true,
+      "node_23_present": true,
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "historical_registration_receipt": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/registration-receipt-N23-R6.json",
+        "source_sha256": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653",
+        "observed_at": "2026-11-25T21:19:43+08:00",
+        "evidence_kind": "registration_receipt",
+        "present": true,
+        "binds": "N23-REG-20261125-R6"
+      },
+      "live_values_are_observations_not_evidence": true
+    },
+    "scope_ruling": {
+      "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+      "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+      "observed_at": "2026-11-24T23:51:51+08:00",
+      "evidence_kind": "user_decision",
+      "present": true
+    },
+    "graph_registration": {
+      "path": "docs/handoff/dispatch-graph.md",
+      "sha256": "743542041c9cc56526401fe4e09d099bafc1f627284b57df560f021fa0932b1b",
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "mirror_path": "docs/handoff/dispatch/dispatch-graph.md",
+      "mirror_sha256": "e23f36a17d3da9785ba3636a39ad6b0aebbc0e0d224793c938a49ba6b6ca4ea1"
+    }
+  },
+  "tasks": [
+    {
+      "label": "T-A",
+      "task_instance_id": "BIZ02.P3_WEB_SHELL",
+      "title": "P3 PTrade 部署严格化：Web 壳层子任务（已实施；Codex 复核六项退修，修复方案 v1 待复核）",
+      "mission_id": "BIZ-02",
+      "decision_class": "D",
+      "lane_type": "EXECUTION",
+      "owner_session": "节点23｜Web页面功能开发会话",
+      "execution_session": "节点23｜Web页面功能开发会话",
+      "reviewer_session": "独立审核会话",
+      "coordination_session": "节点4｜客户专属总运维会话",
+      "upstream_channel": "节点23→总调度（单上报）",
+      "state": "WAITING_EXTERNAL",
+      "state_reason": "p3_web_shell_codex_review_returned_six_findings_fix_plan_v1_pending_review",
+      "wake_events": [
+        "p3_codex_review_receipt",
+        "p3_user_final_acceptance"
+      ],
+      "unblock_predicate": "p3_codex_review_passed AND p3_user_final_acceptance",
+      "route": "WAITING_EXTERNAL",
+      "route_reason": "external_receipt_missing",
+      "dispatch": false,
+      "registration_status": "REGISTERED_SHADOW",
+      "condition_edge_status": "LIVE_CONDITION_REGISTRATION",
+      "condition_refs": [
+        "p3_codex_review_passed",
+        "p3_user_final_acceptance"
+      ],
+      "dependencies": [],
+      "next_wakeup_at": null,
+      "barrier_id": "BIZ-02.USER_VALIDATION_BARRIER",
+      "barrier_required_set": "NOT_A_MEMBER",
+      "entered_at": "2026-11-25T01:37:42+08:00",
+      "entered_at_status": "MEASURED",
+      "entered_at_basis": "N23-REG-20261125-R6 formal registration",
+      "source": "N23-REG-20261125-R6",
+      "decision_id": "N23-REG-20261125-R6",
+      "input_snapshot_sha": null,
+      "scope": "web shell only; already implemented; no further code unless review requests it; no Git, production or daemon access",
+      "whitelist": [
+        "quantstudio/web/api/ptrade_deploy.py",
+        "quantstudio/web/jobs/ptrade_deploy_child.py",
+        "quantstudio/web/services/ptrade_deploy_svc.py",
+        "quantstudio/web/app.py",
+        "webapp/src/api/client.ts",
+        "webapp/src/pages/DeployPage.vue",
+        "tests/test_web_deploy_ptrade.py",
+        "tests/test_web_deploy_ptrade_fix.py",
+        "webapp/src/pages/deployFollow.ts",
+        "webapp/tests/deploy-follow.test.ts",
+        "webapp/tools/verify_deploy_follow.py",
+        "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/",
+        "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md"
+      ],
+      "required_facts": [
+        {
+          "fact": "p3_implementation_report",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/IMPLEMENTATION.md",
+            "source_sha256": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "implementation_report",
+            "present": true
+          }
+        },
+        {
+          "fact": "p3_acceptance_matrix",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/P3-ACCEPTANCE-MATRIX.md",
+            "source_sha256": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "acceptance_matrix",
+            "present": true
+          }
+        },
+        {
+          "fact": "p3_consistency_report",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/p3-consistency-report-snapshot.json",
+            "source_sha256": "98842a403393dfad20d435c0e6c5d4ffe9a3687dd30d251292dfbcdb5d0274f1",
+            "observed_at": "2026-11-25T01:08:01+08:00",
+            "evidence_kind": "machine_check_report_snapshot",
+            "present": true,
+            "derived_from": "docs/evidence/web-agent/m2-p3-ptrade-20261122/FINAL-CONSISTENCY-REPORT.json（活文件每次运行 verify_consistency.py 都会改写，不登记其指纹）",
+            "snapshot_generated_at": "2026-11-25T00:49:24+0800",
+            "live_file_sha256_at_registration": "98842a403393dfad20d435c0e6c5d4ffe9a3687dd30d251292dfbcdb5d0274f1",
+            "live_matches_snapshot_at_registration": true
+          }
+        },
+        {
+          "fact": "p3_fix_plan_v1",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md",
+            "source_sha256": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "design_document",
+            "present": true
+          },
+          "note": "六项缺陷修复方案与 42 个鉴别用例；实施待方案复核、用户批准与 P3 冻结锚解冻"
+        },
+        {
+          "fact": "p3_codex_review_passed",
+          "evidence": {
+            "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P3-review.json",
+            "source_sha256": "476e0cb1bf8a3a3bcb105fcf37c43baff162aa05c081912799cd3d0d4f019c3c",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "review_receipt",
+            "present": false
+          },
+          "review_outcome": "退修",
+          "review_disposition": "证据锚收；本地实施退修，不呈用户终验；p3_codex_review_passed 未达成"
+        },
+        {
+          "fact": "p3_user_final_acceptance",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "user_decision",
+            "present": false
+          }
+        }
+      ],
+      "acceptance_criteria": [
+        "tests/test_ptrade_deploy_strict.py 23 passed",
+        "verify_consistency.py 22/22 rc=0",
+        "verify_anchor_r3.py 12/12 all_pass=true",
+        "P3-FIX-PLAN v1 §3 鉴别用例 42 例：修前红、修后绿",
+        "三端同输入输出对拍：CLI / GUI / Web 产物 SHA 逐位一致"
+      ],
+      "completion_artifact": null,
+      "completion_sha256": null,
+      "rollback_anchor": "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-strictify/anchor/",
+      "notes": "P3 主责任务（quantstudio/ptrade_deploy/runner.py、quantstudio/strategy_compiler/cli.py、quantstudio/gui/tabs/deploy_tab.py、tests/ 与文档同步）的 owner 为 节点7｜ptrade平台回测转模拟盘和实盘执行会话，由总调度另行登记；本记录只覆盖 Web 面。是否加入 BIZ-02 required 集须两席确认并重跑覆盖 lint 与 End 守卫。 2026-11-25 Codex 复核六项退修（N23-P3-review.json）；修复方案见 p3_fix_plan_v1；冻结原件未动。",
+      "whitelist_change_note": "增补四项测试载体与后继锚目录；均待方案复核与用户批准后生效"
+    },
+    {
+      "label": "T-B",
+      "task_instance_id": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "title": "P4 Web delivery verify-only（方案 v4，复核退修后待复核）",
+      "mission_id": null,
+      "decision_class": "D",
+      "lane_type": "EXECUTION",
+      "owner_session": "节点23｜Web页面功能开发会话",
+      "execution_session": "节点23｜Web页面功能开发会话",
+      "reviewer_session": "独立审核会话",
+      "coordination_session": null,
+      "upstream_channel": "节点23→总调度（单上报）",
+      "state": "WAITING_EXTERNAL",
+      "state_reason": "preflight_v4_pending_codex_review",
+      "wake_events": [
+        "p4_codex_review_receipt",
+        "p4_user_approval",
+        "p3_user_final_acceptance"
+      ],
+      "unblock_predicate": "p4_codex_review_passed AND p4_user_approval_impl AND p3_user_final_acceptance",
+      "route": "WAITING_EXTERNAL",
+      "route_reason": "external_receipt_missing",
+      "dispatch": false,
+      "registration_status": "REGISTERED_SHADOW",
+      "condition_edge_status": "LIVE_CONDITION_REGISTRATION",
+      "condition_refs": [
+        "p4_codex_review_passed",
+        "p4_user_approval_impl",
+        "p3_user_final_acceptance"
+      ],
+      "dependencies": [
+        "BIZ02.P3_WEB_SHELL"
+      ],
+      "next_wakeup_at": null,
+      "barrier_id": null,
+      "entered_at": "2026-11-25T01:37:42+08:00",
+      "entered_at_status": "MEASURED",
+      "entered_at_basis": "N23-REG-20261125-R6 formal registration",
+      "source": "N23-REG-20261125-R6",
+      "decision_id": "N23-REG-20261125-R6",
+      "input_snapshot_sha": null,
+      "scope": "whitelist per preflight v3 section 4.1; verify-only; no export or import; no Git, production or daemon access",
+      "whitelist": [
+        "quantstudio/web/api/delivery.py",
+        "quantstudio/web/services/delivery_svc.py",
+        "quantstudio/web/jobs/delivery_child.py",
+        "quantstudio/web/app.py",
+        "webapp/src/pages/DeliveryPage.vue",
+        "webapp/src/api/client.ts",
+        "webapp/src/router/index.ts",
+        "webapp/src/layouts/AppLayout.vue",
+        "tests/test_web_delivery.py",
+        "docs/evidence/web-agent/m2-p4-delivery-20261124/ (IMPLEMENTATION.md, anchor/)",
+        "docs/evidence/web-agent/m2-run-v10-<date>/",
+        "webapp/src/pages/delivery/verdict.ts",
+        "webapp/tests/delivery-verdict.test.ts",
+        "webapp/tools/verify_delivery_page.py",
+        "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md"
+      ],
+      "required_facts": [
+        {
+          "fact": "p4_preflight_v4",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md",
+            "source_sha256": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "design_document",
+            "present": true
+          }
+        },
+        {
+          "fact": "p4_preflight_v3_reviewed_version",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p4-delivery-20261124/preflight.md",
+            "source_sha256": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "design_document",
+            "present": true
+          },
+          "note": "被复核的版本（98444ec8…）；原件未动"
+        },
+        {
+          "fact": "p3_anchor_freezes_two_p4_files",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-strictify/anchor/manifest-after.json",
+            "source_sha256": "486a3424d52af17c392cfb157dfbef1892d3bcf2e6717a840c12eb2d2c0670c8",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "anchor_manifest",
+            "present": true,
+            "detail": "quantstudio/web/app.py 与 webapp/src/api/client.ts 在清单内"
+          }
+        },
+        {
+          "fact": "p4_codex_review_passed",
+          "evidence": {
+            "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P4-review.json",
+            "source_sha256": "bbf3514f41342b10e2c211b82db75c9020f63e21d571b8f98a2279f9ac5f0b56",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "review_receipt",
+            "present": false
+          },
+          "review_outcome": "退修",
+          "review_disposition": "设计范围收，v3 退修；p4_codex_review_passed 尚未达成"
+        },
+        {
+          "fact": "p4_user_approval_impl",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "user_decision",
+            "present": false
+          }
+        },
+        {
+          "fact": "p3_user_final_acceptance",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "user_decision",
+            "present": false
+          }
+        }
+      ],
+      "acceptance_criteria": [
+        "tests/test_web_delivery.py T1-T24 全绿",
+        "webapp/tests/delivery-verdict.test.ts（node --test）全绿",
+        "新增代码零 export_bundle、import_bundle 引用（T14）",
+        "审计目录无 .db、无包内容（T10）；生产根零写入（T20）",
+        "delivery 全量回归 239 passed 加同一 2 项既有失败"
+      ],
+      "completion_artifact": null,
+      "completion_sha256": null,
+      "rollback_anchor": "docs/evidence/web-agent/m2-p4-delivery-20261124/anchor/（实施时建；整文件字节轨）",
+      "notes": "mission_scope=GOVERNANCE 且 biz_mission_id=null。新建治理任务的 task_instance_id 前缀与 mission_id 取值无先例，待总调度定。 2026-11-25 Codex 复核六项退修（N23-P4-review.json），新版为 v4；复核件 stage_order 确认无 T-D → T-B 条件边。",
+      "whitelist_change_note": "增补 T15 判定纯函数与其两件测试载体；待复核与用户批准后生效"
+    },
+    {
+      "label": "T-C",
+      "task_instance_id": "GOV.J3_DELIVERY_IMPORT_L3",
+      "title": "J3 delivery import L3 确认（CLI/GUI 壳层；方案 v4，复核退修后待复核）",
+      "mission_id": null,
+      "decision_class": "H",
+      "lane_type": "EXECUTION",
+      "owner_session": "节点23｜Web页面功能开发会话",
+      "execution_session": "节点23｜Web页面功能开发会话",
+      "reviewer_session": "独立审核会话",
+      "coordination_session": null,
+      "upstream_channel": "节点23→总调度（单上报）",
+      "state": "WAITING_EXTERNAL",
+      "state_reason": "design_v4_pending_codex_review_and_user_approval",
+      "wake_events": [
+        "j3_codex_review_receipt",
+        "j3_user_approval"
+      ],
+      "unblock_predicate": "j3_codex_review_passed AND j3_user_approval_impl",
+      "route": "WAITING_EXTERNAL",
+      "route_reason": "external_receipt_missing",
+      "dispatch": false,
+      "user_gate_required": true,
+      "registration_status": "REGISTERED_SHADOW",
+      "condition_edge_status": "LIVE_CONDITION_REGISTRATION",
+      "condition_refs": [
+        "j3_codex_review_passed",
+        "j3_user_approval_impl"
+      ],
+      "dependencies": [],
+      "next_wakeup_at": null,
+      "barrier_id": null,
+      "entered_at": "2026-11-25T01:37:42+08:00",
+      "entered_at_status": "MEASURED",
+      "entered_at_basis": "N23-REG-20261125-R6 formal registration",
+      "source": "N23-REG-20261125-R6",
+      "decision_id": "N23-REG-20261125-R6",
+      "input_snapshot_sha": null,
+      "scope": "CLI/GUI delivery shells per DESIGN v3 section 1 plus the listed document sync; breaking behaviour change for scripted import and recover; no Git, production or daemon access",
+      "whitelist": [
+        "quantstudio/delivery/cli.py",
+        "quantstudio/gui/tabs/delivery_tab.py",
+        "quantstudio/delivery/l3_text.py",
+        "tests/test_delivery_confirm_levels.py",
+        "tests/test_delivery_cli_commands.py",
+        "docs/evidence/web-agent/delivery-import-l3-20261124/",
+        "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+        "specs/003-delivery-bundle-import/contracts/cli.md",
+        "specs/003-delivery-bundle-import/quickstart.md",
+        "data/README.md",
+        "docs/evidence/web-agent/m2-p0-shared-20261120/API-CONTRACT.md（只追加）",
+        "CHANGELOG.md（P3 定稿之后）",
+        "README.md（P3 定稿之后）"
+      ],
+      "required_facts": [
+        {
+          "fact": "j3_design_v4",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+            "source_sha256": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "design_document",
+            "present": true
+          }
+        },
+        {
+          "fact": "j3_design_v3_reviewed_version",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/delivery-import-l3-20261124/DESIGN.md",
+            "source_sha256": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "design_document",
+            "present": true
+          },
+          "note": "被复核的版本（de84383a…）；原件未动"
+        },
+        {
+          "fact": "j3_owner_assigned",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+            "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+            "observed_at": "2026-11-24T23:51:51+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "j3_codex_review_passed",
+          "evidence": {
+            "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-J3-review.json",
+            "source_sha256": "74d38f446782d096cb089d3af0758b72e3c6dad8b5e47d749a9d5ac4c594e6bb",
+            "observed_at": "2026-11-25T21:19:43+08:00",
+            "evidence_kind": "review_receipt",
+            "present": false
+          },
+          "review_outcome": "退修",
+          "review_disposition": "退修；j3_codex_review_passed 未达成"
+        },
+        {
+          "fact": "j3_user_approval_impl",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "user_decision",
+            "present": false
+          }
+        }
+      ],
+      "acceptance_criteria": [
+        "tests/test_delivery_confirm_levels.py C1-C20 全绿",
+        "delivery 内核零 diff（C12）",
+        "--dry-run 行为不变（有界副作用按 v4 §2.5 声明；--dry-run --yes 被拒）",
+        "delivery 旧集 239 passed 加同一 2 项既有失败逐例保持（总数不再作判据，C 集单列）"
+      ],
+      "completion_artifact": null,
+      "completion_sha256": null,
+      "rollback_anchor": "docs/evidence/web-agent/delivery-import-l3-20261124/anchor/（实施时建；定向 patch 锚加写前字节快照）",
+      "notes": "2026-11-24 用户裁定归属②：扩大节点 23 职责，由本会话承接；理由为 CLI、GUI、Web 三端功能须同步一致、一个会话统一维护。实施仍须 Codex 复核（针对 DESIGN v3）与用户批准（K8）。 2026-11-25 Codex 复核六项退修（N23-J3-review.json），新版为 v4；R1–R4 设计选择沿用，实施批准须在新稿复核后。",
+      "whitelist_change_note": "按 v4 §1：新增共用文案模块、既有测试最小适配与旧契约的追加式勘误；待复核与用户批准后生效"
+    },
+    {
+      "label": "T-D",
+      "task_instance_id": "BIZ02.P2_SMOKE_WINDOW",
+      "title": "P2 smoke=true 受控窗口（隔离路径 smoke · H/OPS）",
+      "mission_id": "BIZ-02",
+      "decision_class": "H",
+      "lane_type": "OPS",
+      "owner_session": "节点7｜ptrade平台回测转模拟盘和实盘执行会话",
+      "execution_session": "节点7｜ptrade平台回测转模拟盘和实盘执行会话",
+      "reviewer_session": "独立审核会话",
+      "coordination_session": null,
+      "responsibility_session": "会话节点14｜用户（gate 节点）",
+      "upstream_channel": "节点7→总调度（单上报）",
+      "state": "BLOCKED",
+      "state_reason": "fact_seed_incomplete_daemon_state_occupancy_codex_review_pending",
+      "wake_events": [
+        "p2_occupancy_declared",
+        "p2_codex_review_receipt"
+      ],
+      "unblock_predicate": "p2_owner_assigned AND p2_window_time_set AND p2_staging_db_path_set AND p2_staging_sha256_set AND p2_l2_stop_semantics_confirmed AND p2_rollback_owner_assigned AND p2_daemon_state_recorded AND p2_daemon_occupancy_declared AND p2_codex_review_passed",
+      "route": "PENDING_USER_DECISION",
+      "route_reason": "H_class_requires_human_gate",
+      "dispatch": false,
+      "user_gate_required": true,
+      "registration_status": "REGISTERED_SHADOW",
+      "condition_edge_status": "LIVE_CONDITION_REGISTRATION",
+      "condition_refs": [
+        "p2_owner_assigned",
+        "p2_window_time_set",
+        "p2_staging_db_path_set",
+        "p2_staging_sha256_set",
+        "p2_l2_stop_semantics_confirmed",
+        "p2_rollback_owner_assigned",
+        "p2_daemon_state_recorded",
+        "p2_daemon_occupancy_declared",
+        "p2_codex_review_passed"
+      ],
+      "dependencies": [],
+      "next_wakeup_at": null,
+      "barrier_id": null,
+      "window_start": null,
+      "window_end": null,
+      "daemon_occupancy": "开窗前按 F3 载体写占用声明（docs/handoff/D-01-daemon-occupancy-declaration-*.md 同族）；不启停生产 daemon；停采请求只落临时根",
+      "rollback_owner_person": null,
+      "rollback_owner_session": "节点7｜ptrade平台回测转模拟盘和实盘执行会话",
+      "entered_at": "2026-11-25T01:37:42+08:00",
+      "entered_at_status": "MEASURED",
+      "entered_at_basis": "N23-REG-20261125-R6 formal registration",
+      "source": "N23-REG-20261125-R6",
+      "decision_id": "N23-REG-20261125-R6",
+      "input_snapshot_sha": null,
+      "scope": "isolated-path smoke in a single controlled window; staging copy only (data as of 2026-10-30); stop-collection branch is not exercised; no production daemon start or stop; no Git; no automatic retry",
+      "required_facts": [
+        {
+          "fact": "p2_input_register",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/INPUT-REGISTER.md",
+            "source_sha256": "e6ba63239cf27e27d399258d808c15c6deacec3527fde25f0b11733b89dc4b76",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "input_register",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_window_card",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/WINDOW-CARD.md",
+            "source_sha256": "c00535ef656dc2a511fbd9d53dc987dba9c72951286e1700951f91a93e16257e",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "window_card",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_smoke_plan",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/SMOKE-PLAN.md",
+            "source_sha256": "06d50be92f265fe2ccd6c2cd93134f30ae647da7654565919098b97e5fad6335",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "plan_document",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_path_check",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/S2-PATH-CHECK.json",
+            "source_sha256": "e14a0b0ce5a0cb17dd502a4ae4cdb9c2d31881e27def3a1197a07ad0c46916a0",
+            "observed_at": "2026-11-24T23:10:49+08:00",
+            "evidence_kind": "read_only_probe",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_owner_assigned",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+            "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+            "observed_at": "2026-11-24T23:51:51+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_window_time_set",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261125.md",
+            "source_sha256": "493332b3e9222c1b950c9f7b94174126d1d7ef5ea4b092e65ee306c342c45922",
+            "observed_at": "2026-11-25T00:31:46+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_staging_db_path_set",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+            "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+            "observed_at": "2026-11-24T23:51:51+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_staging_sha256_set",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/staging-copy-record.json",
+            "source_sha256": "889563458567fb40d6dbdeedbb3a0ee030ea99d8c52dca656b393e7df9b0a136",
+            "observed_at": "2026-11-25T00:31:46+08:00",
+            "evidence_kind": "staging_copy_record",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_l2_stop_semantics_confirmed",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+            "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+            "observed_at": "2026-11-24T23:51:51+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_rollback_owner_assigned",
+          "evidence": {
+            "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+            "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+            "observed_at": "2026-11-24T23:51:51+08:00",
+            "evidence_kind": "user_decision",
+            "present": true
+          }
+        },
+        {
+          "fact": "p2_daemon_state_recorded",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "window_precheck",
+            "present": false
+          }
+        },
+        {
+          "fact": "p2_daemon_occupancy_declared",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "occupancy_declaration",
+            "present": false
+          }
+        },
+        {
+          "fact": "p2_codex_review_passed",
+          "evidence": {
+            "source_path": null,
+            "source_sha256": null,
+            "observed_at": null,
+            "evidence_kind": "review_receipt",
+            "present": false
+          }
+        }
+      ],
+      "acceptance_criteria": [
+        "仓库 data/ 下不存在 daemon_stop.request",
+        "生产 daemon 状态不变（窗口前后快照对比）",
+        "staging DB SHA-256 窗口前后一致",
+        "requested_db_path 等于 used（run_card.smoke_backtest.command 含 --db-path）"
+      ],
+      "completion_artifact": null,
+      "completion_sha256": null,
+      "rollback_anchor": "删除临时根；确认生产 daemon 状态未变；出边界报告（WINDOW-CARD 第 6 节）",
+      "notes": "执行会话与回退责任会话＝节点7｜ptrade平台回测转模拟盘和实盘执行会话；任务语义为隔离路径 smoke；staging 副本已由节点 23 制作并核验。开窗前仍缺：窗口起止时刻（用户填写）、生产 daemon 状态快照、铁律 19 占用声明与互斥检查、Codex 复核证据、执行会话对新窗口卡的确认。未齐前保持 BLOCKED，不得生成 READY。",
+      "rollback_owner_basis": "用户裁定：执行会话与回退责任人统一为该会话，未另指定自然人",
+      "window_day_rule": "已由用户裁定解除：2026-11-25 执行沿用本次四项确认。",
+      "staging_root": "C:\\staping_quantstudio_db",
+      "staging_db_path": "C:\\staping_quantstudio_db\\quantstudio.db",
+      "staging_name_note": "目录名经用户 2026-11-25 00:15 裁定确定为 staping_quantstudio_db，不作更正。",
+      "staging_path_deviation": "INPUT-REGISTER 第 1 节②与 SMOKE-PLAN 第 1 节要求 staging 位于系统临时目录下；用户裁定改为 C 盘独立目录。该目录仍在仓库与生产数据根之外。旧窗口卡在 P3 锚冻结集内不改，须出新窗口卡。",
+      "staging_layout_verified": "日线回测的复权价取自主库内 *_front 列（quantstudio/backtest/providers/duckdb_data_access.py:120、767-772），回测模块不引用辅助库路由器，且以 read_only 打开（:241）：单份主库副本足够，副本 SHA 不会被回测改写。",
+      "prechecks_for_executor": [
+        "开窗前复算副本 SHA-256，与 staging_sha256 比对",
+        "staging 副本数据截至 2026-10-30（来源为导入前备份）；如需更新的数据须另议制作方式（停 daemon 窗口或卷影副本）",
+        "须按铁律 19 完成占用声明与互斥检查（计划任务 QS_DaemonForever 由 start_daemon_guarded.ps1 受控启动 daemon）"
+      ],
+      "window_date": "2026-11-25",
+      "window_time_basis": "用户 2026-11-24 23:41 裁定『现在23:41就能跑』；2026-11-25 00:15 裁定『11-25 执行沿用本次四项确认』。具体起止时刻由执行会话开窗时记录；单次执行、建议上限 60 分钟、避开 06:00 采集时点。",
+      "staging_copy": {
+        "made_by": "节点23｜Web页面功能开发会话",
+        "started_at": "2026-11-25T00:25:02+08:00",
+        "finished_at": "2026-11-25T00:29:52+08:00",
+        "source": "D:\\miniQMT策略实盘\\QuantStudio\\data\\backup_import_20261101_040935\\quantstudio.db",
+        "source_kind": "pre_import_backup：2026-11-01 导入前旧库原件（恢复点，只读未动），数据截至 2026-10-30",
+        "why_not_live": "生产库文件被 daemon（pid 26800）独占打开，操作系统拒绝其他进程读取（PermissionError，2026-11-25T00:19:22 与 00:21:12 两次实测）；未停 daemon，未用卷影副本",
+        "bytes": 62766198784,
+        "copy_seconds": 171.5,
+        "staging_sha256": "18bf43e543c11db34bd1f604f67d8e94fdc94cc62d8ad9fcb7ce2c72e962ca79",
+        "copy_byte_faithful": true,
+        "source_changed_during_run": false,
+        "wal_copied": false,
+        "verification": {
+          "duckdb_version": "v1.5.6",
+          "table_count": 101,
+          "stock_daily_window": {
+            "rows": 306306,
+            "codes": 5499,
+            "days": 56
+          },
+          "stock_daily_max_time_local": "2026-10-29 16:00:00",
+          "unchanged_by_readonly_open": true,
+          "no_sidecar_files": true
+        },
+        "record": "docs/evidence/web-agent/node23-admission-20261124/staging-copy-record.json",
+        "verify_record": "docs/evidence/web-agent/node23-admission-20261124/staging-verify-record.json"
+      },
+      "verified_prechecks": [
+        "数据前置：项目自带的 _check_data_readiness 对副本返回 True（index_constituents(399101) 53944 只；stock_daily_valuation 9841092 行；stock_daily 关键列齐）。2026-11-25T00:33:54+08:00 实测，只读。",
+        "命令参数：strategy_compiler/cli.py 的 cmd_import 中，PathPolicy 与 L2 确认仅在 --target qmt 时触发；SMOKE-PLAN 第 3 节命令用缺省 target，--out、--db-path、--engine-profile、--exclude-bse 均为现行参数。读码核实。",
+        "副本不会被回测改写：回测数据层以 read_only 打开，复权价取自主库内 *_front 列，回测模块不引用辅助库路由器。读码核实。"
+      ],
+      "window_evidence_scope": "按隔离设计，本窗口不会触发停采分支：backtest_window.request_stop 先读 DATA_ROOT 下的 daemon_status.json，读不到 instance_token 即返回 False，不写 daemon_stop.request（staging 根内无该文件）。因此窗口能证明 db_path 透传、真实子进程回测执行与日志、副本 SHA 不变；不能证明 smoke=true 下的真实停采。是否接受此限制，或另设夹具覆盖停采路径，由用户与节点 7 决定。",
+      "task_semantics": "ISOLATED_PATH_SMOKE：只验证库路径透传、回测子进程真实执行与副本完整性；不代表当前生产库状态，不验证真实停采分支",
+      "window_time_status": "window_start 与 window_end 须由用户提供具体时段；不代填",
+      "window_card": {
+        "draft": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/WINDOW-CARD-v2-DRAFT-20261125.md",
+        "draft_sha256": "6da3ca6e62c4feb3942e887e1adbf166126f97638ef12360bb26171623cc3b75",
+        "draft_status": "DRAFT · NOT_AUTHORIZED",
+        "old_card": "docs/evidence/web-agent/m2-p2-smoke-window-20261122/WINDOW-CARD.md（P3 锚冻结集内不改；时间与路径已被用户裁定取代）"
+      },
+      "residual_risk": "真实停采分支未验证：不在本任务范围，须另行安排（PTrade 真实验证窗口，或另立夹具任务）"
+    }
+  ],
+  "mapping_rows": [
+    {
+      "task_instance_id": "BIZ02.P3_WEB_SHELL",
+      "biz_mission_id": "BIZ-02",
+      "mission_scope": "BIZ-02",
+      "source": "active_task_registry",
+      "history_preserved": false,
+      "new_instance_required": true,
+      "registration_ref": "N23-REG-20261125-R6"
+    },
+    {
+      "task_instance_id": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "biz_mission_id": null,
+      "mission_scope": "GOVERNANCE",
+      "source": "active_task_registry",
+      "history_preserved": false,
+      "new_instance_required": true,
+      "registration_ref": "N23-REG-20261125-R6"
+    },
+    {
+      "task_instance_id": "GOV.J3_DELIVERY_IMPORT_L3",
+      "biz_mission_id": null,
+      "mission_scope": "GOVERNANCE",
+      "source": "active_task_registry",
+      "history_preserved": false,
+      "new_instance_required": true,
+      "registration_ref": "N23-REG-20261125-R6"
+    },
+    {
+      "task_instance_id": "BIZ02.P2_SMOKE_WINDOW",
+      "biz_mission_id": "BIZ-02",
+      "mission_scope": "BIZ-02",
+      "source": "active_task_registry",
+      "history_preserved": false,
+      "new_instance_required": true,
+      "registration_ref": "N23-REG-20261125-R6"
+    }
+  ],
+  "condition_tokens": [
+    {
+      "condition_ref": "n23_roster_registered",
+      "applies_to": [
+        "BIZ02.P3_WEB_SHELL",
+        "GOV.P4_WEB_DELIVERY_VERIFY",
+        "GOV.J3_DELIVERY_IMPORT_L3",
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "名册已登记表号 23｜Web页面功能开发会话（历史身份，以不可变回执为证）",
+      "fact_owner": "总调度（回执）；节点 23（对账草案）",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/registration-receipt-N23-R6.json",
+        "source_sha256": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653",
+        "observed_at": "2026-11-25T21:19:43+08:00",
+        "evidence_kind": "registration_receipt",
+        "present": true,
+        "binds": "N23-REG-20261125-R6"
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT",
+      "send_authorization": {
+        "status": "NOT_GRANTED",
+        "must_verify_at_send": [
+          "M1 实物绑定 565cc2cf…（batch-review.json 所载，本节点未另行实测）",
+          ".dispatcher-federation/global-instructions.md 第 177 行绑定 20a4a794…",
+          "名册现值 6a93e453…（62 行，2026-11-25T21:19:43+08:00 实测）"
+        ],
+        "note": "三处不一致；不得以更换存证路径的方式放行真实传输"
+      }
+    },
+    {
+      "condition_ref": "p3_codex_review_passed",
+      "applies_to": [
+        "BIZ02.P3_WEB_SHELL"
+      ],
+      "meaning": "Codex 对 P3 实施件的复核结论为通过",
+      "fact_owner": "总调度（结论经总调度回流）",
+      "evidence": {
+        "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P3-review.json",
+        "source_sha256": "476e0cb1bf8a3a3bcb105fcf37c43baff162aa05c081912799cd3d0d4f019c3c",
+        "observed_at": "2026-11-25T21:19:43+08:00",
+        "evidence_kind": "review_receipt",
+        "present": true
+      },
+      "current_value": "FALSE",
+      "unknown_mapping": "WAIT",
+      "review_outcome": "退修",
+      "review_disposition": "证据锚收；本地实施退修，不呈用户终验；p3_codex_review_passed 未达成"
+    },
+    {
+      "condition_ref": "p3_user_final_acceptance",
+      "applies_to": [
+        "BIZ02.P3_WEB_SHELL",
+        "GOV.P4_WEB_DELIVERY_VERIFY"
+      ],
+      "meaning": "用户对 P3 的终验裁定",
+      "fact_owner": "用户（经总调度批件登记）",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "user_decision"
+      },
+      "current_value": "UNKNOWN",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p4_codex_review_passed",
+      "applies_to": [
+        "GOV.P4_WEB_DELIVERY_VERIFY"
+      ],
+      "meaning": "Codex 对 preflight v3 的复核结论为通过",
+      "fact_owner": "总调度（结论经总调度回流）",
+      "evidence": {
+        "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P4-review.json",
+        "source_sha256": "bbf3514f41342b10e2c211b82db75c9020f63e21d571b8f98a2279f9ac5f0b56",
+        "observed_at": "2026-11-25T21:19:43+08:00",
+        "evidence_kind": "review_receipt",
+        "present": true
+      },
+      "current_value": "FALSE",
+      "unknown_mapping": "WAIT",
+      "review_outcome": "退修",
+      "review_disposition": "设计范围收，v3 退修；p4_codex_review_passed 尚未达成"
+    },
+    {
+      "condition_ref": "p4_user_approval_impl",
+      "applies_to": [
+        "GOV.P4_WEB_DELIVERY_VERIFY"
+      ],
+      "meaning": "用户批准 P4 实施（K8）",
+      "fact_owner": "用户（经总调度批件登记）",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "user_decision"
+      },
+      "current_value": "UNKNOWN",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "j3_owner_assigned",
+      "applies_to": [
+        "GOV.J3_DELIVERY_IMPORT_L3"
+      ],
+      "meaning": "用户裁定 T-C 归属②：扩大节点 23 职责",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "j3_codex_review_passed",
+      "applies_to": [
+        "GOV.J3_DELIVERY_IMPORT_L3"
+      ],
+      "meaning": "Codex 对 J3 DESIGN v2 的复核结论为通过",
+      "fact_owner": "总调度（结论经总调度回流）",
+      "evidence": {
+        "source_path": "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-J3-review.json",
+        "source_sha256": "74d38f446782d096cb089d3af0758b72e3c6dad8b5e47d749a9d5ac4c594e6bb",
+        "observed_at": "2026-11-25T21:19:43+08:00",
+        "evidence_kind": "review_receipt",
+        "present": true
+      },
+      "current_value": "FALSE",
+      "unknown_mapping": "WAIT",
+      "review_outcome": "退修",
+      "review_disposition": "退修；j3_codex_review_passed 未达成"
+    },
+    {
+      "condition_ref": "j3_user_approval_impl",
+      "applies_to": [
+        "GOV.J3_DELIVERY_IMPORT_L3"
+      ],
+      "meaning": "用户批准 J3 实施（K8）",
+      "fact_owner": "用户（经总调度批件登记）",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "user_decision"
+      },
+      "current_value": "UNKNOWN",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_owner_assigned",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "用户裁定 T-D 的 owner_session 与 execution_session 为节点 7",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_window_time_set",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "用户裁定 2026-11-25 执行，沿用四项确认；具体起止由执行会话开窗时记录",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261125.md",
+        "source_sha256": "493332b3e9222c1b950c9f7b94174126d1d7ef5ea4b092e65ee306c342c45922",
+        "observed_at": "2026-11-25T00:31:46+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_staging_db_path_set",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "用户指定 staging 目录 C:\\staping_quantstudio_db，存放生产库副本",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_staging_sha256_set",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "staging 副本已制作并算出 SHA-256（节点 23 制作，来源为 2026-10-31 导入前备份）",
+      "fact_owner": "节点23（制作）；节点7（开窗前复算比对）",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/staging-copy-record.json",
+        "source_sha256": "889563458567fb40d6dbdeedbb3a0ee030ea99d8c52dca656b393e7df9b0a136",
+        "observed_at": "2026-11-25T00:31:46+08:00",
+        "evidence_kind": "staging_copy_record",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_l2_stop_semantics_confirmed",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "用户逐条确认停采语义 A1–A4",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_rollback_owner_assigned",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "用户裁定回退责任人与执行会话统一为节点 7",
+      "fact_owner": "用户",
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      },
+      "current_value": "TRUE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_daemon_state_recorded",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "生产 daemon 当前状态已记录（PID 与 started_at，第 4 节⑥）",
+      "fact_owner": "待总调度指定",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "window_precheck"
+      },
+      "current_value": "FALSE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_daemon_occupancy_declared",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "开窗前已按 F3 载体写 daemon 占用声明，且与其他窗口互斥",
+      "fact_owner": "待总调度指定",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "occupancy_declaration"
+      },
+      "current_value": "FALSE",
+      "unknown_mapping": "WAIT"
+    },
+    {
+      "condition_ref": "p2_codex_review_passed",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "meaning": "Codex 复核通过（第 4 节⑦）",
+      "fact_owner": "总调度（结论经总调度回流）",
+      "evidence": {
+        "source_path": null,
+        "source_sha256": null,
+        "observed_at": null,
+        "evidence_kind": "review_receipt"
+      },
+      "current_value": "UNKNOWN",
+      "unknown_mapping": "WAIT"
+    }
+  ],
+  "edge_defaults": {
+    "on_false": "WAIT",
+    "on_unknown": "WAIT",
+    "on_timeout": "WAIT",
+    "max_auto_transitions": 1,
+    "idempotency_key": "<edge_id>|<task_instance_id>|<event_type>|<result_token>|<policy_version>",
+    "rollback_anchor": "BY_TASK（取目标任务记录的 rollback_anchor）"
+  },
+  "condition_edges": [
+    {
+      "edge_id": "E-N23-TA-00",
+      "from_task": "EXTERNAL:DISPATCH_BATCH",
+      "to_task": "BIZ02.P3_WEB_SHELL",
+      "condition_ref": "n23_roster_registered",
+      "decision_class": "D",
+      "side_effect_class": "none",
+      "on_true": "BIZ02.P3_WEB_SHELL"
+    },
+    {
+      "edge_id": "E-TA-01",
+      "from_task": "EXTERNAL:REVIEW",
+      "to_task": "BIZ02.P3_WEB_SHELL",
+      "condition_ref": "p3_codex_review_passed",
+      "decision_class": "D",
+      "side_effect_class": "shadow",
+      "on_true": "BIZ02.P3_WEB_SHELL"
+    },
+    {
+      "edge_id": "E-TA-02",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "BIZ02.P3_WEB_SHELL",
+      "condition_ref": "p3_user_final_acceptance",
+      "decision_class": "D",
+      "side_effect_class": "shadow",
+      "on_true": "BIZ02.P3_WEB_SHELL"
+    },
+    {
+      "edge_id": "E-N23-TB-00",
+      "from_task": "EXTERNAL:DISPATCH_BATCH",
+      "to_task": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "condition_ref": "n23_roster_registered",
+      "decision_class": "D",
+      "side_effect_class": "none",
+      "on_true": "GOV.P4_WEB_DELIVERY_VERIFY"
+    },
+    {
+      "edge_id": "E-TB-01",
+      "from_task": "EXTERNAL:REVIEW",
+      "to_task": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "condition_ref": "p4_codex_review_passed",
+      "decision_class": "D",
+      "side_effect_class": "shadow",
+      "on_true": "GOV.P4_WEB_DELIVERY_VERIFY"
+    },
+    {
+      "edge_id": "E-TB-02",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "condition_ref": "p4_user_approval_impl",
+      "decision_class": "D",
+      "side_effect_class": "shadow",
+      "on_true": "GOV.P4_WEB_DELIVERY_VERIFY"
+    },
+    {
+      "edge_id": "E-TB-03",
+      "from_task": "BIZ02.P3_WEB_SHELL",
+      "to_task": "GOV.P4_WEB_DELIVERY_VERIFY",
+      "condition_ref": "p3_user_final_acceptance",
+      "decision_class": "D",
+      "side_effect_class": "shadow",
+      "on_true": "GOV.P4_WEB_DELIVERY_VERIFY"
+    },
+    {
+      "edge_id": "E-N23-TC-00",
+      "from_task": "EXTERNAL:DISPATCH_BATCH",
+      "to_task": "GOV.J3_DELIVERY_IMPORT_L3",
+      "condition_ref": "n23_roster_registered",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "GOV.J3_DELIVERY_IMPORT_L3"
+    },
+    {
+      "edge_id": "E-TC-01",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "GOV.J3_DELIVERY_IMPORT_L3",
+      "condition_ref": "j3_owner_assigned",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TC-02",
+      "from_task": "EXTERNAL:REVIEW",
+      "to_task": "GOV.J3_DELIVERY_IMPORT_L3",
+      "condition_ref": "j3_codex_review_passed",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TC-03",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "GOV.J3_DELIVERY_IMPORT_L3",
+      "condition_ref": "j3_user_approval_impl",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-N23-TD-00",
+      "from_task": "EXTERNAL:DISPATCH_BATCH",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "n23_roster_registered",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "BIZ02.P2_SMOKE_WINDOW"
+    },
+    {
+      "edge_id": "E-TD-01",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_owner_assigned",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-02",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_window_time_set",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-03",
+      "from_task": "EXTERNAL:USER_INPUT",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_staging_db_path_set",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-04",
+      "from_task": "EXTERNAL:N23_STAGING_COPY",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_staging_sha256_set",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-05",
+      "from_task": "EXTERNAL:USER_INPUT",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_l2_stop_semantics_confirmed",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-06",
+      "from_task": "EXTERNAL:USER_DECISION",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_rollback_owner_assigned",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-07",
+      "from_task": "EXTERNAL:WINDOW_PRECHECK",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_daemon_state_recorded",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-08",
+      "from_task": "EXTERNAL:WINDOW_PRECHECK",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_daemon_occupancy_declared",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    },
+    {
+      "edge_id": "E-TD-09",
+      "from_task": "EXTERNAL:REVIEW",
+      "to_task": "BIZ02.P2_SMOKE_WINDOW",
+      "condition_ref": "p2_codex_review_passed",
+      "decision_class": "H",
+      "side_effect_class": "none",
+      "on_true": "ESCALATE_USER"
+    }
+  ],
+  "dispatcher_to_confirm": [
+    "r7 草案采纳：n23_roster_registered 改引不可变回执（历史身份）；发送授权另验，见该 token 的 send_authorization",
+    "lint 缺省输入纠正：附 lint_default.py 包装器（缺省取最新已登记事实件）；是改工具并登记新指纹，还是采纳包装器，请登记席定",
+    "三件新版复核安排：P3 修复方案 v1、J3 v4、P4 v4（路径与 SHA 见本草案各任务 required_facts）",
+    "T-A、T-B、T-C 白名单增补（见各任务 whitelist_change_note）",
+    "TARGET_MISMATCH 是否入 ERROR_MAP（P3-FIX-PLAN §4.2）",
+    "P3 同族风险 R-1～R-3 是否立项核查（P3-FIX-PLAN §7）",
+    "reviewer_session 取值「独立审核会话」对应的席位规范名（名册第四节现登记为「独立审核·ZCode席」）",
+    "T-B、T-C、T-D 的 coordination_session 为空",
+    "T-A 是否加入 BIZ-02 required 集：须两席确认，并以新模板 SHA 重跑覆盖 lint 与 End 守卫",
+    "T-D 语义与执行归属不变（节点 7；隔离路径 smoke；仍 BLOCKED）"
+  ],
+  "user_to_decide": [
+    "T-D：窗口的具体起止时刻（不代填）。三项硬条件（daemon 状态快照、铁律 19 占用声明与互斥检查、Codex 复核证据）归执行会话与总调度",
+    "P3 修复方案、J3 v4、P4 v4 的实施批准：须在各新版复核通过后呈报"
+  ],
+  "revision_history": [
+    {
+      "revision": "N23-20261124-r1",
+      "observed_at": "2026-11-24T23:10:49+08:00",
+      "note": "初版：字段规范化、条件 token 与条件边定义"
+    },
+    {
+      "revision": "N23-20261124-r2",
+      "observed_at": "2026-11-24T23:51:51+08:00",
+      "note": "落实用户对 T-C 归属与 T-D 输入的裁定；J3 方案升 v3"
+    },
+    {
+      "revision": "N23-20261124-r3",
+      "observed_at": "2026-11-25T00:31:46+08:00",
+      "note": "staging 副本制作完成并核验；落实用户 2026-11-25 00:15 裁定（副本由本会话制作、11-25 执行沿用四项确认、目录名确定）"
+    },
+    {
+      "revision": "N23-20261124-r4",
+      "observed_at": "2026-11-25T00:48:20+08:00",
+      "note": "按总调度 2026-11-25 审核意见：T-D 语义标为隔离路径 smoke；新窗口卡草稿落盘"
+    },
+    {
+      "revision": "N23-20261124-r5",
+      "observed_at": "2026-11-25T01:08:01+08:00",
+      "note": "修正 T-A 的 P3 一致性报告指纹：改登记不可变快照；lint 取消易变文件豁免并增加全文证据指纹核对"
+    },
+    {
+      "revision": "N23-20261125-r6",
+      "observed_at": "2026-11-25T01:37:42+08:00",
+      "note": "登记席正式登记：节点 23、四任务、映射与条件边写入 shadow registry v2.30；n23_roster_registered 置 TRUE（本条由 r7 草案补记）"
+    },
+    {
+      "revision": "N23-20261125-r7",
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "note": "名册指纹对账（历史登记引不可变回执、发送授权另验）；登记三件复核结论（均退修）与新版路径；更正 v2→v4 文字、修订历史与已销确认项"
+    }
+  ],
+  "rulings": [
+    {
+      "ruling_id": "USER-RULING-20261124-TC",
+      "subject": "T-C 归属",
+      "decision": "② 扩大节点 23 职责",
+      "applies_to": [
+        "node_identity.scope",
+        "GOV.J3_DELIVERY_IMPORT_L3"
+      ],
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      }
+    },
+    {
+      "ruling_id": "USER-RULING-20261124-TD",
+      "subject": "T-D 输入",
+      "decision": "执行会话与回退责任会话＝节点 7；窗口时间＝现在（23:41）即可执行；staging 目录＝C 盘 staping_quantstudio_db；停采语义 A1–A4 逐条确认",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261124.md",
+        "source_sha256": "1257d7eb16af8401a9c8315283da4fdff61fa3fa8bc9da0bbdafafe26de863a7",
+        "observed_at": "2026-11-24T23:51:51+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      }
+    },
+    {
+      "ruling_id": "USER-RULING-20261125-TD2",
+      "subject": "T-D staging 副本与跨日确认",
+      "decision": "staging 副本由本会话制作；2026-11-25 执行沿用本次四项确认；目录名确定为 staping_quantstudio_db",
+      "applies_to": [
+        "BIZ02.P2_SMOKE_WINDOW"
+      ],
+      "evidence": {
+        "source_path": "docs/evidence/web-agent/node23-admission-20261124/user-rulings-20261125.md",
+        "source_sha256": "493332b3e9222c1b950c9f7b94174126d1d7ef5ea4b092e65ee306c342c45922",
+        "observed_at": "2026-11-25T00:31:46+08:00",
+        "evidence_kind": "user_decision",
+        "present": true
+      }
+    }
+  ],
+  "registration": {
+    "registration_ref": "N23-REG-20261125-R6",
+    "registry_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+    "registry_sha256": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018",
+    "mapping_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43-N23-R6.json",
+    "mapping_sha256": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b",
+    "condition_edge_registry_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/condition-edge-registry-v2.30-N23-R6.json",
+    "condition_edge_registry_sha256": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a",
+    "roster_sha256": "20a4a794b6472446924c79f68ca9eaedd1535243ffb0657b46f210343ae80da5",
+    "graph_sha256": "3749dd674bb2eddc25a61d1d2bc58f083f65890870f68ecf94a65b9651ba2be2",
+    "registered_tasks": [
+      "BIZ02.P3_WEB_SHELL",
+      "GOV.P4_WEB_DELIVERY_VERIFY",
+      "GOV.J3_DELIVERY_IMPORT_L3",
+      "BIZ02.P2_SMOKE_WINDOW"
+    ],
+    "ready_count": 0,
+    "dispatch_count": 0,
+    "t_d_state": "BLOCKED",
+    "graph_mirror_sha256": "d5221838068a16c492354d954c3d3dd3339d1a82378f5a05148df59f3e9b944e",
+    "lint_tool_path": "docs/evidence/web-agent/node23-admission-20261124/lint_readonly.py",
+    "lint_tool_sha256": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6",
+    "lint_command": "python docs/evidence/web-agent/node23-admission-20261124/lint_readonly.py --facts docs/evidence/web-agent/node23-admission-20261124/task-registration-facts-r6.json",
+    "r7_draft": {
+      "status": "DRAFT_NOT_REGISTERED",
+      "canonical_write": "正式正本写受 dispatcher-federation-plan-v2-20261114.md §2.5 约束（图 sha ≠ token.sha 即停写）",
+      "changes_registry": false
+    }
+  },
+  "lint_default_input": {
+    "wrapper": "docs/evidence/web-agent/n23-review-fix-20261125/lint_default.py",
+    "wrapper_sha256": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7",
+    "rule": "缺省事实件取修订号最大且 status 不含 DRAFT 的一份；--include-drafts 才把草案算进来；显式 --facts 原样透传",
+    "reason": "lint_readonly.py 的 --facts 缺省仍指 r5（无参运行恒报 1 条名册指纹不符）；该工具的指纹已被 R6 回执登记，故不改它，另加包装器"
+  },
+  "reconciliation": {
+    "registry": {
+      "source_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+      "source_sha256": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018",
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "evidence_kind": "shadow_registry",
+      "present": true,
+      "binds": "task-registry-v2.30"
+    },
+    "mapping": {
+      "source_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43-N23-R6.json",
+      "source_sha256": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b",
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "evidence_kind": "shadow_mapping",
+      "present": true,
+      "binds": "task-to-biz-mapping-P0-R43-N23-R6"
+    },
+    "condition_edge_registry": {
+      "source_path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/condition-edge-registry-v2.30-N23-R6.json",
+      "source_sha256": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a",
+      "observed_at": "2026-11-25T21:19:43+08:00",
+      "evidence_kind": "shadow_condition_edge_registry",
+      "present": true
+    },
+    "tasks_present_in_registry": [
+      "BIZ02.P3_WEB_SHELL",
+      "GOV.P4_WEB_DELIVERY_VERIFY",
+      "GOV.J3_DELIVERY_IMPORT_L3",
+      "BIZ02.P2_SMOKE_WINDOW"
+    ],
+    "core_field_drift_vs_registry": {},
+    "non_core_field_changes_vs_registry": {
+      "BIZ02.P3_WEB_SHELL": [
+        "title",
+        "state_reason",
+        "required_facts",
+        "acceptance_criteria",
+        "whitelist",
+        "notes"
+      ],
+      "GOV.P4_WEB_DELIVERY_VERIFY": [
+        "title",
+        "state_reason",
+        "required_facts",
+        "acceptance_criteria",
+        "whitelist",
+        "notes"
+      ],
+      "GOV.J3_DELIVERY_IMPORT_L3": [
+        "title",
+        "state_reason",
+        "required_facts",
+        "acceptance_criteria",
+        "whitelist",
+        "notes"
+      ],
+      "BIZ02.P2_SMOKE_WINDOW": []
+    },
+    "projection_note": "rev48 投影里没有本节点四个任务；投影缺失既不降格为未登记，也不升为 READY（batch-review.json scope_dispositions）"
+  }
+}

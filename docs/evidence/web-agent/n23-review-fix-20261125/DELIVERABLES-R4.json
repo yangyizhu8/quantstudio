@@ -1,0 +1,56 @@
+{
+ "schema_id": "n23-review-fix-deliverables-v1",
+ "batch": "20261126-R4",
+ "observed_at": "2026-11-26T03:09:50+08:00",
+ "block_id": "5d4c1dcd609c58e7",
+ "supplements": {
+  "P3": "supplement:23:7f78ffde73fb491e",
+  "J3": "supplement:23:65c1bf8ddaf3ec23",
+  "P4": "supplement:23:60654b5bb6f43e00"
+ },
+ "note": "本轮新增 7 件。P3 v2（DELIVERABLES-R3.json 第 1 项）被 v3 取代，原件未动；J3 v5、P4 v5 指纹不变，仍以 DELIVERABLES-R3.json 第 2、3 项为准；R2 的 8 项与 R3 的 5 项均未改动（SELF-CHECK-R4.json 的 A 段）。",
+ "items": [
+  {
+   "file": "probe-r4/probe_r4.py",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe_r4.py",
+   "bytes": 46430,
+   "sha256": "e5d4f5d186e67ad9aa56024c377bd1054d877dcd6ffffe01980b279eeafc218d"
+  },
+  {
+   "file": "probe-r4/probe-readings.json",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe-readings.json",
+   "bytes": 40979,
+   "sha256": "b2a708ad22c6b1fe0c002f89a1da1e8214d6400144d4c1f0ab0b7cbd7652b837"
+  },
+  {
+   "file": "probe-r4/P3-PRE-FIX-BASELINE.json",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/P3-PRE-FIX-BASELINE.json",
+   "bytes": 37699,
+   "sha256": "e711bcbec51847d5d7e96f8b6963548b44d6dfb7ee08746fe792fade747829e7"
+  },
+  {
+   "file": "P3-FIX-PLAN-v3.md",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v3.md",
+   "bytes": 41181,
+   "sha256": "ad70bebceb6f7d21563f7e0d053f1fd7678d1612f52fbe396ca3ada5c77213c2"
+  },
+  {
+   "file": "P3-FIX-PLAN-v2-to-v3.diff",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v2-to-v3.diff",
+   "bytes": 9377,
+   "sha256": "4074df0c1d11931640fd95c1f031378701bd3f1ade3ef55b408899fb3777e3ca"
+  },
+  {
+   "file": "selfcheck_r4.py",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck_r4.py",
+   "bytes": 28659,
+   "sha256": "94d34252d249761e5838aebb67d8efb094b713623e6ddeadb6094c1ac9dce111"
+  },
+  {
+   "file": "SELF-CHECK-R4.json",
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK-R4.json",
+   "bytes": 22582,
+   "sha256": "99937a37d0afaa23d11178c6bab5e1f605968ba221d7e9181b32c93829e524b5"
+  }
+ ]
+}
