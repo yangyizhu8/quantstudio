@@ -130,7 +130,14 @@ def test_c4_invalid_range_skips_security(monkeypatch, caplog, where):
                                      trigger_ids=["t1"], effective_dates=[1], attempt=0,
                                      fetcher=None)
     assert out.status == "skipped" and out.reason == "invalid_range_ms"
-    assert not conn.sql, "不得改 trigger（不写 last_event_id）"
+    assert conn.sql, "skip 必须执行回退 UPDATE（否则 in_progress 毒化 gate orphan）"
+    (s0, p0), = conn.sql
+    assert "SET status='pending'" in s0 and "claimed_by=NULL" in s0, s0
+    assert "claimed_at=NULL" in s0, s0
+    assert "AND status='in_progress'" in s0, "CAS 守卫：仅 in_progress 态回退"
+    assert "last_event_id" not in s0, "skip 不得写 last_event_id"
+    assert "retryable_failed" not in s0 and "dead_letter" not in s0, "skip 不得置失败态"
+    assert "t1" in p0
     assert getattr(orch, "_invalid_range_skipped", 0) == 1
     assert any("跳过引擎" in r.getMessage() and "invalid_range_ms" in r.getMessage()
                for r in caplog.records if r.levelno >= logging.WARNING)
