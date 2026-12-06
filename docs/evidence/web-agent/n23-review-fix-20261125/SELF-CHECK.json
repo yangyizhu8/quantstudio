@@ -1,0 +1,308 @@
+{
+ "tool": "n23-review-fix selfcheck",
+ "observed_at": "2026-11-25T21:19:44+08:00",
+ "A_frozen_and_originals": {
+  "pass": true,
+  "anchor_files": 106,
+  "anchor_mismatched": [],
+  "reviewed_originals": [
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/IMPLEMENTATION.md",
+    "expected": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14",
+    "actual": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/P3-ACCEPTANCE-MATRIX.md",
+    "expected": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7",
+    "actual": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/P3-DESIGN.md",
+    "expected": "3da44913e159cf4cefc35727efb6c871ad2f8cb9a75ccd88cfbb569a4512c89e",
+    "actual": "3da44913e159cf4cefc35727efb6c871ad2f8cb9a75ccd88cfbb569a4512c89e"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/TEST-MATRIX.md",
+    "expected": "5c9f0a08b120dc3ad4a6c3b3ff62e507f45b5125505a7fbadfee13a60d797ede",
+    "actual": "5c9f0a08b120dc3ad4a6c3b3ff62e507f45b5125505a7fbadfee13a60d797ede"
+   },
+   {
+    "path": "docs/evidence/web-agent/delivery-import-l3-20261124/DESIGN.md",
+    "expected": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3",
+    "actual": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p4-delivery-20261124/preflight.md",
+    "expected": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51",
+    "actual": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51"
+   }
+  ],
+  "registration_items": [
+   {
+    "item": "registry",
+    "expected": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018",
+    "actual": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018"
+   },
+   {
+    "item": "mapping",
+    "expected": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b",
+    "actual": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b"
+   },
+   {
+    "item": "condition_edge_registry",
+    "expected": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a",
+    "actual": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a"
+   },
+   {
+    "item": "facts_r6",
+    "expected": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527",
+    "actual": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527"
+   },
+   {
+    "item": "lint_tool",
+    "expected": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6",
+    "actual": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6"
+   },
+   {
+    "item": "receipt",
+    "expected": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653",
+    "actual": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653"
+   },
+   {
+    "item": "roster",
+    "expected": "20a4a794b6472446924c79f68ca9eaedd1535243ffb0657b46f210343ae80da5",
+    "actual": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873"
+   },
+   {
+    "item": "graph",
+    "expected": "3749dd674bb2eddc25a61d1d2bc58f083f65890870f68ecf94a65b9651ba2be2",
+    "actual": "743542041c9cc56526401fe4e09d099bafc1f627284b57df560f021fa0932b1b"
+   },
+   {
+    "item": "graph_mirror",
+    "expected": "d5221838068a16c492354d954c3d3dd3339d1a82378f5a05148df59f3e9b944e",
+    "actual": "e23f36a17d3da9785ba3636a39ad6b0aebbc0e0d224793c938a49ba6b6ca4ea1"
+   }
+  ],
+  "changed_by_handoff_batch": [
+   "roster",
+   "graph",
+   "graph_mirror"
+  ]
+ },
+ "B_closure_coverage": {
+  "pass": true,
+  "P3": {
+   "findings": [
+    "P3-1",
+    "P3-2",
+    "P3-3",
+    "P3-4",
+    "P3-5",
+    "P3-6"
+   ],
+   "missing_from_closure_table": []
+  },
+  "J3": {
+   "findings": [
+    "J3-1",
+    "J3-2",
+    "J3-3",
+    "J3-4",
+    "J3-5",
+    "J3-6"
+   ],
+   "missing_from_closure_table": []
+  },
+  "P4": {
+   "findings": [
+    "P4-1",
+    "P4-2",
+    "P4-3",
+    "P4-4",
+    "P4-5",
+    "P4-6"
+   ],
+   "missing_from_closure_table": []
+  }
+ },
+ "C_document_integrity": {
+  "pass": true,
+  "docs": {
+   "P3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md",
+    "bytes": 29038,
+    "sha256": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe",
+    "lines": 350,
+    "fence_lines": 2,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "J3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+    "bytes": 45033,
+    "sha256": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07",
+    "lines": 530,
+    "fence_lines": 14,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "P4": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md",
+    "bytes": 46773,
+    "sha256": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb",
+    "lines": 578,
+    "fence_lines": 12,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   }
+  }
+ },
+ "D_r7_draft": {
+  "pass": true,
+  "revision": "N23-20261125-r7",
+  "status": "DRAFT_FOR_REGISTRATION",
+  "t_d_unchanged": true,
+  "predicates_unchanged": true,
+  "edges_unchanged": true,
+  "tokens": 17,
+  "edges": 21,
+  "dispatch_false_all": true,
+  "token_values": {
+   "n23_roster_registered": "TRUE",
+   "p3_codex_review_passed": "FALSE",
+   "p3_user_final_acceptance": "UNKNOWN",
+   "p4_codex_review_passed": "FALSE",
+   "p4_user_approval_impl": "UNKNOWN",
+   "j3_owner_assigned": "TRUE",
+   "j3_codex_review_passed": "FALSE",
+   "j3_user_approval_impl": "UNKNOWN",
+   "p2_owner_assigned": "TRUE",
+   "p2_window_time_set": "TRUE",
+   "p2_staging_db_path_set": "TRUE",
+   "p2_staging_sha256_set": "TRUE",
+   "p2_l2_stop_semantics_confirmed": "TRUE",
+   "p2_rollback_owner_assigned": "TRUE",
+   "p2_daemon_state_recorded": "FALSE",
+   "p2_daemon_occupancy_declared": "FALSE",
+   "p2_codex_review_passed": "UNKNOWN"
+  }
+ },
+ "E_referenced_paths": {
+  "pass": true,
+  "P3": {
+   "existing": [
+    "data/snapshots",
+    "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P3-review.json",
+    "quantstudio/ptrade_deploy/",
+    "quantstudio/web/api/ptrade_deploy.py",
+    "quantstudio/web/jobs/ptrade_deploy_child.py",
+    "quantstudio/web/services/ptrade_deploy_svc.py",
+    "tests/test_web_deploy_ptrade.py",
+    "webapp/src/api/client.ts",
+    "webapp/src/pages/DeployPage.vue"
+   ],
+   "planned_new": [
+    "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/",
+    "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/anchor/",
+    "tests/test_web_deploy_ptrade_fix.py",
+    "webapp/src/pages/deployFollow.ts",
+    "webapp/tests/deploy-follow.test.ts",
+    "webapp/tools/verify_deploy_follow.py"
+   ],
+   "glob_or_runtime": [
+    "webapp/tools/verify_"
+   ],
+   "unresolved": []
+  },
+  "J3": {
+   "existing": [
+    "data/README.md",
+    "docs/ISSUES.md",
+    "docs/evidence/web-agent/delivery-import-l3-20261124/",
+    "docs/evidence/web-agent/m2-p0-shared-20261120/API-CONTRACT.md",
+    "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-J3-review.json",
+    "quantstudio/core/confirm.py",
+    "quantstudio/delivery/",
+    "quantstudio/delivery/cli.py",
+    "quantstudio/gui/tabs/delivery_tab.py",
+    "quantstudio/ptrade_deploy/runner.py",
+    "quantstudio/web/",
+    "specs/003-delivery-bundle-import/contracts/cli.md",
+    "specs/003-delivery-bundle-import/quickstart.md",
+    "tests/test_delivery_cli_commands.py",
+    "tests/test_delivery_export.py",
+    "tests/test_delivery_gui_offscreen.py",
+    "tests/test_delivery_verify.py"
+   ],
+   "planned_new": [
+    "docs/evidence/web-agent/delivery-import-l3-20261124/anchor/",
+    "quantstudio/delivery/l3_text.py",
+    "tests/test_delivery_confirm_levels.py"
+   ],
+   "glob_or_runtime": [
+    "tests/test_delivery_"
+   ],
+   "unresolved": []
+  },
+  "P4": {
+   "existing": [
+    "data/snapshots",
+    "docs/ISSUES.md",
+    "docs/evidence/web-agent/m2-p4-delivery-20261124/",
+    "docs/handoff/dispatch-work-package-review-20261125-8509527b/N23-P4-review.json",
+    "quantstudio/delivery/",
+    "quantstudio/delivery/cli.py",
+    "quantstudio/delivery/export_kernel.py",
+    "quantstudio/delivery/import_kernel.py",
+    "quantstudio/delivery/verify.py",
+    "quantstudio/gui/tabs/delivery_tab.py",
+    "quantstudio/ptrade_deploy/runner.py",
+    "quantstudio/web",
+    "quantstudio/web/",
+    "quantstudio/web/app.py",
+    "tests/test_delivery_export.py",
+    "tests/test_delivery_verify.py",
+    "webapp/dist",
+    "webapp/src",
+    "webapp/src/api/client.ts",
+    "webapp/src/layouts/AppLayout.vue",
+    "webapp/src/router/index.ts"
+   ],
+   "planned_new": [
+    "docs/evidence/web-agent/m2-p4-delivery-20261124/anchor/",
+    "docs/evidence/web-agent/m2-run-v10",
+    "quantstudio/web/api/delivery.py",
+    "quantstudio/web/jobs/delivery_child.py",
+    "quantstudio/web/services/delivery_svc.py",
+    "tests/test_web_delivery.py",
+    "webapp/src/pages/DeliveryPage.vue",
+    "webapp/src/pages/delivery/verdict.ts",
+    "webapp/tests/delivery-verdict.test.ts",
+    "webapp/tools/verify_delivery_page.py"
+   ],
+   "glob_or_runtime": [
+    "data/web_agent_audit/",
+    "tests/test_delivery_",
+    "webapp/tools/verify_"
+   ],
+   "unresolved": []
+  }
+ },
+ "F_v3_preservation_report_only": {
+  "J3": {
+   "v3_nonblank_lines": 321,
+   "kept_verbatim": 273,
+   "ratio": 0.8505,
+   "v3_lines_not_kept": 48
+  },
+  "P4": {
+   "v3_nonblank_lines": 378,
+   "kept_verbatim": 293,
+   "ratio": 0.7751,
+   "v3_lines_not_kept": 85
+  }
+ },
+ "all_pass": true,
+ "selfcheck_script_sha256": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee"
+}

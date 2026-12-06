@@ -1,0 +1,243 @@
+{
+ "tool": "n23-review-fix selfcheck R3",
+ "observed_at": "2026-11-26T00:12:47+08:00",
+ "A_frozen_and_originals": {
+  "pass": true,
+  "anchor_files": 106,
+  "anchor_mismatched": [],
+  "r2_deliverables": [
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+    "expected": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07",
+    "actual": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/lint-readouts-r7-draft.json",
+    "expected": "287a70935bc1b42083f2dc964067f674168e5f23eb2e7eac7a3402e6b66f5032",
+    "actual": "287a70935bc1b42083f2dc964067f674168e5f23eb2e7eac7a3402e6b66f5032"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/lint_default.py",
+    "expected": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7",
+    "actual": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md",
+    "expected": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe",
+    "actual": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md",
+    "expected": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb",
+    "actual": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK.json",
+    "expected": "e6f30ff0cd5c88b34b2f535f24d72f4d90ea134385c59cbb07aa822015f540b1",
+    "actual": "e6f30ff0cd5c88b34b2f535f24d72f4d90ea134385c59cbb07aa822015f540b1"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck.py",
+    "expected": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee",
+    "actual": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee"
+   },
+   {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/task-registration-facts-r7-draft.json",
+    "expected": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6",
+    "actual": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6"
+   }
+  ],
+  "r2_manifest_own_sha256": "6ea0a98da14e700b4267a8f12850fff0a593420fd9212ad519a570daaea2296a",
+  "fixed_items": [
+   {
+    "path": "docs/evidence/web-agent/delivery-import-l3-20261124/DESIGN.md",
+    "expected": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3",
+    "actual": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p4-delivery-20261124/preflight.md",
+    "expected": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51",
+    "actual": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/IMPLEMENTATION.md",
+    "expected": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14",
+    "actual": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/P3-ACCEPTANCE-MATRIX.md",
+    "expected": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7",
+    "actual": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+    "expected": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018",
+    "actual": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43-N23-R6.json",
+    "expected": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b",
+    "actual": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/condition-edge-registry-v2.30-N23-R6.json",
+    "expected": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a",
+    "actual": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/task-registration-facts-r6.json",
+    "expected": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527",
+    "actual": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/registration-receipt-N23-R6.json",
+    "expected": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653",
+    "actual": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/lint_readonly.py",
+    "expected": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6",
+    "actual": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6"
+   }
+  ]
+ },
+ "B_p3_classification": {
+  "pass": true,
+  "total": 42,
+  "counts": {
+   "缺陷复现": 37,
+   "正向对照": 2,
+   "回归": 3
+  },
+  "control_rows": [
+   "| D1-07 | 正向对照 | 三件 ＋ GEN 齐全且 SHA 一致；随后重建管理器（模拟重启）再 GET | `done`（`rc=0`）；重启后仍 `done` | 仍为 `done`；重启后经必需集复核仍 `done` |",
+   "| D3-04 | 正向对照 | 名称不同、目标目录不同的两个产物并发 | 允许 | 仍允许（确认互斥没有过宽） |"
+  ]
+ },
+ "C_j3_matrix_and_modes": {
+  "pass": true,
+  "matrix_forms": [
+   "`import`（实跑）",
+   "`import --dry-run`（L1 演练）",
+   "`import --dry-run --yes`",
+   "`import --yes`",
+   "`recover --action continue` / `rollback`"
+  ],
+  "run_forms": [
+   "演练 `import --dry-run`",
+   "安装 install",
+   "更新 update",
+   "修复 repair",
+   "实跑任意模式：备份阶段失败",
+   "实跑任意模式：复验异常",
+   "实跑任意模式：进程被杀",
+   "`recover --action rollback`",
+   "`recover --action continue`",
+   "`recover`（无残留 journal）"
+  ],
+  "texts": [
+   "实跑 import 的警示段",
+   "演练的提示",
+   "recover continue 的警示段",
+   "recover rollback 的警示段"
+  ]
+ },
+ "D_p4_early_exit_and_precedence": {
+  "pass": true,
+  "precedence": {
+   "running": 1,
+   "not_checked": 2,
+   "malformed": 3,
+   "cancelled": 4,
+   "passed": 5,
+   "failed": 7
+  },
+  "ex1_true_tokens": 0
+ },
+ "E_change_tables_and_integrity": {
+  "pass": true,
+  "change_table_rows": {
+   "P3": 5,
+   "J3": 4,
+   "P4": 5
+  },
+  "docs": {
+   "P3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v2.md",
+    "bytes": 35781,
+    "sha256": "6b423602f861d26830f3b1ceb2b5392e6a61e063a1b7750157c8a9a869f35a1d",
+    "lines": 402,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "J3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v5.md",
+    "bytes": 56056,
+    "sha256": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b",
+    "lines": 604,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "P4": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v5.md",
+    "bytes": 54441,
+    "sha256": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854",
+    "lines": 644,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   }
+  },
+  "referenced_paths": {
+   "P3": {
+    "existing": 10,
+    "planned_new": [
+     "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/",
+     "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/anchor/",
+     "tests/test_web_deploy_ptrade_fix.py",
+     "webapp/src/pages/deployFollow.ts",
+     "webapp/tests/deploy-follow.test.ts",
+     "webapp/tools/verify_deploy_follow.py"
+    ],
+    "glob_or_runtime": [
+     "webapp/tools/verify_"
+    ],
+    "unresolved": []
+   },
+   "J3": {
+    "existing": 19,
+    "planned_new": [
+     "docs/evidence/web-agent/delivery-import-l3-20261124/anchor/",
+     "quantstudio/delivery/l3_text.py",
+     "tests/test_delivery_confirm_levels.py"
+    ],
+    "glob_or_runtime": [
+     "tests/test_delivery_"
+    ],
+    "unresolved": []
+   },
+   "P4": {
+    "existing": 21,
+    "planned_new": [
+     "docs/evidence/web-agent/m2-p4-delivery-20261124/anchor/",
+     "docs/evidence/web-agent/m2-run-v10",
+     "quantstudio/web/api/delivery.py",
+     "quantstudio/web/jobs/delivery_child.py",
+     "quantstudio/web/services/delivery_svc.py",
+     "tests/test_web_delivery.py",
+     "webapp/src/pages/DeliveryPage.vue",
+     "webapp/src/pages/delivery/verdict.ts",
+     "webapp/tests/delivery-verdict.test.ts",
+     "webapp/tools/verify_delivery_page.py"
+    ],
+    "glob_or_runtime": [
+     "data/web_agent_audit/",
+     "tests/test_delivery_",
+     "webapp/tools/verify_"
+    ],
+    "unresolved": []
+   }
+  }
+ },
+ "all_pass": true,
+ "selfcheck_script_sha256": "799ff347840f1495f7cc330913f0cc5ecdae58b659395a2c15a0063f07a5e339"
+}

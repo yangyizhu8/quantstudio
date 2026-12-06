@@ -1,0 +1,47 @@
+{
+ "schema_id": "n23-review-fix-deliverables-v1",
+ "batch": "20261125-R2",
+ "observed_at": "2026-11-25T21:20:06+08:00",
+ "items": [
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+   "bytes": 45033,
+   "sha256": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/lint-readouts-r7-draft.json",
+   "bytes": 14787,
+   "sha256": "287a70935bc1b42083f2dc964067f674168e5f23eb2e7eac7a3402e6b66f5032"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/lint_default.py",
+   "bytes": 2278,
+   "sha256": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md",
+   "bytes": 29038,
+   "sha256": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md",
+   "bytes": 46773,
+   "sha256": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK.json",
+   "bytes": 9711,
+   "sha256": "e6f30ff0cd5c88b34b2f535f24d72f4d90ea134385c59cbb07aa822015f540b1"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck.py",
+   "bytes": 10879,
+   "sha256": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee"
+  },
+  {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/task-registration-facts-r7-draft.json",
+   "bytes": 65099,
+   "sha256": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6"
+  }
+ ]
+}

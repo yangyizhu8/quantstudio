@@ -1,0 +1,465 @@
+{
+ "tool": "node23-admission lint_readonly",
+ "zero_write": true,
+ "observed_at": "2026-11-25T21:19:44+08:00",
+ "inputs": {
+  "live_registry": {
+   "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+   "sha256": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018"
+  },
+  "mapping": {
+   "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43-N23-R6.json",
+   "sha256": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b"
+  },
+  "roster": {
+   "path": "docs/handoff/dispatch/session-name-registry.md",
+   "sha256": "6a93e453bbaf41b41085d297899f5ea969e38d7fde14d02499237d588d545873"
+  },
+  "facts": {
+   "path": "docs/evidence/web-agent/n23-review-fix-20261125/task-registration-facts-r7-draft.json",
+   "sha256": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6"
+  }
+ },
+ "live": {
+  "checks": {
+   "mission_count_is_8": true,
+   "active_tasks_all_mapped": true,
+   "mapping_has_no_orphans": true,
+   "no_duplicate_task_ids_in_registry": true,
+   "no_duplicate_biz_assignments": true,
+   "template_ids_are_unique": true,
+   "barrier_count_is_8": true,
+   "end_guard_has_7_conditions": true,
+   "mapping_scope_values_valid": true
+  },
+  "detail": {
+   "task_count": 30,
+   "mapping_row_count": 65,
+   "unmapped_active": [],
+   "mapped_not_active": [],
+   "orphans": [],
+   "duplicate_biz_assignments": [],
+   "ambiguous_active_mission_rows": [
+    "M3.QFQ_COORDINATION_ASSIGNMENT"
+   ],
+   "multi_row_task_ids": [
+    "M3.QFQ_COORDINATION_ASSIGNMENT"
+   ],
+   "scope_invalid": []
+  },
+  "all_pass": true
+ },
+ "candidate": {
+  "checks": {
+   "mission_count_is_8": true,
+   "active_tasks_all_mapped": true,
+   "mapping_has_no_orphans": true,
+   "no_duplicate_task_ids_in_registry": true,
+   "no_duplicate_biz_assignments": true,
+   "template_ids_are_unique": true,
+   "barrier_count_is_8": true,
+   "end_guard_has_7_conditions": true,
+   "mapping_scope_values_valid": true
+  },
+  "detail": {
+   "task_count": 30,
+   "mapping_row_count": 65,
+   "unmapped_active": [],
+   "mapped_not_active": [],
+   "orphans": [],
+   "duplicate_biz_assignments": [],
+   "ambiguous_active_mission_rows": [
+    "M3.QFQ_COORDINATION_ASSIGNMENT"
+   ],
+   "multi_row_task_ids": [
+    "M3.QFQ_COORDINATION_ASSIGNMENT"
+   ],
+   "scope_invalid": []
+  },
+  "all_pass": true,
+  "extras": {
+   "historical_tasks_preserved": true,
+   "historical_mapping_rows_preserved": true,
+   "new_ids_collide_with_live_or_template": [],
+   "introduces_new_ambiguity": []
+  },
+  "extras_pass": true,
+  "structural_all_pass": true,
+  "tasks": {
+   "BIZ02.P3_WEB_SHELL": {
+    "already_registered": true,
+    "id_collides_with_live": false,
+    "schema_required_fields_present": true,
+    "entered_at_status_valid": true,
+    "decision_class_valid": true,
+    "state_valid": true,
+    "lane_type_valid": true,
+    "dispatch_is_false": true,
+    "wake_events_nonempty": true,
+    "predicate_tokens_defined": true,
+    "predicate_tokens_equal_condition_refs": true,
+    "fact_evidence_fields_complete": true,
+    "fact_sha_mismatch_on_disk": [],
+    "h_class_never_dispatch": true,
+    "route_consistent_with_owner": true,
+    "structural_pass": true,
+    "owner_in_roster": true,
+    "facts_missing": [
+     "p3_codex_review_passed",
+     "p3_user_final_acceptance"
+    ]
+   },
+   "GOV.P4_WEB_DELIVERY_VERIFY": {
+    "already_registered": true,
+    "id_collides_with_live": false,
+    "schema_required_fields_present": true,
+    "entered_at_status_valid": true,
+    "decision_class_valid": true,
+    "state_valid": true,
+    "lane_type_valid": true,
+    "dispatch_is_false": true,
+    "wake_events_nonempty": true,
+    "predicate_tokens_defined": true,
+    "predicate_tokens_equal_condition_refs": true,
+    "fact_evidence_fields_complete": true,
+    "fact_sha_mismatch_on_disk": [],
+    "h_class_never_dispatch": true,
+    "route_consistent_with_owner": true,
+    "structural_pass": true,
+    "owner_in_roster": true,
+    "facts_missing": [
+     "p4_codex_review_passed",
+     "p4_user_approval_impl",
+     "p3_user_final_acceptance"
+    ]
+   },
+   "GOV.J3_DELIVERY_IMPORT_L3": {
+    "already_registered": true,
+    "id_collides_with_live": false,
+    "schema_required_fields_present": true,
+    "entered_at_status_valid": true,
+    "decision_class_valid": true,
+    "state_valid": true,
+    "lane_type_valid": true,
+    "dispatch_is_false": true,
+    "wake_events_nonempty": true,
+    "predicate_tokens_defined": true,
+    "predicate_tokens_equal_condition_refs": true,
+    "fact_evidence_fields_complete": true,
+    "fact_sha_mismatch_on_disk": [],
+    "h_class_never_dispatch": true,
+    "route_consistent_with_owner": true,
+    "structural_pass": true,
+    "owner_in_roster": true,
+    "facts_missing": [
+     "j3_codex_review_passed",
+     "j3_user_approval_impl"
+    ]
+   },
+   "BIZ02.P2_SMOKE_WINDOW": {
+    "already_registered": true,
+    "id_collides_with_live": false,
+    "schema_required_fields_present": true,
+    "entered_at_status_valid": true,
+    "decision_class_valid": true,
+    "state_valid": true,
+    "lane_type_valid": true,
+    "dispatch_is_false": true,
+    "wake_events_nonempty": true,
+    "predicate_tokens_defined": true,
+    "predicate_tokens_equal_condition_refs": true,
+    "fact_evidence_fields_complete": true,
+    "fact_sha_mismatch_on_disk": [],
+    "h_class_never_dispatch": true,
+    "route_consistent_with_owner": true,
+    "structural_pass": true,
+    "owner_in_roster": true,
+    "facts_missing": [
+     "p2_daemon_state_recorded",
+     "p2_daemon_occupancy_declared",
+     "p2_codex_review_passed"
+    ]
+   }
+  }
+ },
+ "variant_first_task_in_BIZ02_required_set": {
+  "checks": {
+   "mission_count_is_8": true,
+   "active_tasks_all_mapped": true,
+   "mapping_has_no_orphans": true,
+   "no_duplicate_task_ids_in_registry": true,
+   "no_duplicate_biz_assignments": true,
+   "template_ids_are_unique": true,
+   "barrier_count_is_8": true,
+   "end_guard_has_7_conditions": true,
+   "mapping_scope_values_valid": true
+  },
+  "all_pass": true,
+  "note": "结构检查可通过；但这是 mission 模板 required 集变更，须两席确认并以新模板 SHA 重跑覆盖 lint 与 End 守卫。"
+ },
+ "mapping_consistency_problems": [],
+ "registration_state": {
+  "already_registered": [
+   "BIZ02.P3_WEB_SHELL",
+   "GOV.P4_WEB_DELIVERY_VERIFY",
+   "GOV.J3_DELIVERY_IMPORT_L3",
+   "BIZ02.P2_SMOKE_WINDOW"
+  ],
+  "pending": [],
+  "field_drift": {
+   "BIZ02.P3_WEB_SHELL": {
+    "acceptance_criteria": {
+     "facts": [
+      "tests/test_ptrade_deploy_strict.py 23 passed",
+      "verify_consistency.py 22/22 rc=0",
+      "verify_anchor_r3.py 12/12 all_pass=true",
+      "P3-FIX-PLAN v1 §3 鉴别用例 42 例：修前红、修后绿",
+      "三端同输入输出对拍：CLI / GUI / Web 产物 SHA 逐位一致"
+     ],
+     "live": [
+      "tests/test_ptrade_deploy_strict.py 23 passed",
+      "verify_consistency.py 22/22 rc=0",
+      "verify_anchor_r3.py 12/12 all_pass=true"
+     ]
+    },
+    "whitelist": {
+     "facts": [
+      "quantstudio/web/api/ptrade_deploy.py",
+      "quantstudio/web/jobs/ptrade_deploy_child.py",
+      "quantstudio/web/services/ptrade_deploy_svc.py",
+      "quantstudio/web/app.py",
+      "webapp/src/api/client.ts",
+      "webapp/src/pages/DeployPage.vue",
+      "tests/test_web_deploy_ptrade.py",
+      "tests/test_web_deploy_ptrade_fix.py",
+      "webapp/src/pages/deployFollow.ts",
+      "webapp/tests/deploy-follow.test.ts",
+      "webapp/tools/verify_deploy_follow.py",
+      "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/",
+      "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md"
+     ],
+     "live": [
+      "quantstudio/web/api/ptrade_deploy.py",
+      "quantstudio/web/jobs/ptrade_deploy_child.py",
+      "quantstudio/web/services/ptrade_deploy_svc.py",
+      "quantstudio/web/app.py",
+      "webapp/src/api/client.ts",
+      "webapp/src/pages/DeployPage.vue",
+      "tests/test_web_deploy_ptrade.py"
+     ]
+    }
+   },
+   "GOV.P4_WEB_DELIVERY_VERIFY": {
+    "acceptance_criteria": {
+     "facts": [
+      "tests/test_web_delivery.py T1-T24 全绿",
+      "webapp/tests/delivery-verdict.test.ts（node --test）全绿",
+      "新增代码零 export_bundle、import_bundle 引用（T14）",
+      "审计目录无 .db、无包内容（T10）；生产根零写入（T20）",
+      "delivery 全量回归 239 passed 加同一 2 项既有失败"
+     ],
+     "live": [
+      "tests/test_web_delivery.py T1-T16 全绿",
+      "新增代码零 export_bundle、import_bundle 引用（T14）",
+      "审计目录无 .db、无包内容（T10）",
+      "delivery 全量回归 239 passed 加同一 2 项既有失败"
+     ]
+    },
+    "whitelist": {
+     "facts": [
+      "quantstudio/web/api/delivery.py",
+      "quantstudio/web/services/delivery_svc.py",
+      "quantstudio/web/jobs/delivery_child.py",
+      "quantstudio/web/app.py",
+      "webapp/src/pages/DeliveryPage.vue",
+      "webapp/src/api/client.ts",
+      "webapp/src/router/index.ts",
+      "webapp/src/layouts/AppLayout.vue",
+      "tests/test_web_delivery.py",
+      "docs/evidence/web-agent/m2-p4-delivery-20261124/ (IMPLEMENTATION.md, anchor/)",
+      "docs/evidence/web-agent/m2-run-v10-<date>/",
+      "webapp/src/pages/delivery/verdict.ts",
+      "webapp/tests/delivery-verdict.test.ts",
+      "webapp/tools/verify_delivery_page.py",
+      "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md"
+     ],
+     "live": [
+      "quantstudio/web/api/delivery.py",
+      "quantstudio/web/services/delivery_svc.py",
+      "quantstudio/web/jobs/delivery_child.py",
+      "quantstudio/web/app.py",
+      "webapp/src/pages/DeliveryPage.vue",
+      "webapp/src/api/client.ts",
+      "webapp/src/router/index.ts",
+      "webapp/src/layouts/AppLayout.vue",
+      "tests/test_web_delivery.py",
+      "docs/evidence/web-agent/m2-p4-delivery-20261124/ (IMPLEMENTATION.md, anchor/)",
+      "docs/evidence/web-agent/m2-run-v10-<date>/"
+     ]
+    }
+   },
+   "GOV.J3_DELIVERY_IMPORT_L3": {
+    "acceptance_criteria": {
+     "facts": [
+      "tests/test_delivery_confirm_levels.py C1-C20 全绿",
+      "delivery 内核零 diff（C12）",
+      "--dry-run 行为不变（有界副作用按 v4 §2.5 声明；--dry-run --yes 被拒）",
+      "delivery 旧集 239 passed 加同一 2 项既有失败逐例保持（总数不再作判据，C 集单列）"
+     ],
+     "live": [
+      "tests/test_delivery_confirm_levels.py C1-C16 全绿",
+      "delivery 内核零 diff（C12）",
+      "--dry-run 行为不变",
+      "delivery 全量回归 239 passed 加同一 2 项既有失败"
+     ]
+    },
+    "whitelist": {
+     "facts": [
+      "quantstudio/delivery/cli.py",
+      "quantstudio/gui/tabs/delivery_tab.py",
+      "quantstudio/delivery/l3_text.py",
+      "tests/test_delivery_confirm_levels.py",
+      "tests/test_delivery_cli_commands.py",
+      "docs/evidence/web-agent/delivery-import-l3-20261124/",
+      "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+      "specs/003-delivery-bundle-import/contracts/cli.md",
+      "specs/003-delivery-bundle-import/quickstart.md",
+      "data/README.md",
+      "docs/evidence/web-agent/m2-p0-shared-20261120/API-CONTRACT.md（只追加）",
+      "CHANGELOG.md（P3 定稿之后）",
+      "README.md（P3 定稿之后）"
+     ],
+     "live": [
+      "quantstudio/delivery/cli.py",
+      "quantstudio/gui/tabs/delivery_tab.py",
+      "tests/test_delivery_confirm_levels.py",
+      "docs/evidence/web-agent/delivery-import-l3-20261124/",
+      "specs/003-delivery-bundle-import/contracts/cli.md",
+      "specs/003-delivery-bundle-import/quickstart.md",
+      "data/README.md",
+      "CHANGELOG.md（P3 定稿之后）",
+      "README.md（P3 定稿之后）"
+     ]
+    }
+   },
+   "BIZ02.P2_SMOKE_WINDOW": {}
+  },
+  "core_field_drift": {}
+ },
+ "evidence_sha": {
+  "checked": 43,
+  "mismatches": [],
+  "volatile_sources": []
+ },
+ "condition_tokens": {
+  "defined": 17,
+  "referenced_by_predicate_or_edge": 17,
+  "defined_but_unused": [],
+  "used_but_undefined": []
+ },
+ "condition_edges": {
+  "expanded_count": 21,
+  "problems": [],
+  "condition_refs_without_edge": {}
+ },
+ "end_guard_note": "候选含两条 H 类未决任务（T-C、T-D），End 守卫的 no_pending_H_or_unresolved_rollback 维持不满足，属预期。",
+ "graph_lint": {
+  "live_mirror": {
+   "exit_code": 0,
+   "graph_sha256_normalized": "00c3e43d0066b6d33ea256a7c1d997e91362fa532124d845abf1571b853943fe",
+   "alias_map_provenance": "映射源=registry（25 条）",
+   "load": {
+    "nodes": 23,
+    "edges": 16,
+    "pending": 36,
+    "gates": 23,
+    "calendar": 9,
+    "other_tables": 91
+   },
+   "checks": [
+    {
+     "check_no": 0,
+     "check_name": "结构载入",
+     "findings": 0
+    },
+    {
+     "check_no": 1,
+     "check_name": "边表引用",
+     "findings": 0
+    },
+    {
+     "check_no": 2,
+     "check_name": "Gate完备",
+     "findings": 0
+    },
+    {
+     "check_no": 3,
+     "check_name": "日历过期",
+     "findings": 6
+    },
+    {
+     "check_no": 4,
+     "check_name": "状态合法",
+     "findings": 0
+    },
+    {
+     "check_no": 5,
+     "check_name": "重复挂载",
+     "findings": 0
+    },
+    {
+     "check_no": 6,
+     "check_name": "代称映射",
+     "findings": 0
+    }
+   ],
+   "summary": {
+    "error": 0,
+    "warn": 6,
+    "total": 6,
+    "exit_code": 0
+   },
+   "findings": [
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-17 < 基准日 2026-11-25）待清账"
+    ],
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-17 < 基准日 2026-11-25）待清账"
+    ],
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-17 < 基准日 2026-11-25）待清账"
+    ],
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-18 < 基准日 2026-11-25）待清账"
+    ],
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-20 < 基准日 2026-11-25）待清账"
+    ],
+    [
+     3,
+     "日历过期",
+     "warn",
+     "日历项已过期（2026-11-23 < 基准日 2026-11-25）待清账"
+    ]
+   ],
+   "stderr_tail": ""
+  },
+  "probes_skipped": "名册已含本会话，登记探针不再适用"
+ },
+ "structural_all_pass": true
+}

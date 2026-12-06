@@ -1,0 +1,1521 @@
+{
+ "env": {
+  "repo": "D:\\miniQMT策略实盘\\QuantStudio",
+  "tmp": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr",
+  "data_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\data_root",
+  "lock_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\locks",
+  "prod_data_dir": "D:\\miniQMT策略实盘\\QuantStudio\\data"
+ },
+ "probes": {
+  "P4.setup": {
+   "ok": true,
+   "_probe": "ok",
+   "_seconds": 0.844
+  },
+  "P4.ok_path": {
+   "ok": true,
+   "exit_code": 0,
+   "failure_kind": null,
+   "message": "",
+   "reasons": [],
+   "warnings": [],
+   "manifest_schema_version": 1,
+   "package_dir_set": true,
+   "files_checked": 3,
+   "route": {
+    "resolved_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p4\\update\\qfq_aux.db",
+    "target_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p4\\update\\qfq_aux.db",
+    "reason": "legacy:released=false",
+    "matched": true,
+    "legacy_security_note": "客户配置 released=false，按 legacy 判定；包内 qfq_aux.db 必须校验通过；如需 gen1 请修复 config"
+   },
+   "tables_len": 1,
+   "state_counts": {
+    "OK": 1
+   },
+   "attention_len": 0,
+   "elapsed_sec": 0.203,
+   "_probe": "ok",
+   "_seconds": 0.5
+  },
+  "P4.version_too_new": {
+   "ok": false,
+   "exit_code": 6,
+   "failure_kind": "4_manifest_version",
+   "message": "包由更新版本的程序生成，请先更新程序",
+   "reasons": [
+    "包由更新版本的程序生成（manifest_schema_version=2 > 本程序支持 1），请先更新程序"
+   ],
+   "warnings": [],
+   "manifest_schema_version": null,
+   "package_dir_set": true,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "read_manifest": {
+    "ok": false,
+    "failure_kind": "4_manifest_version",
+    "doc_is_none": true,
+    "reasons": [
+     "包由更新版本的程序生成（manifest_schema_version=2 > 本程序支持 1），请先更新程序"
+    ]
+   },
+   "_probe": "ok",
+   "_seconds": 0.312
+  },
+  "P4.version_too_old": {
+   "ok": false,
+   "exit_code": 6,
+   "failure_kind": "2_program_version",
+   "message": "程序版本与数据版本不匹配，请更新程序",
+   "reasons": [
+    "包格式过旧（manifest_schema_version=0 < 本程序最低 1），程序版本与数据版本不匹配"
+   ],
+   "warnings": [],
+   "manifest_schema_version": null,
+   "package_dir_set": true,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "_probe": "ok",
+   "_seconds": 0.282
+  },
+  "P4.manifest_invalid_json": {
+   "ok": false,
+   "exit_code": 4,
+   "failure_kind": "1_package",
+   "message": "交付包不完整或已损坏，请重新获取",
+   "reasons": [
+    "manifest 不是合法 JSON：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   ],
+   "warnings": [],
+   "manifest_schema_version": null,
+   "package_dir_set": true,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "_probe": "ok",
+   "_seconds": 0.281
+  },
+  "P4.locate_failed": {
+   "ok": false,
+   "exit_code": 4,
+   "failure_kind": "1_package",
+   "message": "交付包不完整或已损坏，请重新获取",
+   "reasons": [
+    "导入目录不存在或不是目录：C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p4\\no_such_dir"
+   ],
+   "warnings": [],
+   "manifest_schema_version": null,
+   "package_dir_set": false,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "_probe": "ok",
+   "_seconds": 0.015
+  },
+  "P4.first_file_missing": {
+   "ok": false,
+   "exit_code": 4,
+   "failure_kind": "1_package",
+   "message": "交付包不完整或已损坏，请重新获取",
+   "reasons": [
+    "白名单文件缺失：qfq_aux.db"
+   ],
+   "warnings": [],
+   "manifest_schema_version": 1,
+   "package_dir_set": true,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "_probe": "ok",
+   "_seconds": 0.282
+  },
+  "P4.second_file_missing": {
+   "ok": false,
+   "exit_code": 4,
+   "failure_kind": "1_package",
+   "message": "交付包不完整或已损坏，请重新获取",
+   "reasons": [
+    "白名单文件缺失：qfq_aux_mcp_gen1.db"
+   ],
+   "warnings": [],
+   "manifest_schema_version": 1,
+   "package_dir_set": true,
+   "files_checked": 1,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.016,
+   "_probe": "ok",
+   "_seconds": 0.297
+  },
+  "P4.cancel": {
+   "ok": false,
+   "exit_code": 4,
+   "failure_kind": "1_package",
+   "message": "交付包不完整或已损坏，请重新获取",
+   "reasons": [
+    "校验被取消，未完成全量校验"
+   ],
+   "warnings": [
+    "校验被取消（未完成）"
+   ],
+   "manifest_schema_version": 1,
+   "package_dir_set": true,
+   "files_checked": 0,
+   "route": {},
+   "tables_len": 0,
+   "state_counts": {},
+   "attention_len": 0,
+   "elapsed_sec": 0.0,
+   "_probe": "ok",
+   "_seconds": 0.0
+  },
+  "J3.setup": {
+   "ok": true,
+   "_probe": "ok",
+   "_seconds": 0.531
+  },
+  "J3.dry_run_side_effects": {
+   "ok": true,
+   "mode": "install",
+   "exit_code": 0,
+   "failure_kind": null,
+   "reasons": [],
+   "rollback_ok": null,
+   "backup_dir": null,
+   "backup_method": null,
+   "files": [],
+   "forensic": null,
+   "journal_finalized": false,
+   "warnings": [],
+   "root_existed_before": false,
+   "calls": {
+    "heals_stale_lock": 1,
+    "probe_dir_writable": 1
+   },
+   "after": {
+    "exists": true,
+    "entries": [],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": null,
+    "main_sha256": null
+   },
+   "package_entries_after": [
+    "manifest.json",
+    "qfq_aux.db",
+    "qfq_aux_mcp_gen1.db",
+    "quantstudio.db"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.265
+  },
+  "J3.install_with_existing_aux_then_rollback": {
+   "ok": false,
+   "mode": "install",
+   "exit_code": 9,
+   "failure_kind": null,
+   "reasons": [
+    "覆盖失败并已回滚：OSError: probe: 第 3 次替换失败"
+   ],
+   "rollback_ok": true,
+   "backup_dir": null,
+   "backup_method": "none",
+   "files": [
+    {
+     "name": "quantstudio.db",
+     "state": "done"
+    },
+    {
+     "name": "qfq_aux.db",
+     "state": "done"
+    },
+    {
+     "name": "qfq_aux_mcp_gen1.db",
+     "state": "pending"
+    }
+   ],
+   "forensic": null,
+   "journal_finalized": false,
+   "warnings": [],
+   "before": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 7,
+    "main_sha256": null
+   },
+   "after": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": null,
+    "main_sha256": null
+   },
+   "replace_calls": {
+    "overwrite": 3,
+    "backup": 0
+   },
+   "_probe": "ok",
+   "_seconds": 0.282
+  },
+  "J3.install_with_existing_aux_success": {
+   "ok": true,
+   "mode": "install",
+   "exit_code": 0,
+   "failure_kind": null,
+   "reasons": [],
+   "rollback_ok": null,
+   "backup_dir": null,
+   "backup_method": "none",
+   "files": [
+    {
+     "name": "quantstudio.db",
+     "action": "created",
+     "bytes": null,
+     "sha256_ok": null
+    },
+    {
+     "name": "qfq_aux.db",
+     "action": "created",
+     "bytes": null,
+     "sha256_ok": null
+    },
+    {
+     "name": "qfq_aux_mcp_gen1.db",
+     "action": "created",
+     "bytes": null,
+     "sha256_ok": null
+    }
+   ],
+   "forensic": null,
+   "journal_finalized": true,
+   "warnings": [],
+   "before": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 7,
+    "main_sha256": null
+   },
+   "after": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "qfq_aux_mcp_gen1.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "_probe": "ok",
+   "_seconds": 0.297
+  },
+  "J3.update_success": {
+   "ok": true,
+   "mode": "update",
+   "exit_code": 0,
+   "failure_kind": null,
+   "reasons": [],
+   "rollback_ok": null,
+   "backup_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\j3\\client_u1\\backup_import_20261126_025214",
+   "backup_method": "rename",
+   "files": [
+    {
+     "name": "quantstudio.db",
+     "action": "replaced",
+     "bytes": 2633728,
+     "sha256_ok": null
+    },
+    {
+     "name": "qfq_aux.db",
+     "action": "replaced",
+     "bytes": 12288,
+     "sha256_ok": null
+    },
+    {
+     "name": "qfq_aux_mcp_gen1.db",
+     "action": "created",
+     "bytes": null,
+     "sha256_ok": null
+    }
+   ],
+   "forensic": null,
+   "journal_finalized": true,
+   "warnings": [],
+   "before": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "after": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "backup_import_20261126_025214",
+     "backup_import_20261126_025214/RESTORE_README.txt",
+     "backup_import_20261126_025214/qfq_aux.db",
+     "backup_import_20261126_025214/quantstudio.db",
+     "qfq_aux.db",
+     "qfq_aux_mcp_gen1.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025214"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "backup_entries": [
+    "RESTORE_README.txt",
+    "qfq_aux.db",
+    "quantstudio.db"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.765
+  },
+  "J3.update_overwrite_fail_rollback": {
+   "ok": false,
+   "mode": "update",
+   "exit_code": 9,
+   "failure_kind": null,
+   "reasons": [
+    "覆盖失败并已回滚：OSError: probe: 第 2 次替换失败"
+   ],
+   "rollback_ok": true,
+   "backup_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\j3\\client_u2\\backup_import_20261126_025215",
+   "backup_method": "rename",
+   "files": [
+    {
+     "name": "quantstudio.db",
+     "state": "pending"
+    },
+    {
+     "name": "qfq_aux.db",
+     "state": "pending"
+    },
+    {
+     "name": "qfq_aux_mcp_gen1.db",
+     "state": "pending"
+    }
+   ],
+   "forensic": null,
+   "journal_finalized": false,
+   "warnings": [],
+   "before": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "after": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "backup_import_20261126_025215",
+     "backup_import_20261126_025215/RESTORE_README.txt",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025215"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "replace_calls": {
+    "overwrite": 2,
+    "backup": 2
+   },
+   "main_restored": true,
+   "aux_restored": true,
+   "_probe": "ok",
+   "_seconds": 0.75
+  },
+  "J3.backup_stage_failure": {
+   "before": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "raised": "OSError: probe: 第 1 次备份移动失败",
+   "after_failure": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "backup_import_20261126_025216",
+     "import_journal.json",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": true,
+    "journal_phase": "backup_started",
+    "backup_dirs": [
+     "backup_import_20261126_025216"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "replace_calls": {
+    "overwrite": 0,
+    "backup": 1
+   },
+   "next_import": {
+    "ok": false,
+    "exit_code": 7,
+    "failure_kind": "recovery_required",
+    "reasons": [
+     "残留 journal：相位 backup_started（0/0）"
+    ]
+   },
+   "recover_rollback": {
+    "ok": true,
+    "exit_code": 0,
+    "reasons": [],
+    "restored_files": []
+   },
+   "after_recover": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "backup_import_20261126_025216",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025216"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "_probe": "ok",
+   "_seconds": 0.735
+  },
+  "J3.recover_no_journal": {
+   "ok": false,
+   "exit_code": 7,
+   "journal_found": false,
+   "reasons": [
+    "无残留 journal"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.0
+  },
+  "J3.repair_mode": {
+   "repair": {
+    "ok": true,
+    "mode": "repair",
+    "exit_code": 0,
+    "failure_kind": null,
+    "reasons": [],
+    "rollback_ok": null,
+    "backup_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\j3\\client_rp\\backup_import_20261126_025216",
+    "backup_method": "rename",
+    "files": [
+     {
+      "name": "quantstudio.db",
+      "action": "replaced",
+      "bytes": 0,
+      "sha256_ok": null
+     },
+     {
+      "name": "qfq_aux.db",
+      "action": "replaced",
+      "bytes": 12288,
+      "sha256_ok": null
+     },
+     {
+      "name": "qfq_aux_mcp_gen1.db",
+      "action": "created",
+      "bytes": null,
+      "sha256_ok": null
+     }
+    ],
+    "forensic": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "open_error": "无法只读打开（schema 探测失败）",
+     "schema_status": "unknown"
+    },
+    "journal_finalized": true,
+    "warnings": []
+   },
+   "after": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "backup_import_20261126_025216",
+     "backup_import_20261126_025216/RESTORE_README.txt",
+     "backup_import_20261126_025216/qfq_aux.db",
+     "backup_import_20261126_025216/quantstudio.db",
+     "qfq_aux.db",
+     "qfq_aux_mcp_gen1.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025216"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "no_repair": {
+    "ok": false,
+    "mode": "",
+    "exit_code": 5,
+    "failure_kind": "3_config",
+    "reasons": [
+     "检测到坏库但未允许修复模式"
+    ],
+    "rollback_ok": null,
+    "backup_dir": null,
+    "backup_method": null,
+    "files": [],
+    "forensic": null,
+    "journal_finalized": false,
+    "warnings": []
+   },
+   "after_no_repair": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [],
+    "aux_rows": 3,
+    "main_sha256": "e3b0c44298fc1c14"
+   },
+   "_probe": "ok",
+   "_seconds": 0.375
+  },
+  "J3.crash_then_recover_continue": {
+   "returncode": 9,
+   "stdout_tail": "",
+   "after_crash": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "_lock_dir",
+     "_lock_dir/.write_lock",
+     "backup_import_20261126_025218",
+     "backup_import_20261126_025218/RESTORE_README.txt",
+     "backup_import_20261126_025218/qfq_aux.db",
+     "backup_import_20261126_025218/quantstudio.db",
+     "import_journal.json",
+     "qfq_aux.db.incoming",
+     "qfq_aux_mcp_gen1.db.incoming",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": true,
+    "journal_phase": "overwrite_started",
+    "backup_dirs": [
+     "backup_import_20261126_025218"
+    ],
+    "aux_rows": null,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "recover_continue": {
+    "ok": true,
+    "exit_code": 0,
+    "reasons": []
+   },
+   "after_recover": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "_lock_dir",
+     "_lock_dir/.write_lock",
+     "backup_import_20261126_025218",
+     "backup_import_20261126_025218/RESTORE_README.txt",
+     "backup_import_20261126_025218/qfq_aux.db",
+     "backup_import_20261126_025218/quantstudio.db",
+     "qfq_aux.db",
+     "qfq_aux_mcp_gen1.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025218"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "_probe": "ok",
+   "_seconds": 1.593
+  },
+  "J3.crash_then_recover_continue_overwrite_fail": {
+   "returncode": 9,
+   "after_crash": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "_lock_dir",
+     "_lock_dir/.write_lock",
+     "backup_import_20261126_025219",
+     "backup_import_20261126_025219/RESTORE_README.txt",
+     "backup_import_20261126_025219/qfq_aux.db",
+     "backup_import_20261126_025219/quantstudio.db",
+     "import_journal.json",
+     "qfq_aux.db.incoming",
+     "qfq_aux_mcp_gen1.db.incoming",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": true,
+    "journal_phase": "overwrite_started",
+    "backup_dirs": [
+     "backup_import_20261126_025219"
+    ],
+    "aux_rows": null,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "raised": "OSError: probe: 第 1 次替换失败",
+   "replace_calls": {
+    "overwrite": 1,
+    "backup": 0
+   },
+   "after_failed_continue": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "_lock_dir",
+     "_lock_dir/.write_lock",
+     "backup_import_20261126_025219",
+     "backup_import_20261126_025219/RESTORE_README.txt",
+     "backup_import_20261126_025219/qfq_aux.db",
+     "backup_import_20261126_025219/quantstudio.db",
+     "import_journal.json",
+     "qfq_aux.db.incoming",
+     "qfq_aux_mcp_gen1.db.incoming",
+     "quantstudio.db",
+     "quantstudio.db.incoming",
+     "snapshots"
+    ],
+    "journal_present": true,
+    "journal_phase": "overwrite_started",
+    "backup_dirs": [
+     "backup_import_20261126_025219"
+    ],
+    "aux_rows": null,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "then_rollback": {
+    "ok": true,
+    "exit_code": 0,
+    "restored_files": [
+     "quantstudio.db",
+     "qfq_aux.db"
+    ],
+    "reasons": []
+   },
+   "after_rollback": {
+    "exists": true,
+    "entries": [
+     ".gitkeep",
+     "README.md",
+     "_lock_dir",
+     "_lock_dir/.write_lock",
+     "backup_import_20261126_025219",
+     "backup_import_20261126_025219/RESTORE_README.txt",
+     "qfq_aux.db",
+     "quantstudio.db",
+     "snapshots"
+    ],
+    "journal_present": false,
+    "journal_phase": null,
+    "backup_dirs": [
+     "backup_import_20261126_025219"
+    ],
+    "aux_rows": 3,
+    "main_sha256": "28647ed7e4d77df3"
+   },
+   "_probe": "ok",
+   "_seconds": 1.5
+  },
+  "P3.reset_kernel_root": {
+   "kernel_root_after_undo": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\data_root",
+   "isolated": true,
+   "_probe": "ok",
+   "_seconds": 0.0
+  },
+  "P3.setup": {
+   "ok": true,
+   "_probe": "ok",
+   "_seconds": 0.0
+  },
+  "P3.child.D1-07_complete": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "demo_ok_trade.py",
+    "demo_ok_trade.py.gen.json",
+    "deploy-report.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok\\demo_ok_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "demo_ok_trade.py",
+    "demo_ok_trade.py.gen.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.047
+  },
+  "P3.child.D1-01_no_runbook_key": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "demo_a_trade.py",
+    "demo_a_trade.py.gen.json",
+    "deploy-report.json",
+    "report.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_a",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_a",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_a\\demo_a_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_a\\report.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "demo_a_trade.py",
+    "demo_a_trade.py.gen.json",
+    "report.md"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.063
+  },
+  "P3.child.D1-02_report_missing": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "demo_b_trade.py",
+    "demo_b_trade.py.gen.json",
+    "deploy-report.json",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_b",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_b",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_b\\demo_b_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_b\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_b\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "demo_b_trade.py",
+    "demo_b_trade.py.gen.json",
+    "runbook.md"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.047
+  },
+  "P3.child.D1-03_no_gen": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "demo_c_trade.py",
+    "deploy-report.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_c",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_c",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_c\\demo_c_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_c\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_c\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "demo_c_trade.py",
+    "report.md",
+    "runbook.md"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.046
+  },
+  "P3.child.D1-05_other_dir": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "demo_d_trade.py",
+    "demo_d_trade.py.gen.json",
+    "deploy-report.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_d",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_d_elsewhere",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_d_elsewhere\\demo_d_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_d_elsewhere\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_d_elsewhere\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "demo_d_trade.py",
+    "demo_d_trade.py.gen.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.047
+  },
+  "P3.child.D3-01_long_name": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "deploy-report.json",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_trade.py",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_trade.py.gen.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "_archive",
+    "_archive/v001",
+    "_archive/v001/old_trade.py",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_trade.py",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_trade.py.gen.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "raw_name_dir_exists": false,
+   "_probe": "ok",
+   "_seconds": 0.047
+  },
+  "P3.child.D3-02_unsafe_chars": {
+   "rc": 0,
+   "state": "done",
+   "error": null,
+   "artifact_names": [
+    "de_mo_x_trade.py",
+    "de_mo_x_trade.py.gen.json",
+    "deploy-report.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "backup": null,
+   "has_target": false,
+   "backup_has_source_dir": false,
+   "kernel": [
+    {
+     "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\de_mo___x_",
+     "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\de_mo___x_",
+     "artifacts": {
+      "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\de_mo___x_\\de_mo_x_trade.py",
+      "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\de_mo___x_\\report.md",
+      "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\de_mo___x_\\runbook.md"
+     }
+    }
+   ],
+   "kernel_dir_entries": [
+    "de_mo_x_trade.py",
+    "de_mo_x_trade.py.gen.json",
+    "report.md",
+    "runbook.md"
+   ],
+   "raw_name_dir_exists": false,
+   "_probe": "ok",
+   "_seconds": 0.047
+  },
+  "P3.manager.D1-06_get_after_missing_runbook": {
+   "child": {
+    "rc": 0,
+    "state": "done",
+    "error": null,
+    "artifact_names": [
+     "demo_m1_trade.py",
+     "demo_m1_trade.py.gen.json",
+     "deploy-report.json",
+     "report.md"
+    ],
+    "backup": null,
+    "has_target": false,
+    "backup_has_source_dir": false,
+    "kernel": [
+     {
+      "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_m1",
+      "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_m1",
+      "artifacts": {
+       "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_m1\\demo_m1_trade.py",
+       "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_m1\\report.md"
+      }
+     }
+    ]
+   },
+   "get": {
+    "state": "done",
+    "error": null,
+    "manual_check_path": null,
+    "exit_code": 0
+   },
+   "manifest": {
+    "manifest_state": "done",
+    "manifest_error": null
+   },
+   "_probe": "ok",
+   "_seconds": 0.672
+  },
+  "P3.manager.D1-04_tamper_listed_artifact": {
+   "get": {
+    "state": "err",
+    "error": "DEPLOY_FAILED",
+    "manual_check_path": null,
+    "exit_code": 0
+   },
+   "manifest": {
+    "manifest_state": "done",
+    "manifest_error": null
+   },
+   "error_type": "str",
+   "_probe": "ok",
+   "_seconds": 0.656
+  },
+  "P3.manager.D2-01_D2-09_cancel_distribution": {
+   "cancel_return_distribution": {
+    "unconfirmed|CANCELLED_UNCONFIRMED|manual=yes": 15
+   },
+   "settled_distribution_n15": {
+    "err|DEPLOY_FAILED|manual=no": 15
+   },
+   "D2-06_after_manager_rebuild_n15": {
+    "err|DEPLOY_FAILED|manual=no": 15
+   },
+   "_probe": "ok",
+   "_seconds": 9.281
+  },
+  "P3.manager.D1-07_restart_adopts_complete_manifest": {
+   "child": {
+    "rc": 0,
+    "state": "done",
+    "error": null,
+    "artifact_names": [
+     "demo_ok2_trade.py",
+     "demo_ok2_trade.py.gen.json",
+     "deploy-report.json",
+     "report.md",
+     "runbook.md"
+    ],
+    "backup": null,
+    "has_target": false,
+    "backup_has_source_dir": false,
+    "kernel": [
+     {
+      "kernel_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok2",
+      "reported_out_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok2",
+      "artifacts": {
+       "product": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok2\\demo_ok2_trade.py",
+       "report": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok2\\report.md",
+       "runbook": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account\\demo_ok2\\runbook.md"
+      }
+     }
+    ]
+   },
+   "after_restart": {
+    "state": "done",
+    "error": null,
+    "manual_check_path": null,
+    "exit_code": null
+   },
+   "restart_is_new_manager_over_same_root": true,
+   "recorded_pid": 999999,
+   "_probe": "ok",
+   "_seconds": 0.063
+  },
+  "P3.manager.D2-09_finish_then_cancel": {
+   "exit_rc0_then_cancel": {
+    "after_exit": {
+     "state": "err",
+     "error": "DEPLOY_FAILED",
+     "manual_check_path": null,
+     "exit_code": 0
+    },
+    "cancel_return": {
+     "raised": "PTradeDeployError",
+     "detail": "任务已终态"
+    },
+    "after_cancel": {
+     "job_id": "9c5a206016cb42c6",
+     "kind": "ptrade_deploy",
+     "state": "err",
+     "params": {
+      "product_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\ptrade_export\\mgr\\demo_m6_ptrade.py",
+      "name": "mgr",
+      "source_sha256": "033423137fd1af2a03de67c2daa866b36a4f0fd2335818418b3b1d75bbb417e8",
+      "profile": "daily_eod_1450",
+      "keep_versions": null,
+      "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account"
+     },
+     "pid": 999999,
+     "create_time": 0.0,
+     "created_at": "2026-11-26T02:52:31",
+     "finished_at": "2026-11-26T02:52:31",
+     "exit_code": 0,
+     "error": "DEPLOY_FAILED",
+     "manifest": {},
+     "artifacts": [],
+     "stages": {},
+     "backup": null,
+     "archive": null,
+     "manual_check_path": null
+    }
+   },
+   "exit_rc1_then_cancel": {
+    "after_exit": {
+     "state": "err",
+     "error": "DEPLOY_FAILED",
+     "manual_check_path": null,
+     "exit_code": 1
+    },
+    "cancel_return": {
+     "raised": "PTradeDeployError",
+     "detail": "任务已终态"
+    },
+    "after_cancel": {
+     "job_id": "208065ceb809442d",
+     "kind": "ptrade_deploy",
+     "state": "err",
+     "params": {
+      "product_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\ptrade_export\\mgr\\demo_m6_ptrade.py",
+      "name": "mgr",
+      "source_sha256": "033423137fd1af2a03de67c2daa866b36a4f0fd2335818418b3b1d75bbb417e8",
+      "profile": "daily_eod_1450",
+      "keep_versions": null,
+      "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\Demo_account_Real_account"
+     },
+     "pid": 999999,
+     "create_time": 0.0,
+     "created_at": "2026-11-26T02:52:31",
+     "finished_at": "2026-11-26T02:52:31",
+     "exit_code": 1,
+     "error": "DEPLOY_FAILED",
+     "manifest": {},
+     "artifacts": [],
+     "stages": {},
+     "backup": null,
+     "archive": null,
+     "manual_check_path": null
+    }
+   },
+   "_probe": "ok",
+   "_seconds": 1.219
+  },
+  "P3.manager.D2-09_controlled_interleave": {
+   "cancel_return": {
+    "state": "unconfirmed",
+    "error": "CANCELLED_UNCONFIRMED",
+    "manual_check_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\m209b\\web_agent_ptrade_deploy\\deploys\\2dc6132fc86e4b5b\\backup",
+    "exit_code": -15
+   },
+   "same_manager_get": {
+    "state": "err",
+    "error": "DEPLOY_FAILED",
+    "manual_check_path": null,
+    "exit_code": -15
+   },
+   "job_json_on_disk": {
+    "state": "unconfirmed",
+    "error": "CANCELLED_UNCONFIRMED",
+    "manual_check_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\m209b\\web_agent_ptrade_deploy\\deploys\\2dc6132fc86e4b5b\\backup",
+    "exit_code": -15
+   },
+   "after_manager_rebuild": {
+    "state": "unconfirmed",
+    "error": "CANCELLED_UNCONFIRMED",
+    "manual_check_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\m209b\\web_agent_ptrade_deploy\\deploys\\2dc6132fc86e4b5b\\backup",
+    "exit_code": -15
+   },
+   "interleave_fired": true,
+   "monitor_thread_finished": true,
+   "_probe": "ok",
+   "_seconds": 0.343
+  },
+  "P3.manager.D2-04_timeout_unconfirmed": {
+   "after_timeout": {
+    "state": "unconfirmed",
+    "error": "TIMEOUT",
+    "manual_check_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\m204\\web_agent_ptrade_deploy\\deploys\\d5e357714cef4cdf\\backup",
+    "exit_code": null
+   },
+   "tracked_after_timeout": false,
+   "kill_called": false,
+   "after_late_exit": {
+    "state": "unconfirmed",
+    "error": "TIMEOUT",
+    "manual_check_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\p3\\m204\\web_agent_ptrade_deploy\\deploys\\d5e357714cef4cdf\\backup",
+    "exit_code": null
+   },
+   "_probe": "ok",
+   "_seconds": 1.75
+  },
+  "P3.manager.D2-05_pid_reuse": {
+   "state": "running",
+   "error": null,
+   "recorded_create_time": 1234567890.0,
+   "live_create_time_differs": true,
+   "same_pid_and_cmdline": true,
+   "_probe": "ok",
+   "_seconds": 0.016
+  },
+  "P3.manager.D2-07_crash_manifest_running": {
+   "state": "recovery_pending",
+   "error": "PROCESS_LOST",
+   "manual_check_path": null,
+   "backup_dir_exists_on_disk": true,
+   "_probe": "ok",
+   "_seconds": 0.016
+  },
+  "P3.manager.D2-08_crash_manifest_done_missing_artifact": {
+   "state": "done",
+   "error": null,
+   "listed_artifacts": [
+    "x_trade.py"
+   ],
+   "runbook_listed": false,
+   "_probe": "ok",
+   "_seconds": 0.015
+  },
+  "P3.manager.D3-03_D3-04_D3-05_target_key": {
+   "D3-03_two_sources_same_target": [
+    "created",
+    "created"
+   ],
+   "same_source_twice": "CONFLICT/409",
+   "D3-05_after_restart_same_target": "created",
+   "after_restart_same_source": "CONFLICT/409",
+   "D3-04_diff_targets": [
+    "created",
+    "created"
+   ],
+   "diff_targets_but_identical_content": [
+    "created",
+    "CONFLICT/409"
+   ],
+   "derived_name": {
+    "a": "demo",
+    "b": "demo",
+    "d": "demo",
+    "c": "alpha",
+    "e": "beta",
+    "same1": "gamma",
+    "same2": "delta"
+   },
+   "projected_target_dir": {
+    "a": "demo",
+    "b": "demo",
+    "d": "demo",
+    "c": "alpha",
+    "e": "beta",
+    "same1": "gamma",
+    "same2": "delta"
+   },
+   "created_job_param_names": {
+    "a": "demo",
+    "b": "demo",
+    "d": "demo",
+    "c": "alpha",
+    "e": "beta",
+    "same1": "gamma"
+   },
+   "derived_name_matches_created_jobs": true,
+   "sha12": {
+    "a": "ca37afe0d8c2",
+    "b": "40da3d225f1c",
+    "d": "565dccc1fa60",
+    "c": "8f8d394d5c3d",
+    "e": "eec1cfc348fa",
+    "same1": "c048bd7129b7",
+    "same2": "c048bd7129b7"
+   },
+   "_probe": "ok",
+   "_seconds": 0.11
+  },
+  "P3.api.setup": {
+   "ok": true,
+   "jobs_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_n23_probe_b3i_77cr\\data_root\\web_agent_audit",
+   "_probe": "ok",
+   "_seconds": 0.703
+  },
+  "P3.api.D5-01_to_D5-04_keep_versions_and_extra_fields": {
+   "D5-01_keep_5.7": [
+    200,
+    null
+   ],
+   "D5-01_spawned": 1,
+   "D5-02_keep_str_10": [
+    200,
+    null
+   ],
+   "D5-02_spawned": 1,
+   "D5-03_keep_true": [
+    422,
+    "VALIDATION"
+   ],
+   "D5-03_spawned": 0,
+   "D5-04_extra_fields": [
+    200,
+    null
+   ],
+   "D5-04_spawned": 1,
+   "same_product_second_post_while_active": [
+    409,
+    "CONFLICT"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.078
+  },
+  "P3.api.D5-05_to_D5-09_stale_gen_and_options": {
+   "freshness_fresh": [],
+   "freshness_stale": [
+    "IMPORT-FRESHNESS 产物生成时刻早于第一跳源码：GEN=2000-01-01 00:00:00 < quantstudio/strategy_compiler/source_import.py=2026-11-16 21:51:17 —— 请先重跑 `qs-compile import` 重生第一跳产物（PD-2026-0019 假重转）"
+   ],
+   "D5-05_stale_post": [
+    200,
+    null
+   ],
+   "D5-06_spawn_called": 1,
+   "D5-06_job_dir_exists": true,
+   "D5-06_job_state": "running",
+   "D5-07_08_option_keys": [
+    "gen_sidecar",
+    "mtime",
+    "name",
+    "path",
+    "sha256",
+    "strategy_id"
+   ],
+   "D5-07_stale_option": {
+    "gen_sidecar": true,
+    "eligible": null,
+    "reason_code": null
+   },
+   "D5-08_legacy_option": {
+    "gen_sidecar": false,
+    "eligible": null,
+    "reason_code": null
+   },
+   "D5-09_fresh_post": [
+    200,
+    null
+   ],
+   "D5-09_legacy_post": [
+    422,
+    "LEGACY_ACK_REQUIRED"
+   ],
+   "_probe": "ok",
+   "_seconds": 0.062
+  },
+  "P3.api.D6-01_get_contract_done": {
+   "status": 200,
+   "top_level_keys": [
+    "archive",
+    "artifacts",
+    "backup",
+    "create_time",
+    "created_at",
+    "error",
+    "exit_code",
+    "finished_at",
+    "job_id",
+    "kind",
+    "manifest",
+    "manual_check_path",
+    "params",
+    "pid",
+    "stages",
+    "state"
+   ],
+   "has_top_source": false,
+   "has_top_report": false,
+   "has_top_target": false,
+   "stages_value_type": "dict",
+   "error_type": "NoneType",
+   "manual_check_path": null,
+   "_probe": "ok",
+   "_seconds": 0.657
+  },
+  "P3.api.D6-03_get_contract_failed_at_P5": {
+   "status": 200,
+   "state": "err",
+   "has_top_source": false,
+   "has_top_report": false,
+   "source_nested_in_manifest": true,
+   "p5_reason": "白名单外 diff 2 处",
+   "p6_status": "SKIPPED",
+   "error_type": "dict",
+   "error_code": "DEPLOY_FAILED",
+   "_probe": "ok",
+   "_seconds": 0.625
+  }
+ },
+ "audit": {
+  "prod_data_dir": "D:\\miniQMT策略实盘\\QuantStudio\\data",
+  "prod_touch_count": 0,
+  "prod_touches": [],
+  "finished_at": "2026-11-26T02:52:36+0800"
+ }
+}

@@ -1,0 +1,602 @@
+{
+ "tool": "n23-review-fix selfcheck R4",
+ "block_id": "5d4c1dcd609c58e7",
+ "observed_at": "2026-11-26T03:09:50+08:00",
+ "A_frozen_and_originals": {
+  "pass": true,
+  "anchor_files": 106,
+  "anchor_mismatched": [],
+  "listed_deliverables": [
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v4.md",
+    "expected": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07",
+    "actual": "926f18d4f75a09b7bfb3712e80b3309cd33afdd1eb63de4744e60634a5531f07"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/lint-readouts-r7-draft.json",
+    "expected": "287a70935bc1b42083f2dc964067f674168e5f23eb2e7eac7a3402e6b66f5032",
+    "actual": "287a70935bc1b42083f2dc964067f674168e5f23eb2e7eac7a3402e6b66f5032"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/lint_default.py",
+    "expected": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7",
+    "actual": "6e67dfaf0e13f0b3eceb6c934a2e45bf307e6112ad888577ad7ddcfa91d6bfc7"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN.md",
+    "expected": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe",
+    "actual": "a25e4f470529cda6eae0c21f17399d0e47685f228d4c0b37a289b67928aac0fe"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v4.md",
+    "expected": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb",
+    "actual": "36a1e70a47d48f7a3b3972c002497223f2460254c3304f02fa744c5c3c30addb"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK.json",
+    "expected": "e6f30ff0cd5c88b34b2f535f24d72f4d90ea134385c59cbb07aa822015f540b1",
+    "actual": "e6f30ff0cd5c88b34b2f535f24d72f4d90ea134385c59cbb07aa822015f540b1"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck.py",
+    "expected": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee",
+    "actual": "1f8d53055daa7111587fe26e4464fffc867b66558abc4b7741ae310189b151ee"
+   },
+   {
+    "batch": "R2",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/task-registration-facts-r7-draft.json",
+    "expected": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6",
+    "actual": "6d4a12a777b9f48ea4cfb7c99e771bd498bf5583ddfd568f2facc192d0c0bad6"
+   },
+   {
+    "batch": "R3",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v2.md",
+    "expected": "6b423602f861d26830f3b1ceb2b5392e6a61e063a1b7750157c8a9a869f35a1d",
+    "actual": "6b423602f861d26830f3b1ceb2b5392e6a61e063a1b7750157c8a9a869f35a1d"
+   },
+   {
+    "batch": "R3",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v5.md",
+    "expected": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b",
+    "actual": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b"
+   },
+   {
+    "batch": "R3",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v5.md",
+    "expected": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854",
+    "actual": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854"
+   },
+   {
+    "batch": "R3",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck_r3.py",
+    "expected": "799ff347840f1495f7cc330913f0cc5ecdae58b659395a2c15a0063f07a5e339",
+    "actual": "799ff347840f1495f7cc330913f0cc5ecdae58b659395a2c15a0063f07a5e339"
+   },
+   {
+    "batch": "R3",
+    "file": "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK-R3.json",
+    "expected": "75f983c26458bdd50fb46fae33975a94721f12614c1f7e75cfe6286475458cf5",
+    "actual": "75f983c26458bdd50fb46fae33975a94721f12614c1f7e75cfe6286475458cf5"
+   }
+  ],
+  "fixed_items": [
+   {
+    "path": "docs/evidence/web-agent/delivery-import-l3-20261124/DESIGN.md",
+    "expected": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3",
+    "actual": "de84383a5e057770b812f320b4f12382317b2993ab96a99fcba6452c2b5b59d3"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p4-delivery-20261124/preflight.md",
+    "expected": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51",
+    "actual": "98444ec88bc056a5a541ab126e1706725e96301fdacd88f837ccd7c6ca153b51"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/IMPLEMENTATION.md",
+    "expected": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14",
+    "actual": "fd0cbebd368969248a0d2aa556280a8586369629f16396d06acd9c62cbdf2b14"
+   },
+   {
+    "path": "docs/evidence/web-agent/m2-p3-ptrade-20261122/P3-ACCEPTANCE-MATRIX.md",
+    "expected": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7",
+    "actual": "e122b4115ed1c15ecddd39a383203cc558d7e34346de7815af60c91cb614f4b7"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/task-registry-v2.30.json",
+    "expected": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018",
+    "actual": "d98b28210201ff6c7aa569cf2752577c132876c8f06b1d5033077db7ac60f018"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/p0-biz-R43/task-to-biz-mapping-P0-R43-N23-R6.json",
+    "expected": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b",
+    "actual": "110fbf23491fead6e7e4daccaf215a3d0fe7f7e42230425d09c10ff8baaf308b"
+   },
+   {
+    "path": ".dispatcher-federation/handoff/dispatch-shadow/20261120/condition-edge-registry-v2.30-N23-R6.json",
+    "expected": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a",
+    "actual": "e1e671032829575ba7c7b681d9432104db3575723f2e849fd0aeb5213f55872a"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/task-registration-facts-r6.json",
+    "expected": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527",
+    "actual": "b49375932a73471b71181dc741892c0c31afe7c3579c139818b7e309b0738527"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/registration-receipt-N23-R6.json",
+    "expected": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653",
+    "actual": "4b2482540352f284a745bfab8a77edb2f42e611bd0081f835deb26e8aa2ca653"
+   },
+   {
+    "path": "docs/evidence/web-agent/node23-admission-20261124/lint_readonly.py",
+    "expected": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6",
+    "actual": "77501cc692d3b7b5e4b94c067e7601e9472ddf0eb97aca7196f4f2203523bbc6"
+   }
+  ]
+ },
+ "B_p3_v3_change_scope": {
+  "pass": true,
+  "v2_sha256": "6b423602f861d26830f3b1ceb2b5392e6a61e063a1b7750157c8a9a869f35a1d",
+  "v3_sha256": "ad70bebceb6f7d21563f7e0d053f1fd7678d1612f52fbe396ca3ada5c77213c2",
+  "v3_bytes": 41181,
+  "diff_sha256": "4074df0c1d11931640fd95c1f031378701bd3f1ade3ef55b408899fb3777e3ca",
+  "diff_bytes": 9377,
+  "diff_regenerated_equal": true,
+  "v2_lines_total": 296,
+  "v2_lines_kept": 286,
+  "v2_lines_removed": [
+   "**Date**: 2026-11-26（v2）；v1（2026-11-25）见",
+   "**版本**: **v2（2026-11-26：按总调度 R2 局部收指示（20",
+   "**修前预期更正清单**（复核 v1 时逐例对码发现；修前预期均为读码推断，未经",
+   "- 修前一栏来自读码推断，未经执行。实施时先按原码跑一遍全部 42 例：缺陷复现",
+   "| D2-02 | 缺陷复现 | 在 `started` 阶段取消（尚无任何写入",
+   "| D2-03 | 缺陷复现 | 在 `backup_started` 阶段取消",
+   "| D2-09 | 缺陷复现 | 取消与进程自然退出同时发生（受控交错，重复多次",
+   "| D3-02 | 缺陷复现 | 名称含 Windows 非法字符与首尾空格（子",
+   "| D3-04 | 正向对照 | 名称不同、目标目录不同的两个产物并发 | 允许",
+   "2. 新增 `tests/test_web_deploy_ptrade_fix."
+  ],
+  "removed_as_expected": true,
+  "added_line_count": 27,
+  "added_lines": [
+   {
+    "line": 3,
+    "head": "**Date**: 2026-11-26（v3）；v1（2026-11-25）、v2（202"
+   },
+   {
+    "line": 5,
+    "head": "**版本**: **v3（2026-11-26：按只读实测读数更正 4 处——D2-02、D"
+   },
+   {
+    "line": 7,
+    "head": "**v3 修订依据**: 总调度 2026-11-26 工作指示块（block_id `5d"
+   },
+   {
+    "line": 41,
+    "head": "**修前预期更正清单**（复核 v1 时逐例对码发现。v2 定稿时这些修前预期都是读码推断、"
+   },
+   {
+    "line": 61,
+    "head": "## 0C 逐项修改对照（v2 → v3；总调度 2026-11-26 工作指示块 bloc"
+   },
+   {
+    "line": 63,
+    "head": "v2 的三类划分、用例数、两个对照例「修前修后均绿」经实测复核成立，v3 只改下表几处。逐字"
+   },
+   {
+    "line": 65,
+    "head": "| # | 项 | v2 | v3 | 依据（读数键） |"
+   },
+   {
+    "line": 67,
+    "head": "| 1 | D2-02、D2-03 修前栏 | 写「`unconfirmed`」——那是取消"
+   },
+   {
+    "line": 68,
+    "head": "| 2 | D3-02 修前栏 | 写「备份目录与内核目录不一致」——此时根本没有备份目录 "
+   },
+   {
+    "line": 69,
+    "head": "| 3 | D3-04 夹具约束 | 只要求名称与目标目录不同 | 增补：两个产物内容必须不"
+   },
+   {
+    "line": 70,
+    "head": "| 4 | D2-09 场景与判据 | 「同时发生（受控交错，重复多次）」；修后判据只写「只"
+   },
+   {
+    "line": 71,
+    "head": "| 5 | 修前栏的实测状态 | 「来自读码推断，未经执行」 | 完整实测 28、部分实测 "
+   },
+   {
+    "line": 72,
+    "head": "| 6 | 分类与用例数 | 缺陷复现 37、正向对照 2、回归 3，共 42 | 不变（`"
+   },
+   {
+    "line": 243,
+    "head": "- **修前一栏的实测状态（v3）**：2026-11-26 已在系统临时目录对现行代码做只"
+   },
+   {
+    "line": 244,
+    "head": "  - **完整实测 28 例**，读数与下表修前栏一致：D1-01～D1-07、D2-01"
+   },
+   {
+    "line": 245,
+    "head": "  - **部分实测 3 例**：D5-05、D5-09——建作业成功（200）已实测，其后"
+   },
+   {
+    "line": 246,
+    "head": "  - **等同计入 2 例**：D2-02、D2-03——现行没有阶段标记，取消不分写入阶"
+   },
+   {
+    "line": 247,
+    "head": "  - **未实测 9 例**：D4-01～D4-06（前端）、D6-02（源码级）、D6-"
+   },
+   {
+    "line": 248,
+    "head": "- 实测不替代实施验收：实施时仍先按原码跑一遍全部 42 例并留日志。缺陷复现例若实跑为绿，"
+   },
+   {
+    "line": 271,
+    "head": "| D2-02 | 缺陷复现 | 在 `started` 阶段取消（尚无任何写入） | 现行"
+   },
+   {
+    "line": 272,
+    "head": "| D2-03 | 缺陷复现 | 在 `backup_started` 阶段取消 | 同 D"
+   },
+   {
+    "line": 278,
+    "head": "| D2-09 | 缺陷复现 | 取消与进程退出交错（三种受控先后） | 随两份落盘的先后而"
+   },
+   {
+    "line": 285,
+    "head": "| D3-02 | 缺陷复现 | 名称含 Windows 非法字符与首尾空格（子进程级） |"
+   },
+   {
+    "line": 287,
+    "head": "| D3-04 | 正向对照 | 名称、目标目录、内容都不同的两个产物并发（夹具约束见表下）"
+   },
+   {
+    "line": 291,
+    "head": "**D3-04 的夹具约束（v3 增补）**：两个产物的内容必须不同，SHA 必须不同。现行"
+   },
+   {
+    "line": 358,
+    "head": "2. 新增 `tests/test_web_deploy_ptrade_fix.py`：缺陷"
+   },
+   {
+    "line": 425,
+    "head": "| v3 | 2026-11-26 | 按总调度 2026-11-26 工作指示块（bloc"
+   }
+  ],
+  "counts": {
+   "缺陷复现": 37,
+   "正向对照": 2,
+   "回归": 3
+  },
+  "control_rows": [
+   "| D1-07 | 正向对照 | 三件 ＋ GEN 齐全且 SHA 一致；随后重建管理器（模拟重启）再 GET | `done`（`rc=0`）；重启后仍 `done` | 仍为 `done`；重启后经必需集复核仍 `done` |",
+   "| D3-04 | 正向对照 | 名称、目标目录、内容都不同的两个产物并发（夹具约束见表下） | 允许（实测两个作业均创建） | 仍允许（确认互斥没有过宽） |"
+  ]
+ },
+ "C_pre_fix_baseline": {
+  "pass": true,
+  "baseline_sha256": "e711bcbec51847d5d7e96f8b6963548b44d6dfb7ee08746fe792fade747829e7",
+  "baseline_bytes": 37699,
+  "sources_match": true,
+  "counts": {
+   "total": 42,
+   "by_class": {
+    "缺陷复现": 37,
+    "正向对照": 2,
+    "回归": 3
+   },
+   "by_status": {
+    "measured": 28,
+    "equivalent": 2,
+    "not_measured": 9,
+    "partial": 3
+   },
+   "controls_pre_fix_measured_green": [
+    "D1-07",
+    "D3-04"
+   ],
+   "regressions_pre_fix_measured_green": [
+    "D5-03"
+   ],
+   "regressions_pre_fix_not_measured": [
+    "D4-03",
+    "D4-04"
+   ]
+  },
+  "assertions_checked": 113,
+  "doc_groups": {
+   "measured": 28,
+   "partial": 3,
+   "equivalent": 2,
+   "not_measured": 9
+  },
+  "groups_match_doc": true,
+  "key_readings": {
+   "D1-07_child_rc": true,
+   "D1-07_after_restart_state": true,
+   "D3-04_diff_targets": true,
+   "D3-04_names_and_sha_differ": true,
+   "D3-04_identical_content_second_is_409": true,
+   "D5-03_regression_422": true,
+   "D2-09_orderA_settled_err_15of15": true,
+   "D2-09_orderC_disk_unconfirmed_memory_err": true
+  },
+  "audit": {
+   "probes": 45,
+   "raised": [],
+   "prod_touch_count": 0,
+   "probe_finished_at": "2026-11-26T02:52:36+0800"
+  }
+ },
+ "D_j3_vs_readings": {
+  "pass": true,
+  "j3_sha256": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b",
+  "j3_bytes": 56056,
+  "statements": {
+   "§2.3 例外只属于 import --dry-run": true,
+   "§2.3 recover 没有演练形态，故无例外": true,
+   "§2.9 演练：回收陈锁 1 次、探测临时文件 1 次、不建 journal 与备份": true,
+   "§2.9 安装：不备份，三件登记为本次创建": true,
+   "REG-J3-03 安装回滚会删掉数据根下原有的同名文件": true,
+   "§2.9 更新：已存在的文件移入备份目录": true,
+   "§2.9 覆盖失败回滚＝把备份移回原位": true,
+   "§2.9 备份阶段失败：异常上抛、不回滚、journal 残留、下次导入 exit 7、须先 recover": true,
+   "§2.9 recover 无残留 journal ⇒ exit 7": true,
+   "§2.9 修复：备份同更新、留取证摘要；--no-repair ⇒ exit 5": true,
+   "§2.9 进程被杀后由 recover 续做": true,
+   "REG-J3-04 续做的替换失败不包裹回滚，journal 仍在；随后 rollback 可还原两库": true
+  },
+  "matrix_forms": [
+   "`import`（实跑）",
+   "`import --dry-run`（L1 演练）",
+   "`import --dry-run --yes`",
+   "`import --yes`",
+   "`recover --action continue` / `rollback`"
+  ],
+  "run_forms": [
+   "演练 `import --dry-run`",
+   "安装 install",
+   "更新 update",
+   "修复 repair",
+   "实跑任意模式：备份阶段失败",
+   "实跑任意模式：复验异常",
+   "实跑任意模式：进程被杀",
+   "`recover --action rollback`",
+   "`recover --action continue`",
+   "`recover`（无残留 journal）"
+  ],
+  "texts": [
+   "实跑 import 的警示段",
+   "演练的提示",
+   "recover continue 的警示段",
+   "recover rollback 的警示段"
+  ],
+  "not_measured_branches": [
+   "回滚失败 exit 10",
+   "复验异常仍判成功 exit 0",
+   "取锁之前的各拒绝码（仅 no-repair 的 exit 5 已测）"
+  ],
+  "stale_labels_in_v5": [
+   {
+    "line": 35,
+    "head": "| 4 | 新登记的内核事项 | — | REG-J3-03～05（读码所见，未复现，不在本批修） | §7.1 |"
+   },
+   {
+    "line": 62,
+    "head": "| F20 | 安装模式不备份已存在的同名文件（读码所见，未复现） | `:512–527` 把三件一律登记为「本次创建"
+   },
+   {
+    "line": 317,
+    "head": "确认文案（`l3_text.py`）、用例（C20–C23）与改动写域（§6）都以此表为准。v4 的文案只写了「安装／覆"
+   },
+   {
+    "line": 543,
+    "head": "| 问题 | 安装模式不备份数据根下已存在的同名文件：三件一律登记为「本次创建」，回滚时会被删除（`import_ker"
+   }
+  ]
+ },
+ "E_p4_vs_readings": {
+  "pass": true,
+  "p4_sha256": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854",
+  "p4_bytes": 54441,
+  "statements": {
+   "版本过新 ⇒ exit 6、4_manifest_version": true,
+   "版本过新 ⇒ manifest_schema_version 为 null": true,
+   "版本过新 ⇒ files_checked=0、未到逐文件校验": true,
+   "版本过新 ⇒ ① 已执行（package_dir 已定位）": true,
+   "版本过新 ⇒ message 含「更新程序」": true,
+   "版本过旧 ⇒ exit 6、2_program_version": true,
+   "manifest 非法 / 找不到包 ⇒ 1_package、exit 4": true,
+   "首个文件缺失：schema 版本可读为 1 而 files_checked=0（第 ② 步过、第 ③ 步首件即停）": true,
+   "第二个文件缺失 ⇒ files_checked=1": true,
+   "取消 ⇒ 内核 failure_kind=1_package、原因「校验被取消，未完成全量校验」": true,
+   "取消的内核原因文本与 §3.5 所引逐字相同": true,
+   "通过路径 ⇒ exit 0、files_checked=3、schema 版本 1": true
+  },
+  "precedence": {
+   "running": 1,
+   "not_checked": 2,
+   "malformed": 3,
+   "cancelled": 4,
+   "passed": 5,
+   "failed": 7
+  },
+  "ex1_true_tokens": 0,
+  "cited_via": {
+   "file": "DELIVERABLES-R3.json",
+   "sha256": "18afeeb6acb9c413edea55f95196c4766f6479bc058720c2461d66fdc8a750cc",
+   "entry": {
+    "file": "P4-PREFLIGHT-v5.md",
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v5.md",
+    "bytes": 54441,
+    "sha256": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854"
+   }
+  },
+  "scope_note": "内核 verify_bundle 侧为实测；Web 适配层（checks_executed / checks_not_run 等）尚未实施，属方案约定，仅作文档机检",
+  "known_nits": [
+   {
+    "what": "T15 行比表头多一个单元格（排版笔误，内容不受影响）",
+    "t15_line": 465,
+    "t15_cells": 4,
+    "header_cells": 3,
+    "header": "| # | 用例 | 判据 |"
+   }
+  ]
+ },
+ "F_references_and_integrity": {
+  "pass": true,
+  "docs": {
+   "P3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v3.md",
+    "bytes": 41181,
+    "sha256": "ad70bebceb6f7d21563f7e0d053f1fd7678d1612f52fbe396ca3ada5c77213c2",
+    "lines": 426,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "J3": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/J3-DESIGN-v5.md",
+    "bytes": 56056,
+    "sha256": "f93bb42a16994a0f03ec55c5655306dfe14de6ca0fa72ea67b6fb5cdbfaf6e8b",
+    "lines": 604,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   },
+   "P4": {
+    "path": "docs/evidence/web-agent/n23-review-fix-20261125/P4-PREFLIGHT-v5.md",
+    "bytes": 54441,
+    "sha256": "c151ff900a9199148dc9d551c78c361cb624b96830e8d5072cb9b01d64590854",
+    "lines": 644,
+    "fences_balanced": true,
+    "replacement_chars": 0
+   }
+  },
+  "referenced_paths": {
+   "P3": {
+    "existing": 10,
+    "planned_new": [
+     "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/",
+     "docs/evidence/web-agent/m2-p3-ptrade-20261122/p3-fix/anchor/",
+     "tests/test_web_deploy_ptrade_fix.py",
+     "webapp/src/pages/deployFollow.ts",
+     "webapp/tests/deploy-follow.test.ts",
+     "webapp/tools/verify_deploy_follow.py"
+    ],
+    "glob_or_runtime": [
+     "webapp/tools/verify_"
+    ],
+    "unresolved": []
+   },
+   "J3": {
+    "existing": 19,
+    "planned_new": [
+     "docs/evidence/web-agent/delivery-import-l3-20261124/anchor/",
+     "quantstudio/delivery/l3_text.py",
+     "tests/test_delivery_confirm_levels.py"
+    ],
+    "glob_or_runtime": [
+     "tests/test_delivery_"
+    ],
+    "unresolved": []
+   },
+   "P4": {
+    "existing": 21,
+    "planned_new": [
+     "docs/evidence/web-agent/m2-p4-delivery-20261124/anchor/",
+     "docs/evidence/web-agent/m2-run-v10",
+     "quantstudio/web/api/delivery.py",
+     "quantstudio/web/jobs/delivery_child.py",
+     "quantstudio/web/services/delivery_svc.py",
+     "tests/test_web_delivery.py",
+     "webapp/src/pages/DeliveryPage.vue",
+     "webapp/src/pages/delivery/verdict.ts",
+     "webapp/tests/delivery-verdict.test.ts",
+     "webapp/tools/verify_delivery_page.py"
+    ],
+    "glob_or_runtime": [
+     "data/web_agent_audit/",
+     "tests/test_delivery_",
+     "webapp/tools/verify_"
+    ],
+    "unresolved": []
+   }
+  },
+  "short_refs_in_p3": [
+   "n23-review-fix-20261125/P3-FIX-PLAN-v2-to-v3.diff",
+   "n23-review-fix-20261125/P3-FIX-PLAN-v2.md",
+   "n23-review-fix-20261125/P3-FIX-PLAN.md",
+   "n23-review-fix-20261125/probe-r4/P3-PRE-FIX-BASELINE.json",
+   "n23-review-fix-20261125/probe-r4/probe-readings.json",
+   "probe-r4/P3-PRE-FIX-BASELINE.json",
+   "probe-r4/probe-readings.json",
+   "probe-r4/probe_r4.py"
+  ],
+  "short_refs_missing": [],
+  "named_refs_missing": []
+ },
+ "G_zero_write_witness": {
+  "pass": true,
+  "window_start": "2026-11-26 00:15:00",
+  "code_and_config_changed_since": {
+   "quantstudio": [],
+   "tests": [
+    "tests/test_dispatch_review_ledger.py"
+   ],
+   "webapp": [],
+   "scripts": [
+    "scripts/check-dispatch-ledger.py",
+    "scripts/check-iron-rules-budget.py",
+    "scripts/dispatch_ledger_history.py",
+    "scripts/dispatch_ledger_sources.py"
+   ],
+   "config": []
+  },
+  "changed_by_other_lines": [
+   {
+    "path": "tests/test_dispatch_review_ledger.py",
+    "mtime": "2026-11-26T01:22:36"
+   },
+   {
+    "path": "scripts/check-dispatch-ledger.py",
+    "mtime": "2026-11-26T01:24:13"
+   },
+   {
+    "path": "scripts/check-iron-rules-budget.py",
+    "mtime": "2026-11-26T01:12:42"
+   },
+   {
+    "path": "scripts/dispatch_ledger_history.py",
+    "mtime": "2026-11-26T01:24:36"
+   },
+   {
+    "path": "scripts/dispatch_ledger_sources.py",
+    "mtime": "2026-11-26T01:26:24"
+   }
+  ],
+  "changed_unattributed": [],
+  "evidence_files_changed_since": [
+   "docs/evidence/web-agent/n23-review-fix-20261125/DELIVERABLES-R4.json",
+   "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v2-to-v3.diff",
+   "docs/evidence/web-agent/n23-review-fix-20261125/P3-FIX-PLAN-v3.md",
+   "docs/evidence/web-agent/n23-review-fix-20261125/SELF-CHECK-R4.json",
+   "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/P3-PRE-FIX-BASELINE.json",
+   "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe-readings.json",
+   "docs/evidence/web-agent/n23-review-fix-20261125/probe-r4/probe_r4.py",
+   "docs/evidence/web-agent/n23-review-fix-20261125/selfcheck_r4.py"
+  ],
+  "evidence_changed_outside_this_node_dir": [],
+  "note": "全仓 git 状态指纹不作判据：其他调度线同期在 docs/handoff/ 与调度台账工具处写入，与本节点无关"
+ },
+ "all_pass": true,
+ "selfcheck_script_sha256": "94d34252d249761e5838aebb67d8efb094b713623e6ddeadb6094c1ac9dce111"
+}
