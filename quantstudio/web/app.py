@@ -178,6 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ptrade_convert_api.router)
     app.include_router(ptrade_deploy_api.router)
     app.include_router(deploy_api.router)
+    app.include_router(delivery_api.router)
 
     @app.on_event("shutdown")
     def _shutdown_jobs() -> None:
