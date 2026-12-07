@@ -20,6 +20,7 @@ from .api import ptrade_convert as ptrade_convert_api
 from .api import ptrade_deploy as ptrade_deploy_api
 from .api import daemon as daemon_api
 from .api import deploy as deploy_api
+from .api import delivery as delivery_api
 from .api import exports as exports_api
 from .api import health as health_api
 from .api import quality as quality_api
@@ -40,6 +41,7 @@ from .services.quarantine_write_svc import QuarantineWriteService
 from .services.backtest_svc import BacktestManager
 from .services.qmt_svc import QmtManager
 from .services.ptrade_convert_svc import PTradeConvertManager
+from .services.delivery_svc import DeliveryManager
 from .services.ptrade_deploy_svc import PTradeDeployManager
 from .services.tasks_svc import TaskManager
 from .api import logs as logs_api
@@ -128,6 +130,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         production_readonly=bool(getattr(cfg, "production_readonly", False)))
     app.state.ptrade_deploy_manager = PTradeDeployManager(
         data_root, production_readonly=bool(getattr(cfg, "production_readonly", False)))
+    # P4 verify-only 操作面：作业写 jobs_dir 下的 delivery_verify/ 命名空间
+    app.state.delivery_manager = DeliveryManager(
+        cfg.jobs_dir or (data_root / "web_agent_audit"))
 
     @app.middleware("http")
     async def trust_boundary(request: Request, call_next):

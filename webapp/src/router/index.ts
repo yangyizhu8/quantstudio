@@ -11,6 +11,7 @@ import ResultPage from '../pages/ResultPage.vue'
 import KlinePage from '../pages/KlinePage.vue'
 import ConvertPage from '../pages/ConvertPage.vue'
 import DeployPage from '../pages/DeployPage.vue'
+import DeliveryPage from '../pages/DeliveryPage.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +28,7 @@ const router = createRouter({
     { path: '/kline', name: 'kline', component: KlinePage },
     { path: '/convert', name: 'convert', component: ConvertPage },
     { path: '/deploy', name: 'deploy', component: DeployPage },
+    { path: '/delivery', name: 'delivery', component: DeliveryPage },
     { path: '/agent', name: 'agent', component: AgentPage }
   ]
 })

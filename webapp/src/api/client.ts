@@ -280,6 +280,16 @@ export const api = {
     `/api/deploys/ptrade/${id}`),
   cancelPtradeDeploy: (id: string) => danger<PtradeDeployJob>(
     `/api/deploys/ptrade/${id}/cancel`, { method: 'POST', body: '{}' }),
+  // P4 verify-only 操作面：只读 + 建作业 + 取消。无 export / import。
+  deliveryInfo: () => request<Record<string, unknown>>('/api/deliveries/info'),
+  deliveryVerify: (packageDir: string) => danger<Record<string, unknown>>(
+    '/api/deliveries/verify',
+    { method: 'POST', body: JSON.stringify({ package_dir: packageDir }) }),
+  deliveryJob: (id: string) => request<Record<string, unknown>>(`/api/deliveries/${id}`),
+  deliveryReport: (id: string) => request<Record<string, unknown>>(
+    `/api/deliveries/${id}/report`),
+  deliveryCancel: (id: string) => danger<Record<string, unknown>>(
+    `/api/deliveries/${id}/cancel`, { method: 'POST', body: '{}' }),
   // 丙项：人工检查解除。只提交 job_id，不传路径；必须带 X-Confirm。
   // before_snapshot_sha256 是修改前 job.json 原始字节的哈希（非目标目录哈希）。
   resolvePtradeDeploy: (id: string, params: {
