@@ -44,11 +44,20 @@ def repo_root() -> Path:
 
 
 def discover_strategies(scan_root: Optional[str] = None,
-                        include_verify: bool = False) -> List[Dict[str, object]]:
+                        include_verify: bool = False,
+                        published_root: Optional[str] = None) -> List[Dict[str, object]]:
     """递归发现可部署的 PTrade 产物。
 
     返回项：`{"name": 策略目录名（可中文）, "product_path": 绝对路径,
     "mtime": 浮点, "strategy_id": ASCII id}`；同目录多产物取 mtime 最新。
+
+    R-2/R-3 v2.4 §3.2b.3（老师第 26 轮）：**版本区候选必须在取最新之前排除**。
+    版本区形如 ``<root>/<策略名>/v/<job_id>/<attempt>/<策略名>/``。若不过滤，
+    版本区里的末级目录（strategy_id）会参与 ``latest[name]`` 竞争，且未登记的
+    迟到尝试只要 mtime 更新就会挤掉合法历史产物。
+
+    版本区内的产物只按 ``job.json.published`` 准入 —— 由 list_products() 的
+    资格过滤按 published_root 下的登记记录单独合入。
     """
     root = Path(scan_root) if scan_root else DEFAULT_SCAN_ROOT
     if not root.is_dir():
@@ -59,6 +68,8 @@ def discover_strategies(scan_root: Optional[str] = None,
         if not include_verify and rel_parts and any(
                 part.startswith(_VERIFY_PREFIXES) for part in rel_parts):
             continue
+        if _in_version_zone(rel_parts):
+            continue          # 版本区不参与历史扫描（见 docstring）
         name = rel_parts[-1] if rel_parts else path.stem.replace("_ptrade", "")
         item = {
             "name": name,
@@ -70,6 +81,20 @@ def discover_strategies(scan_root: Optional[str] = None,
         if current is None or item["mtime"] > current["mtime"]:
             latest[name] = item
     return sorted(latest.values(), key=lambda it: str(it["name"]))
+
+
+def _in_version_zone(rel_parts) -> bool:
+    """判断相对路径片段是否落在版本区 ``<策略名>/v/<job_id>/<attempt>[/...]`` 内。
+
+    判据：存在一段恰为 ``v``，且它前面至少有一段（策略名）、后面至少有两段
+    （job_id 与 attempt）。这样 ``Demo/v/xxx/1/Demo/`` 命中，而普通目录名里
+    偶然出现 ``v``（如 ``strategy_v2``）不会被误判。
+    """
+    parts = list(rel_parts)
+    for idx, part in enumerate(parts):
+        if part == "v" and idx >= 1 and idx + 2 <= len(parts) - 1:
+            return True
+    return False
 
 
 def derive_strategy_id(name: str, max_len: int = 40) -> str:

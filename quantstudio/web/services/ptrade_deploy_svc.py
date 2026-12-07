@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from typing import Callable, Optional
 
 import psutil
 
+from quantstudio.core.artifact_manifest import (
+    Liveness, StateTransitionError, check_transition, probe_liveness)
 from quantstudio.core.path_policy import PathPolicyError, web_policy
 from .qmt_common import REPO, read_json, atomic_json, sha256
 
@@ -299,35 +302,69 @@ class PTradeDeployManager:
             err = manifest.get("error")
             if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
                 ok = False
+            # R-2 缺陷 A 同族修复（v2.4 §3.2）：终态不可被自动完成路径改写
+            disk = read_json(self._job_path(job["job_id"])) or {}
+            prev_state = disk.get("state") if isinstance(disk, dict) else None
+            new_state = "done" if ok else "err"
+            try:
+                check_transition(prev_state, new_state, writer="auto")
+            except StateTransitionError:
+                if prev_state in ("cancelled", "timeout"):
+                    self._record_late_completion(job, rc, err)
+                self._procs.pop(job["job_id"], None)
+                return
             job["exit_code"] = rc
-            job["state"] = "done" if ok else "err"
-            job["manual_check"] = "none" if ok else "none"
+            job["state"] = new_state
+            job["manual_check"] = "none"
             job["error"] = None if ok else (err or "DEPLOY_FAILED")
             job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             self._persist(job)
             self._procs.pop(job["job_id"], None)
 
     def _alive(self, job: dict) -> bool:
-        proc = self._procs.get(job["job_id"])
-        if proc is not None:
-            return proc.poll() is None
-        pid = job.get("pid")
-        if not pid:
-            return False
+        """R-2 修复（v2.4 §3.7）：改用统一三态判定。
+
+        注意：调用方若把「非 ALIVE」当作「已退出」会越过人工检查——
+        须改用 _liveness() 并区分 EXITED / UNCONFIRMED（老师第 19/23 轮）。
+        """
+        return self._liveness(job) is Liveness.ALIVE
+
+    def _liveness(self, job: dict):
+        return probe_liveness(job, self._procs.get(job.get("job_id")))
+
+    def _exit_confirmed(self, job: dict) -> bool:
+        """解除/恢复闸门专用：**只有确认退出**才返回 True。
+
+        UNCONFIRMED（身份未知）必须不放行，否则「没有记录就认定已退出」。
+        """
+        return self._liveness(job) is Liveness.EXITED
+
+    def _record_late_completion(self, job: dict, rc, err) -> None:
+        """迟到完成审计事件（v2.4 §3.11）：不写 job.json，独立 jsonl，按尝试去重。"""
         try:
-            p = psutil.Process(int(pid))
-            if not p.is_running():
-                return False
-            # 身份三验：pid 存在后还须核 create_time（有记录时）或 cmdline 特征
-            recorded_ct = job.get("create_time")
-            if recorded_ct is not None:
-                try:
-                    return abs(p.create_time() - float(recorded_ct)) <= 1.0
-                except (psutil.Error, OSError, ValueError, TypeError):
-                    return False
-            return "ptrade_deploy_child" in " ".join(p.cmdline())
-        except (psutil.Error, OSError):
-            return False
+            path = self._job_dir(job["job_id"]) / "late_completion.jsonl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            key = f'{job.get("job_id")}:{job.get("attempt", 0)}'
+            if path.is_file():
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    if f'{rec.get("job_id")}:{rec.get("attempt", 0)}' == key:
+                        return
+            rec = {
+                "job_id": job.get("job_id"),
+                "attempt": job.get("attempt", 0),
+                "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "exit_code": rc,
+                "error": err if isinstance(err, str) else None,
+                "note": "作业已取消/超时后子进程自然完成；状态保持原终态，产物不进入成功路径",
+            }
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
     def _recover(self) -> None:
         """P3-2 启动恢复索引：必须先完成本步骤，才视为可以开放创建入口。"""
@@ -349,7 +386,7 @@ class PTradeDeployManager:
                     self._phase_guard(
                         job,
                         default_reason=str(job.get("error") or "CANCELLED_UNCONFIRMED"),
-                        exit_confirmed=not self._alive(job))
+                        exit_confirmed=self._exit_confirmed(job))
                     self._persist(job)
                 else:
                     job.setdefault("manual_check", "none")
@@ -533,7 +570,9 @@ class PTradeDeployManager:
                 job = read_json(self._job_path(job_id)) or {}
                 if job:
                     self._jobs[job_id] = job
-            exit_confirmed = not self._alive(job) if job else True
+            exit_confirmed = self._exit_confirmed(job) if job else False
+            # ↑ 老师第 19/23 轮：job 为 None（记录缺失）= 身份未确认，
+            #   原写 `else True` 等于「没有记录就认定已退出」，会越过人工检查。
             try:
                 mr.resolve(
                     job_dir, job_id=job_id, disposition=disposition, by=by,

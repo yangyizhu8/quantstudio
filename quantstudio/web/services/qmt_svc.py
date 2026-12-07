@@ -17,6 +17,7 @@ import psutil
 
 from .qmt_common import (PTRADE_EXPORT, QMT_IMPORT, REPO, atomic_json,
                          read_json, sha256, validate_product, validate_source)
+from quantstudio.core.artifact_manifest import Liveness, probe_liveness
 from quantstudio.core.path_policy import PathPolicyError, web_policy
 
 TERMINAL = frozenset({"done", "err", "cancelled", "timeout"})
@@ -375,23 +376,23 @@ class QmtManager:
             self._procs.pop(job["job_id"], None)
 
     def _process_alive(self, job: dict) -> bool:
-        proc = self._procs.get(job.get("job_id"))
-        if proc is not None:
-            return proc.poll() is None
-        pid = job.get("pid")
-        if not pid:
-            return False
-        try:
-            proc = psutil.Process(int(pid))
-            if not proc.is_running():
-                return False
-            ct = job.get("create_time") or 0.0
-            if ct and abs(proc.create_time() - float(ct)) > 1.0:
-                return False
-            cmdline = " ".join(proc.cmdline())
-            return "qmt_convert_child" in cmdline or "qmt_deploy_child" in cmdline
-        except (psutil.Error, OSError):
-            return False
+        """R-2 修复（v2.4 §3.7）：接入统一三态判据。
+
+        原实现用 cmdline 子串兜底 —— PID 复用时会被骗过（老师第 19 轮）。
+        现在只有「确认仍运行」返回 True。
+        """
+        return probe_liveness(job, self._procs.get(job.get("job_id"))) is Liveness.ALIVE
+
+    def _process_liveness(self, job: dict):
+        return probe_liveness(job, self._procs.get(job.get("job_id")))
+
+    def _liveness(self, job: dict):
+        """与其余三个服务同名，便于统一口径与测试。"""
+        return self._process_liveness(job)
+
+    def _exit_confirmed(self, job: dict) -> bool:
+        """只有确认退出才为 True；UNCONFIRMED 不放行（同 ptrade_deploy_svc 口径）。"""
+        return self._liveness(job) is Liveness.EXITED
 
     def status(self, job_id: str) -> dict:
         if not _JOB_ID_RE.fullmatch(str(job_id)):

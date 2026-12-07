@@ -13,6 +13,8 @@ from typing import Callable, Optional
 
 import psutil
 
+from quantstudio.core.artifact_manifest import Liveness, probe_liveness
+
 REPO = Path(__file__).resolve().parents[3]
 
 
@@ -85,22 +87,31 @@ class ExportManager:
             job_dir = self._job_dir(job_id)
             job_dir.mkdir(parents=True, exist_ok=False)
             manifest_path = self._manifest_path(job_id)
+            attempt = 1
             cmd = [sys.executable, "-m", "quantstudio.web.jobs.export_child",
                    "--job-id", job_id, "--db", str(self.db_path),
                    "--out-dir", str(job_dir), "--manifest", str(manifest_path),
-                   "--codes", ",".join(codes), "--freqs", ",".join(freqs)]
+                   "--codes", ",".join(codes), "--freqs", ",".join(freqs),
+                   "--attempt", str(attempt)]
+            # R-2/R-3 v2.4 §3.4.2（老师第 27 轮）：**父进程先预留 job.json 再起子进程**，
+            # 子进程提交结果证据，父进程按实际退出码与最新权威状态提交终态。
+            job = {"job_id": job_id, "type": "kline", "state": "running",
+                   "attempt": attempt,
+                   "params": {"codes": codes, "freqs": freqs},
+                   "pid": None, "create_time": 0.0,
+                   "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                   "finished_at": None, "exit_code": None, "error": None}
+            self._jobs[job_id] = job
+            self._persist(job)          # ① 先预留（job.json 落盘后子进程才可能写 manifest）
+
             env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
             proc = self.spawn(cmd, env)
             try:
                 create_time = psutil.Process(proc.pid).create_time()
             except psutil.Error:
                 create_time = 0.0
-            job = {"job_id": job_id, "type": "kline", "state": "running",
-                   "params": {"codes": codes, "freqs": freqs},
-                   "pid": proc.pid, "create_time": create_time,
-                   "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                   "finished_at": None, "exit_code": None, "error": None}
-            self._jobs[job_id] = job
+            job["pid"] = proc.pid
+            job["create_time"] = create_time
             self._procs[job_id] = proc
             self._persist(job)
             t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
@@ -114,6 +125,20 @@ class ExportManager:
         except Exception:  # noqa: BLE001
             rc = None
         self._finish(job, rc)
+
+    def _alive(self, job: dict) -> bool:
+        """R-2 补充（v2.4 §3.10）：基线 export_svc **没有** _alive，此处补齐。
+
+        供重启恢复/状态查询判定「进程是否仍在」，口径与其余四个服务一致。
+        """
+        return self._liveness(job) is Liveness.ALIVE
+
+    def _liveness(self, job: dict):
+        return probe_liveness(job, self._procs.get(job.get("job_id")))
+
+    def _exit_confirmed(self, job: dict) -> bool:
+        """只有确认退出才为 True；UNCONFIRMED 不放行（同 ptrade_deploy_svc 口径）。"""
+        return self._liveness(job) is Liveness.EXITED
 
     def _finish(self, job: dict, rc: Optional[int]) -> None:
         with self._lock:

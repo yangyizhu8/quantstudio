@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -15,6 +16,8 @@ from typing import Callable, Optional
 import psutil
 
 from quantstudio import _paths
+from quantstudio.core.artifact_manifest import (
+    Liveness, StateTransitionError, check_transition, probe_liveness)
 from quantstudio.core.path_policy import PathPolicyError, web_policy
 from .qmt_common import PTRADE_EXPORT, REPO, atomic_json, read_json, sha256
 
@@ -149,12 +152,14 @@ class PTradeConvertManager:
         job_dir.mkdir(parents=True, exist_ok=False)
         manifest = self._manifest_path(job_id)
         progress = job_dir / "progress.json"
+        attempt = 1
         cmd = [sys.executable, "-m", "quantstudio.web.jobs.ptrade_convert_child",
                "--job-id", job_id, "--strategy", str(source),
                "--start", start, "--end", end,
                "--out-parent", str(self.out_parent),
                "--db-path", str(actual_db),
-               "--manifest", str(manifest), "--progress", str(progress)]
+               "--manifest", str(manifest), "--progress", str(progress),
+               "--attempt", str(attempt)]
         if requested_db:
             cmd += ["--db-path-requested", requested_db]
         if smoke:
@@ -165,13 +170,11 @@ class PTradeConvertManager:
             cmd += ["--etf-pool-start-date", etf_pool_start_date]
         if engine_profile:
             cmd += ["--engine-profile", engine_profile]
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-        proc = self.spawn(cmd, env)
-        try:
-            create_time = psutil.Process(proc.pid).create_time()
-        except psutil.Error:
-            create_time = 0.0
+
+        # R-2/R-3 v2.4 §3.4.2：**父进程先落盘预留作业 + 执行尝试，再起子进程**。
+        # 这样迟到子进程写 manifest 时，权威 job.json 已存在，守卫可按 job_id+attempt 判定。
         job = {"job_id": job_id, "kind": "ptrade_convert", "state": "running",
+               "attempt": attempt,
                "params": {"strategy": str(source), "strategy_id": strategy_id,
                           "source_sha256": digest, "start": start, "end": end,
                           "smoke": bool(smoke), "db_path": requested_db,
@@ -179,10 +182,20 @@ class PTradeConvertManager:
                           "exclude_bse": bool(exclude_bse),
                           "etf_pool_start_date": etf_pool_start_date,
                           "engine_profile": engine_profile},
-               "pid": proc.pid, "create_time": create_time,
+               "pid": None, "create_time": 0.0,
                "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                "finished_at": None, "exit_code": None, "error": None}
         self._jobs[job_id] = job
+        self._persist(job)
+
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        proc = self.spawn(cmd, env)
+        try:
+            create_time = psutil.Process(proc.pid).create_time()
+        except psutil.Error:
+            create_time = 0.0
+        job["pid"] = proc.pid
+        job["create_time"] = create_time
         self._procs[job_id] = proc
         self._persist(job)
         t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
@@ -213,6 +226,12 @@ class PTradeConvertManager:
 
     def _finish(self, job: dict, rc: int) -> None:
         with self._lock:
+            # R-2 缺陷 A 修复（v2.4 §3.2/§3.3）：先以【磁盘为权威】重读现状，
+            # 终态不可被自动完成路径改写；迟到结果只记审计事件。
+            disk = read_json(self._job_path(job["job_id"])) or {}
+            prev_state = disk.get("state") if isinstance(disk, dict) else None
+            if prev_state is not None:
+                job = {**disk, **{k: v for k, v in job.items() if k != "state"}}
             manifest = self._manifest(job["job_id"]) or {}
             ok = rc == 0 and manifest.get("state") == "done"
             if ok:
@@ -230,25 +249,99 @@ class PTradeConvertManager:
                             == art.get("sha256")):
                         ok = False
                         break
+            new_state = "done" if ok else "err"
+            try:
+                check_transition(prev_state, new_state, writer="auto")
+            except StateTransitionError as exc:
+                if prev_state == "cancelled":
+                    self._record_late_completion(job, rc, manifest)
+                # 终态不可逆：保留磁盘现状，不回写 state
+                self._procs.pop(job["job_id"], None)
+                return
             job["exit_code"] = rc
-            job["state"] = "done" if ok else "err"
+            job["state"] = new_state
             job["error"] = None if ok else (manifest.get("error") or "CONVERT_FAILED")
             job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            # R-2/R-3 v2.4 §3.4.2 第二条（老师第 27 轮纠正）：
+            # **published 由父进程在同一把 L2 锁内与 done 一起写入 job.json**，
+            # 不是写子进程 manifest。子进程只生成候选结果证据（manifest.published_hint）。
+            if ok:
+                hint = manifest.get("published_hint") or {}
+                job["published"] = {
+                    "dir": hint.get("dir") or manifest.get("strategy_dir"),
+                    "strategy_id": hint.get("strategy_id")
+                    or job.get("params", {}).get("strategy_id"),
+                    "attempt": hint.get("attempt", job.get("attempt", 0)),
+                    "job_id": job["job_id"],
+                    "files": [{"name": a.get("name"), "path": str(a.get("path")),
+                               "sha256": a.get("sha256")}
+                              for a in manifest.get("artifacts", [])],
+                    "published_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }
             self._persist(job)
             self._procs.pop(job["job_id"], None)
 
-    def _alive(self, job: dict) -> bool:
-        proc = self._procs.get(job["job_id"])
-        if proc is not None:
-            return proc.poll() is None
-        pid = job.get("pid")
-        if not pid:
-            return False
+    def _record_late_completion(self, job: dict, rc: int, manifest: dict) -> None:
+        """迟到完成审计事件（R-2/R-3 v2.4 §3.11）。
+
+        老师第 19/20/22 轮裁定：**不写 job.json**（会破坏丙项的 before_snapshot_sha256
+        前像契约），改为独立追加型事件；按「作业 + 执行尝试」去重。
+        「产物已写盘」只有文件事实核验后才写。
+        """
         try:
-            p = psutil.Process(int(pid))
-            return p.is_running() and "ptrade_convert_child" in " ".join(p.cmdline())
-        except (psutil.Error, OSError):
-            return False
+            path = self._job_dir(job["job_id"]) / "late_completion.jsonl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            key = f'{job.get("job_id")}:{job.get("attempt", 0)}'
+            existing = set()
+            if path.is_file():
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    existing.add(f'{rec.get("job_id")}:{rec.get("attempt", 0)}')
+            if key in existing:
+                return
+            verified = []
+            base = self._job_dir(job["job_id"])
+            for art in manifest.get("artifacts", []) or []:
+                p = Path(str(art.get("path")))
+                if not p.is_absolute():
+                    p = base / p
+                try:
+                    if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == art.get("sha256"):
+                        verified.append(art.get("name"))
+                except OSError:
+                    continue
+            rec = {
+                "job_id": job.get("job_id"),
+                "attempt": job.get("attempt", 0),
+                "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "exit_code": rc,
+                "manifest_state": manifest.get("state"),
+                "verified_artifacts": verified,
+                "note": ("作业已取消后子进程自然完成；状态保持 cancelled，产物不进入成功路径"
+                         if verified else "作业已取消后子进程自然完成；产物未通过核验"),
+            }
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass                    # 审计留痕失败不影响状态机
+
+    def _alive(self, job: dict) -> bool:
+        """R-2 修复（v2.4 §3.7）：改用统一三态判定，不再用 cmdline 子串。
+
+        「确认仍运行」才返回 True；EXITED 与 UNCONFIRMED 都返回 False，
+        但调用方需要区分二者时用 _liveness()。
+        """
+        return self._liveness(job) is Liveness.ALIVE
+
+    def _liveness(self, job: dict):
+        return probe_liveness(job, self._procs.get(job.get("job_id")))
+
+    def _exit_confirmed(self, job: dict) -> bool:
+        """只有确认退出才为 True；UNCONFIRMED 不放行（四处服务统一口径）。"""
+        return self._liveness(job) is Liveness.EXITED
 
     def status(self, job_id: str) -> dict:
         if not _JOB_ID_RE.fullmatch(str(job_id)):
@@ -286,24 +379,58 @@ class PTradeConvertManager:
                 "smoke": manifest.get("smoke")}
 
     def cancel(self, job_id: str) -> dict:
+        """R-2 缺陷 C 修复（v2.4 §3.2c）：锁内落意图 -> 锁外发信号与等待 -> 回锁提交。"""
         job = self.status(job_id)
         if job.get("state") in TERMINAL:
             raise PTradeConvertError("CONFLICT", "任务已终态", status=409)
         proc = self._procs.get(job_id)
         if proc is None:
             raise PTradeConvertError("NOT_FOUND", "任务进程不可达", status=409)
+
+        # ① 锁内持久化取消意图（持久化生效点：在此之前取消不算生效）
+        with self._lock:
+            fresh = read_json(self._job_path(job_id)) or dict(job)
+            fresh["intent"] = "cancel"
+            fresh["cancel_requested_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            try:
+                self._persist(fresh)
+            except OSError:
+                raise PTradeConvertError("PERSIST_FAILED", "取消意图落盘失败", status=500)
+
+        # ② 锁外发信号并等待（持锁等待会堵住子进程写 manifest）
+        rc = None
+        unconfirmed = False
         try:
             proc.terminate()
             rc = proc.wait(timeout=self.confirm_window)
-            job["exit_code"] = rc
-            job["state"] = "cancelled"
         except subprocess.TimeoutExpired:
-            job["state"] = "unconfirmed"
-            job["error"] = "CANCEL_UNCONFIRMED"
-        job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        self._persist(job)
-        self._procs.pop(job_id, None)
-        return job
+            unconfirmed = True
+
+        # ③ 回锁重读 -> 确认同一次尝试/意图仍有效/状态允许迁移 -> 提交
+        with self._lock:
+            disk = read_json(self._job_path(job_id)) or {}
+            if disk.get("state") in TERMINAL:
+                # 期间已被自动完成路径提交终态：取消不再改写，保留既有决定
+                self._procs.pop(job_id, None)
+                return self.status(job_id)
+            new_state = "unconfirmed" if unconfirmed else "cancelled"
+            try:
+                check_transition(disk.get("state", "running"), new_state, writer="cancel")
+            except StateTransitionError as exc:
+                raise PTradeConvertError("CONFLICT", str(exc), status=409)
+            out = dict(disk)
+            if not unconfirmed:
+                out["exit_code"] = rc
+            else:
+                out["error"] = "CANCEL_UNCONFIRMED"
+            out["state"] = new_state
+            out["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            self._persist(out)
+            if not unconfirmed:
+                self._procs.pop(job_id, None)
+            # 超时未确认退出：保留 Popen 句柄，便于后续 poll() 取退出读数（老师第 23 轮通过）
+            self._jobs.pop(job_id, None)     # 内存缓存作废，下次读磁盘
+        return self.status(job_id)
 
     def shutdown(self) -> None:
         for t in list(self._threads):

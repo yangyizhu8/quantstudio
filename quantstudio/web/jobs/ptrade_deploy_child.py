@@ -41,6 +41,7 @@ def main(argv=None) -> int:
     p.add_argument("--keep-versions", type=int, default=None)
     p.add_argument("--job-dir", required=True)
     p.add_argument("--manifest", required=True)
+    p.add_argument("--attempt", type=int, default=0)
     p.add_argument("--compat", action="store_true",
                    help="迁移期文档性别名：仅登记 params.compat=true，不放宽任何安全闸")
     args = p.parse_args(argv)
@@ -58,8 +59,10 @@ def main(argv=None) -> int:
                                     "keep_versions": args.keep_versions,
                                     "output_root": str(DEMO_ROOT)},
                             source={"path": str(product), "sha256": _sha(product)})
+    doc["attempt"] = args.attempt
     store = ManifestStore(manifest_path)
-    store.write(doc)
+    store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
     try:
         backup = job_dir / "backup"
         pre = []
@@ -149,7 +152,9 @@ def main(argv=None) -> int:
                         "error": {"code": "DEPLOY_FAILED",
                                   "message": json.dumps(report.get("stages", {}), ensure_ascii=False)}})
         doc["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        final = store.finalize_job(doc, base=job_dir, roots=(DEMO_ROOT, job_dir))
+        final = store.finalize_job(doc, base=job_dir, roots=(DEMO_ROOT, job_dir),
+                                        enforce=True,
+                                        job_path=manifest_path.parent / "job.json")
         return 0 if final.get("state") == "done" else 3
     except Exception as exc:
         doc.update({"state": "err",
@@ -158,7 +163,8 @@ def main(argv=None) -> int:
                     "traceback": traceback.format_exc(limit=8),
                     "manual_check_path": str(job_dir / "backup"),
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         return 3
 
 
