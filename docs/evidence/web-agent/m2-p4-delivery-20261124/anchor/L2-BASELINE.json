@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-12-07 19:43:07",
+  "source": "L1 manifest-after.json (m2-p3-ptrade-20261122)",
+  "l1_anchor_sha256": "486a3424d52af17c392cfb157dfbef1892d3bcf2e6717a840c12eb2d2c0670c8",
+  "summary": {
+    "total": 106,
+    "same": 100,
+    "changed": 6,
+    "missing": 0,
+    "unknown_provenance": 0
+  },
+  "changed": [
+    {
+      "path": "quantstudio/gui/tabs/deploy_tab.py",
+      "l1_sha256": "c7fc2b29740b299fe24b42b418d23d66dfb2b15ceeb1080a5a99777c53bb32bb",
+      "current_sha256": "e1f10af0337d8480253808042f87894bf512d96b29dcc9f72c877cc9631042d1",
+      "size": 18364,
+      "provenance": "丙项 PyQt 解除按钮 (7773d9b8)"
+    },
+    {
+      "path": "quantstudio/web/api/ptrade_deploy.py",
+      "l1_sha256": "6388102c193f90451d46a0bfda69ef98ecbe7ef6a59cab69ff88fdd4626d461d",
+      "current_sha256": "31f84995843cb76fadd56a413e864fec138ad9fd079eeb0fa6a5897e18ecb66c",
+      "size": 7404,
+      "provenance": "P3-5 分层校验 + 丙项 resolve 路由 (f15879d3, 7773d9b8)"
+    },
+    {
+      "path": "quantstudio/web/jobs/ptrade_deploy_child.py",
+      "l1_sha256": "3b621e9bcec3a6981b6eea1c890db23c9d31a3055a12545e8c6343167cc0f846",
+      "current_sha256": "d3b95366d4c239ea7bf5fb75c3cbd42b6c06f654307e4fa4437695ad946e8416",
+      "size": 8567,
+      "provenance": "P3-1 + P3-3 (commit f15879d3)"
+    },
+    {
+      "path": "quantstudio/web/services/ptrade_deploy_svc.py",
+      "l1_sha256": "0249f38df30624f668724e4b6bacd83c2526fef701d508251b3c9591caa48701",
+      "current_sha256": "18c3edeeae4adff46530785dc1eff93a3055d745319114f41cbd9ddaf75c9070",
+      "size": 28151,
+      "provenance": "P3-1/2/3/5/6 + 丙项 resolve() (f15879d3, 7773d9b8)"
+    },
+    {
+      "path": "webapp/src/api/client.ts",
+      "l1_sha256": "946dcddda5696536191f3dc20ccd8c1654e31a3f1020d03a072d477d26f9e15b",
+      "current_sha256": "26545797bdc5ce24d62249ca817bdff498e91508f8568a8df87bec2e0525f25b",
+      "size": 16037,
+      "provenance": "P3-6 PtradeStage + 丙项 resolvePtradeDeploy (f15879d3, 7773d9b8)"
+    },
+    {
+      "path": "webapp/src/pages/DeployPage.vue",
+      "l1_sha256": "e8362e03e10a6465d80aa91d92c65c1cb344e3fd3878c5d90dbf4fdf2a37b123",
+      "current_sha256": "f3eb3bb28f09f5811cdacff3af8b67af2702b0ca26b1bfef7c5f3c90787c2596",
+      "size": 13962,
+      "provenance": "P3-4 派生消费 + 丙项按钮 (f15879d3, 7773d9b8)"
+    }
+  ],
+  "missing": []
+}
