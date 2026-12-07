@@ -447,6 +447,14 @@ class PTradeDeployManager:
                 "target": job.get("target"),
                 "target_key": job.get("target_key"),
                 "manual_check_path": manifest.get("manual_check_path") or job.get("manual_check_path")}
+        # 丙项：供解除入口回传「修改前 job.json 原始字节」的哈希（只读，无副作用）
+        try:
+            _jp = self._job_path(job_id)
+            if _jp.is_file():
+                import hashlib as _hl
+                view["snapshot_sha256"] = _hl.sha256(_jp.read_bytes()).hexdigest()
+        except OSError:
+            pass
         return self._with_integrity_view(view, manifest)
 
     def _with_integrity_view(self, view: dict, manifest: dict) -> dict:
@@ -494,6 +502,51 @@ class PTradeDeployManager:
             view["error"] = {"code": "ARTIFACT_INTEGRITY_FAILED",
                              "message": "；".join(problems)}
         return view
+
+    def resolve(self, job_id: str, *, disposition: str, by: str, basis: str,
+                before_snapshot_sha256: str, confirm: bool) -> dict:
+        """人工检查解除（丙项）。唯一写入者；CLI/PyQt 经 HTTP 调用本方法。
+
+        领域判据全部在 `quantstudio.ptrade_deploy.manual_resolve`，
+        本方法只做：路径围栏 → 退出确认 → 调内核 → 回填内存 → 返回视图。
+        """
+        from quantstudio.ptrade_deploy import manual_resolve as mr
+
+        if self.production_readonly:
+            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止解除人工检查", status=403)
+        if not _JOB_ID_RE.match(job_id or ""):
+            raise PTradeDeployError("VALIDATION", "job_id 非法", status=422)
+
+        job_dir = self._job_dir(job_id)
+        try:
+            root = self.deploy_dir.resolve()
+            if not job_dir.resolve().is_relative_to(root):
+                raise PTradeDeployError("NOT_FOUND", "作业不存在", status=404)
+        except (OSError, ValueError):
+            raise PTradeDeployError("NOT_FOUND", "作业不存在", status=404)
+        if not job_dir.is_dir():
+            raise PTradeDeployError("NOT_FOUND", "作业不存在", status=404)
+
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                job = read_json(self._job_path(job_id)) or {}
+                if job:
+                    self._jobs[job_id] = job
+            exit_confirmed = not self._alive(job) if job else True
+            try:
+                mr.resolve(
+                    job_dir, job_id=job_id, disposition=disposition, by=by,
+                    basis=basis, before_snapshot_sha256=before_snapshot_sha256,
+                    confirm=confirm, exit_confirmed=exit_confirmed)
+            except mr.ResolveError as exc:
+                raise PTradeDeployError(exc.code, exc.message,
+                                        status=exc.status, detail=exc.detail)
+            # 内核已原子落盘；回填内存副本并清进程句柄
+            fresh = read_json(self._job_path(job_id)) or {}
+            self._jobs[job_id] = fresh
+            self._procs.pop(job_id, None)
+        return self.status(job_id)
 
     def cancel(self, job_id: str) -> dict:
         job = self.status(job_id)

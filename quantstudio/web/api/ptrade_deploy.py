@@ -110,6 +110,46 @@ async def status(job_id: str, request: Request):
         return errors.json_error(exc.code, exc.status, exc.message, extra=exc.detail)
 
 
+@router.post("/api/deploys/ptrade/{job_id}/resolve")
+async def resolve(job_id: str, request: Request):
+    """人工检查解除（丙项）。只接受 job_id；不收路径。"""
+    denied = _guard(request, confirm=True)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return errors.json_error(errors.VALIDATION, 422, "请求体必须是 JSON")
+    if not isinstance(body, dict):
+        return errors.json_error(errors.VALIDATION, 422, "请求体必须是对象")
+    allowed = {"disposition", "by", "basis", "before_snapshot_sha256", "confirm"}
+    unknown = sorted(k for k in body if k not in allowed)
+    if unknown:
+        return errors.json_error(errors.VALIDATION, 422,
+                                 "不支持的字段：" + "、".join(unknown),
+                                 extra={"unknown": unknown})
+    # 结构校验必须先于读记录（否则缺字段会先落到 404，掩盖 422）
+    if body.get("confirm") is not True:
+        return errors.json_error(errors.VALIDATION, 422,
+                                 "必须显式确认（confirm=true）",
+                                 extra={"field": "confirm"})
+    if body.get("disposition") not in ("keep_and_fix",):
+        return errors.json_error(errors.VALIDATION, 422,
+                                 "本版仅支持处置方式 keep_and_fix",
+                                 extra={"field": "disposition",
+                                        "supported": ["keep_and_fix"]})
+    try:
+        return request.app.state.ptrade_deploy_manager.resolve(
+            job_id,
+            disposition=body.get("disposition"),
+            by=body.get("by"),
+            basis=body.get("basis"),
+            before_snapshot_sha256=body.get("before_snapshot_sha256"),
+            confirm=body.get("confirm"))
+    except PTradeDeployError as exc:
+        return errors.json_error(exc.code, exc.status, exc.message, extra=exc.detail)
+
+
 @router.post("/api/deploys/ptrade/{job_id}/cancel")
 async def cancel(job_id: str, request: Request):
     denied = _guard(request, confirm=True)

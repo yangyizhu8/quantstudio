@@ -18,8 +18,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLabel, QProgressBar, QTabWidget, QTextEdit,
-    QVBoxLayout, QWidget,
+    QFileDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QTabWidget,
+    QTextEdit, QVBoxLayout, QWidget,
 )
 from qfluentwidgets import (
     BodyLabel, ComboBox, GroupHeaderCardWidget, InfoBar, InfoBarPosition,
@@ -33,12 +33,19 @@ logger = logging.getLogger(__name__)
 #: 快捷页执行档位（与 config.PROFILES 同序；默认日线尾盘）
 QUICK_PROFILES = ("daily_eod_1450", "daily_open_0931", "minute_keep")
 
+#: L2 部署确认文案（三端统一语义——与 CLI cmd_deploy 同句）
+L2_DEPLOY_MESSAGE = (
+    "PTrade 部署将写入 Demo_account_Real_account/<策略>/；"
+    "重转按 keep_versions 归档旧版至 _archive/；覆盖前备份；不自动回滚")
+
 
 def run_deploy_kernel(config_path: str) -> dict:
     """唯一内核调用点（审计检查点：壳内零转换逻辑）。
 
     CLI（quantstudio.strategy_compiler.cli.cmd_deploy）与本 tab 的 DeployWorker
     共用本函数直调内核 run_deploy——对等判据 = 双端产物 SHA256 逐位一致（§7.3）。
+
+    T1：不传 policy ⇒ 恒用内核 DEFAULT_DEPLOY_POLICY（严格默认；无用户可见覆盖开关）。
     """
     from quantstudio.ptrade_deploy import run_deploy
     return run_deploy(config_path).to_dict()
@@ -95,6 +102,13 @@ class DeployTab(QWidget):
         action_row = QHBoxLayout()
         self.status_label = BodyLabel("就绪")
         action_row.addWidget(self.status_label, 1)
+        # 丙项：人工检查解除。经 Web API（与 CLI 同一 HTTP 客户端），不直接写 job.json。
+        from PyQt6.QtWidgets import QPushButton  # 局部导入，避免扩大模块级导入面
+        self.resolve_btn = QPushButton("解除人工检查")
+        self.resolve_btn.setToolTip(
+            "经 Web API 解除；不追认成功（结果落 err）；Web 服务未运行时不可用")
+        self.resolve_btn.clicked.connect(self._on_resolve_clicked)
+        action_row.addWidget(self.resolve_btn)
         layout.addLayout(action_row)
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -106,6 +120,49 @@ class DeployTab(QWidget):
         layout.addWidget(self.report_view, 1)
 
         self._refresh_strategies()
+
+    def _on_resolve_clicked(self) -> None:
+        """人工检查解除（丙项）。**HTTP 客户端**：复用 CLI 的调用路径，不写文件。"""
+        from PyQt6.QtWidgets import QInputDialog, QMessageBox
+        from quantstudio.ptrade_deploy import resolve_cli
+
+        job_id, ok = QInputDialog.getText(self, "解除人工检查", "作业 ID：")
+        if not ok or not job_id.strip():
+            return
+        snap, ok = QInputDialog.getText(
+            self, "解除人工检查", "修改前快照 SHA-256（64 位小写十六进制）：")
+        if not ok or not snap.strip():
+            return
+        by, ok = QInputDialog.getText(self, "解除人工检查", "执行人（声明，非认证）：")
+        if not ok or not by.strip():
+            return
+        basis, ok = QInputDialog.getText(self, "解除人工检查", "处置依据（≥8 字符）：")
+        if not ok or len(basis.strip()) < 8:
+            QMessageBox.warning(self, "解除人工检查", "处置依据至少 8 个字符")
+            return
+        base, ok = QInputDialog.getText(self, "解除人工检查", "Web 服务地址：",
+                                        text="http://127.0.0.1:8300")
+        if not ok or not base.strip():
+            return
+        if QMessageBox.question(
+                self, "解除人工检查",
+                "确认解除？解除后状态为 err，不追认成功。") != QMessageBox.StandardButton.Yes:
+            return
+
+        status, payload = resolve_cli.call(
+            base.strip(), job_id=job_id.strip(), disposition="keep_and_fix",
+            by=by.strip(), basis=basis.strip(),
+            before_snapshot_sha256=snap.strip())
+        if status == 200:
+            QMessageBox.information(self, "解除人工检查", "已解除（状态 err，不追认成功）")
+        elif status == 0:
+            QMessageBox.warning(self, "解除人工检查",
+                                "Web 服务不可达：离线不可解除（有意限制）")
+        else:
+            err = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
+            QMessageBox.warning(self, "解除人工检查",
+                                f"解除被拒绝（HTTP {status}）："
+                                f"{err.get('code', '')} {err.get('message', '')}")
 
     def _build_quick_page(self) -> QWidget:
         page = QWidget()
@@ -212,6 +269,8 @@ class DeployTab(QWidget):
         if self._worker is not None and self._worker.isRunning():
             self.status_label.setText("转换进行中，请等待完成")
             return
+        if not self._require_l2():
+            return
         from quantstudio.ptrade_deploy.quickmode import write_quick_config
         try:
             profile = (self.profile_combo.currentText() or QUICK_PROFILES[0]).strip()
@@ -237,6 +296,26 @@ class DeployTab(QWidget):
     # ------------------------------------------------------------------
     # 高级模式（原行为不变）
     # ------------------------------------------------------------------
+    def _confirm(self, message: str) -> bool:
+        """L2 确认框（对齐 qmt_export_tab 既有范式；默认 No）。"""
+        return QMessageBox.question(
+            self, "确认部署", message,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+
+    def _require_l2(self) -> bool:
+        """三端统一 L2 闸门：取消 ⇒ 返回 False（不启动 worker）。"""
+        from quantstudio.core.confirm import ConfirmError, ConfirmLevel, require_gui
+
+        try:
+            require_gui(ConfirmLevel.L2, L2_DEPLOY_MESSAGE, self._confirm)
+            return True
+        except ConfirmError as exc:
+            InfoBar.warning("已取消", f"{exc.code}: {exc}", parent=self,
+                            position=InfoBarPosition.TOP)
+            self.status_label.setText("已取消部署（L2 确认未通过）")
+            return False
+
     def _browse_config(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "选择 deploy.yaml", "", "YAML (*.yaml *.yml)")
@@ -253,6 +332,8 @@ class DeployTab(QWidget):
             return
         if self._worker is not None and self._worker.isRunning():
             self.status_label.setText("转换进行中，请等待完成")
+            return
+        if not self._require_l2():
             return
         self._start(config_path)
 

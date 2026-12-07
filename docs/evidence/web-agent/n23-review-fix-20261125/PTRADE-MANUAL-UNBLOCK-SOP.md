@@ -3,7 +3,10 @@
 > 依据：`P3-FIX-PLAN-v7.md` §7.4（六环节）与 §14.5（丙：解除入口独立立项）
 > 适用：PTrade 部署作业进入 `unconfirmed`（人工检查要求）后的处置
 > 版本：v1（2026-12-07）
-> **前置声明**：本 SOP 描述的「解除」能力**尚未实现**（丙项独立立项，见 §14.5）。本文件用于**在入口缺失期间的正确处置**，不代表系统已具备解除入口。
+> **2026-12-07 更新（v2 语义）**：解除入口**已实现**（丙项，见 `PTRADE-MANUAL-UNBLOCK-RESOLVE-DESIGN-v1.md` v2）。
+> 三端入口：Web API `POST /api/deploys/ptrade/{id}/resolve`、CLI `python -m quantstudio.ptrade_deploy.resolve_cli`、PyQt「解除人工检查」按钮、Web 页面「解除人工检查」按钮。
+> **四个面都经 Web API 写**（CLI/PyQt 是 HTTP 客户端），故 **Web 服务未运行时不可解除**——有意接受的限制，不得用离线脚本绕过。
+> 本 SOP 的六环节判据仍是解除前的**人工核对清单**；系统只做结构校验与证据核验，不替人判断。
 
 ## 0 一句话原则
 
@@ -86,5 +89,14 @@
 |---|---|
 | `unconfirmed` 的**产生**（取消/超时/完整性失败） | 已实现并验收（D2 组 13 例） |
 | `required` **压制成功展示** | 已实现（`manual_check=required` ⇒ 不显示成功） |
-| **解除入口** | **未实现**（丙项独立立项，见 v7 §14.5） |
-| 本 SOP | v1，随解除入口实现同步更新 |
+| **解除入口** | **已实现**（丙项；领域服务 `quantstudio/ptrade_deploy/manual_resolve.py`；32 例契约测试全绿） |
+| 本 SOP | v2（随解除入口实现同步更新） |
+
+**解除入口的边界（不得越界使用）**
+
+1. 本版只受理 `disposition="keep_and_fix"`（保留并修复当前交付）；
+2. 只受理 `state ∈ {unconfirmed, recovery_pending}` ＋ `manual_check=required`；
+3. `cancelled`／`timeout` ＋ `required` ⇒ **明确不支持**，返回 409 `TRANSITION_UNDEFINED`；
+4. 解除**不追认成功**：结果 `state=err`，原 `error` 保留；
+5. 前像 `pre_resolve_snapshot.json` 真实落盘，先存后提交；存失败即拒绝；
+6. 同指纹重复提交幂等返回，**不重写**审计；不同指纹 409。
