@@ -22,6 +22,7 @@ def main(argv=None) -> int:
     p.add_argument("--db-path", required=True)
     p.add_argument("--db-path-requested", default=None)
     p.add_argument("--manifest", required=True)
+    p.add_argument("--attempt", type=int, default=0)
     p.add_argument("--progress", required=True)
     p.add_argument("--smoke", action="store_true")
     p.add_argument("--exclude-bse", action="store_true")
@@ -47,23 +48,34 @@ def main(argv=None) -> int:
                             source={})
     doc["smoke"] = {"requested": bool(args.smoke), "db_path_used": None,
                     "status": None, "command": None, "stop_collection": False}
+    doc["attempt"] = args.attempt
     store = ManifestStore(manifest_path)
-    store.write(doc)
+    store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
     try:
+        # R-2/R-3 v2.4 §3.2b.1（老师第 26 轮落点）：
+        #   L1 策略锁仍用【原输出根】下的 .locks 和现有锁名 —— 避免同一策略的两个尝试
+        #   因目录不同而拿到两把锁。
         lock_root = out_parent / ".locks"
         scope = LockScope(lock_root=lock_root, default_timeout=120.0,
                           l0_task_id="ptrade_convert")
+        strategy_id = str(Path(args.strategy).stem).replace("_quantstudio", "")
+        attempt = int(getattr(args, "attempt", 0) or 0)
+        # 版本化目录：<PTRADE_EXPORT>/<strategy_id>/v/<job_id>/<attempt>
+        version_dir = out_parent / strategy_id / "v" / args.job_id / str(attempt)
+        version_dir.mkdir(parents=True, exist_ok=True)
         with scope.hold(1, f"ptrade_convert:{Path(args.strategy).stem}"):
             from quantstudio.strategy_compiler.orchestrator import orchestrate_source
             run_card = orchestrate_source(
                 args.strategy, start=args.start, end=args.end,
-                out_dir=out_parent, run_smoke=bool(args.smoke),
+                out_dir=version_dir, run_smoke=bool(args.smoke),
                 db_path=actual_db, exclude_bse=bool(args.exclude_bse),
                 etf_pool_start_date=args.etf_pool_start_date,
                 engine_profile=args.engine_profile, target="dual")
 
-        strategy_id = str(run_card.get("strategy_id") or Path(args.strategy).stem)
-        strategy_dir = out_parent / strategy_id
+        strategy_id = str(run_card.get("strategy_id") or strategy_id)
+        # 编译器会在 out_dir 下再追加 strategy_id —— 以【实际产出目录】为准
+        strategy_dir = version_dir / strategy_id
         rc_path = strategy_dir / "run_card.json"
         product = None
         for art in run_card.get("artifacts", []):
@@ -108,11 +120,24 @@ def main(argv=None) -> int:
                         "error": {"code": "CONVERT_BLOCKED",
                                   "message": f"run_card status={run_card.get('status')}"},
                         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-            store.write(doc)
+            store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
             return 3
         doc.update({"state": "done", "error": None,
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        final = store.finalize_job(doc, base=out_parent, roots=(out_parent,))
+        # R-2/R-3 v2.4 §3.4.2（老师第 27 轮纠正）：
+        # **子进程只生成候选结果证据**，published 由父进程在同一 L2 锁内与 done 一起
+        # 写入 job.json。这里只留 hint 供父进程组装，绝不在此决定「已发布」。
+        doc["published_hint"] = {
+            "dir": str(strategy_dir),
+            "strategy_id": strategy_id,
+            "attempt": attempt,
+            "job_id": args.job_id,
+        }
+        # 允许根收紧到【本次实际产出目录】——原 roots=(out_parent,) 会放行其他尝试的文件。
+        final = store.finalize_job(doc, base=strategy_dir, roots=(strategy_dir,),
+                                   enforce=True,
+                                   job_path=manifest_path.parent / "job.json")
         return 0 if final.get("state") == "done" else 3
     except Exception as exc:
         doc.update({"state": "err",
@@ -120,7 +145,8 @@ def main(argv=None) -> int:
                               "message": f"{type(exc).__name__}: {exc}"},
                     "traceback": traceback.format_exc(limit=8),
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         return 3
 
 

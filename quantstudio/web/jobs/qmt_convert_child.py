@@ -20,6 +20,7 @@ def main(argv=None) -> int:
     p.add_argument("--out-parent", default=str(PTRADE_EXPORT))
     p.add_argument("--db", default=None)
     p.add_argument("--manifest", required=True)
+    p.add_argument("--attempt", type=int, default=0)
     p.add_argument("--progress", required=True)
     args = p.parse_args(argv)
 
@@ -29,14 +30,19 @@ def main(argv=None) -> int:
                             created_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
     doc.update({"strategy_dir": None, "product": None, "run_card": None,
                 "run_card_status": None, "stage": None, "warnings": []})
+    doc["attempt"] = args.attempt
     store = ManifestStore(manifest_path)
-    store.write(doc)
+    store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
     atomic_json(progress_path, {"stage": "validate", "percent": 5,
                                 "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
     try:
         source, source_sha = validate_source(args.strategy)
         doc["source"] = {"path": str(source), "sha256": source_sha}
-        atomic_json(manifest_path, doc)
+        # R-2 写域收口（v2.4 §2.2）：原来用 atomic_json 直写，完全绕过 ManifestStore，
+        # 会让状态迁移守卫失去覆盖面。改为统一走 store.write()。
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         atomic_json(progress_path, {"stage": "convert", "percent": 20,
                                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
 
@@ -71,7 +77,8 @@ def main(argv=None) -> int:
                         "error": {"code": "CONVERT_BLOCKED",
                                   "message": f"run_card status={run_card.get('status')}"},
                         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-            store.write(doc)
+            store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
             return 3
 
         product = None
@@ -101,7 +108,9 @@ def main(argv=None) -> int:
         doc["state"] = "done"
         doc["report_status"] = run_card.get("status")
         doc["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        final = store.finalize_job(doc, base=out_parent, roots=(out_parent,))
+        final = store.finalize_job(doc, base=out_parent, roots=(out_parent,),
+                                        enforce=True,
+                                        job_path=manifest_path.parent / "job.json")
         atomic_json(progress_path, {"stage": "done", "percent": 100,
                                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
         return 0 if final.get("state") == "done" else 3
@@ -111,7 +120,8 @@ def main(argv=None) -> int:
                               "message": f"{type(exc).__name__}: {exc}"},
                     "traceback": traceback.format_exc(limit=8),
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         return 3
 
 

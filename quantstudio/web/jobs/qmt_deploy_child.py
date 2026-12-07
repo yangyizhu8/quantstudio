@@ -21,6 +21,7 @@ def main(argv=None) -> int:
     p.add_argument("--target", required=True)
     p.add_argument("--allowed-target", action="append", default=[])
     p.add_argument("--manifest", required=True)
+    p.add_argument("--attempt", type=int, default=0)
     p.add_argument("--job-dir", required=True)
     p.add_argument("--lock", default=None)          # 兼容旧参数；P0 锁由内核管理
     p.add_argument("--deploy-manifest", default=None)
@@ -35,8 +36,10 @@ def main(argv=None) -> int:
     started = time.strftime("%Y-%m-%dT%H:%M:%S")
     doc = make_job_manifest(job_id=args.job_id, kind="qmt_deploy", state="running",
                             created_at=started)
+    doc["attempt"] = args.attempt
     store = ManifestStore(manifest_path, list_field="entries", key="deploy_id")
-    store.write(doc)
+    store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
     try:
         source_roots = tuple(Path(x) for x in args.source_root) or (
             REPO / "output" / "ptrade_export", REPO / "output" / "qmt_import")
@@ -55,7 +58,8 @@ def main(argv=None) -> int:
         doc["source"] = {"path": str(source), "sha256": source_sha,
                          "legacy": bool(args.legacy),
                          "source_time": args.source_time}
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         entry = kd.deploy_file(source, target, strategy_id=args.strategy_id,
                                origin="web", policy=policy,
                                backup_dir=job_dir / "backup",
@@ -71,14 +75,17 @@ def main(argv=None) -> int:
                              "bytes": target_file.stat().st_size}]
         doc["deploy_manifest_entry"] = entry
         doc.update({"state": "done", "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        final = store.finalize_job(doc, base=job_dir, roots=(target,))
+        final = store.finalize_job(doc, base=job_dir, roots=(target,),
+                                        enforce=True,
+                                        job_path=manifest_path.parent / "job.json")
         return 0 if final.get("state") == "done" else 3
     except (PathPolicyError, FileNotFoundError) as exc:
         doc.update({"state": "err",
                     "error": {"code": getattr(exc, "code", "VALIDATION"),
                               "message": str(exc)},
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         return 3
     except Exception as exc:  # noqa: BLE001
         code = getattr(exc, "code", "ROLLBACK_FAILED" if "ROLLBACK_FAILED" in str(exc)
@@ -88,7 +95,8 @@ def main(argv=None) -> int:
                     "restored": code != "ROLLBACK_FAILED",
                     "traceback": traceback.format_exc(limit=8),
                     "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        store.write(doc)
+        store.write(doc, writer="auto", enforce=True,
+                job_path=manifest_path.parent / "job.json")
         return 4 if code == "ROLLBACK_FAILED" else 3
 
 
