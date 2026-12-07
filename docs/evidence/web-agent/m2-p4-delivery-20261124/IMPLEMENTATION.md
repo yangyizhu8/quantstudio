@@ -103,7 +103,28 @@
 | 1 | 真实后端下的 `verify_bundle` 端到端（真包校验） | 本批未起真实后端跑真实交付包；需另开窗口 |
 | 2 | `node:test` 文件的完整静态类型检查 | 缺 `@types/node`，**按 D-4 不新增依赖**；已由 Node 实际执行提供运行证据，**不声称 tsc 已检查该文件** |
 | 3 | `delivery_verify_roots` 的正式配置入口 | 当前仅环境变量 `QS_DELIVERY_VERIFY_ROOTS`；若需配置项须改 `config.py`（**条件性写域，未报批未动**） |
-| 4 | 三端 parity 实测 | 需真实包 ＋ 真实 CLI/GUI 运行；本批只落了 parity 判据（§7 分层），**未执行比对** |
+| 4 | 三端 parity **失败路径已实测 PASS**（详见 `PARITY-REPORT.md`）；**通过路径（`ok=true`）未测** | 无真实完整交付包；生成需 `export` 取写锁，与在跑的 daemon 冲突 |
+
+## 7.1 三端 parity 实测（2026-12-07 20:27–20:35）
+
+详见 `PARITY-REPORT.md`。摘要：
+
+| 项 | 结果 |
+|---|---|
+| 端 | CLI／GUI-worker／Web（真实 HTTP ＋ 真实内核） |
+| 语义字段 5 项 | **全部一致** |
+| 集合字段 2 项 | **全部一致** |
+| 交付对象身份路径 | **一致**（Web 仅脱敏用户名前缀，身份保留） |
+| 总判定 | **`PARITY_RESULT: PASS` / exit 0** |
+| 覆盖深度 | 两个不同失败深度的包各跑一轮，**均 PASS** |
+
+**本轮实测发现并修复的真实缺陷**：`app.py` 的 `app.include_router(delivery_api.router)` **漏写**
+（首次 edit 缺 4 空格函数内缩进被覆盖）⇒ 真实 HTTP 打端点返回 404/405，而**服务层 25 例测试全绿**。
+已修复并实测 `/api/deliveries/info` 返回 200、`verify_available=true`。
+
+> 教训与 P3 同族：**服务层测试通过 ≠ 端到端可打**。
+
+**仍缺**：通过路径（`ok=true`）的三端一致——无真实完整交付包。
 
 ## 8 回退
 
