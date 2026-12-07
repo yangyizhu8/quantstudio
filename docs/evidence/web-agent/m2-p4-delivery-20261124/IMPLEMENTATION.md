@@ -100,10 +100,10 @@
 
 | # | 缺口 | 原因 |
 |---|---|---|
-| 1 | 真实后端下的 `verify_bundle` 端到端（真包校验） | 本批未起真实后端跑真实交付包；需另开窗口 |
+| 1 | ~~真实后端下的 `verify_bundle` 端到端~~ | **已补**：2026-12-07 用真实 `export` 包（80.37 GB）实测，Web 端 `done/exit 0` |
 | 2 | `node:test` 文件的完整静态类型检查 | 缺 `@types/node`，**按 D-4 不新增依赖**；已由 Node 实际执行提供运行证据，**不声称 tsc 已检查该文件** |
 | 3 | `delivery_verify_roots` 的正式配置入口 | 当前仅环境变量 `QS_DELIVERY_VERIFY_ROOTS`；若需配置项须改 `config.py`（**条件性写域，未报批未动**） |
-| 4 | 三端 parity **失败路径已实测 PASS**（详见 `PARITY-REPORT.md`）；**通过路径（`ok=true`）未测** | 无真实完整交付包；生成需 `export` 取写锁，与在跑的 daemon 冲突 |
+| 4 | ~~三端 parity 通过路径未测~~ | **已补**：失败路径＋通过路径均 PASS；深层读数（71 表/状态计数/attention/table_set/warnings 逐字）亦一致，详见 `PARITY-REPORT.md` §4.5 |
 
 ## 7.1 三端 parity 实测（2026-12-07 20:27–20:35）
 
