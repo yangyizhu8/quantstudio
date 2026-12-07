@@ -10,6 +10,26 @@ const stageRows = computed(() =>
   deriveStageRows((ptradeJob.value || {}) as unknown as Record<string, unknown>))
 const artifactRows = computed(() =>
   deriveArtifacts((ptradeJob.value || {}) as unknown as Record<string, unknown>))
+
+// 丙项：人工检查解除。不追认成功（服务端落 err），前端只负责收集 by／basis。
+// before_snapshot_sha256 取自服务端只读字段 snapshot_sha256，前端不自己算。
+async function doResolve() {
+  const job = ptradeJob.value
+  if (!job || !job.snapshot_sha256) { window.alert('缺少快照哈希，请刷新后重试'); return }
+  const by = window.prompt('执行人（声明，非认证）') || ''
+  if (!by.trim()) return
+  const basis = window.prompt('处置依据（至少 8 个字符）') || ''
+  if (basis.trim().length < 8) { window.alert('处置依据至少 8 个字符'); return }
+  if (!window.confirm('确认解除？解除后状态为 err，不追认成功。')) return
+  try {
+    ptradeJob.value = await api.resolvePtradeDeploy(job.job_id, {
+      disposition: 'keep_and_fix', by: by.trim(), basis: basis.trim(),
+      before_snapshot_sha256: job.snapshot_sha256, confirm: true
+    })
+  } catch (e) {
+    window.alert('解除失败：' + (e instanceof ApiError ? e.message : String(e)))
+  }
+}
 import PageHeader from '../components/PageHeader.vue'
 import { api, ApiError, type PtradeDeployJob, type PtradeDeployProduct,
   type QmtDeployJob, type QmtProduct } from '../api/client'
@@ -243,6 +263,9 @@ onBeforeUnmount(() => { if (timer !== undefined) window.clearTimeout(timer) })
       <p class="qs-meta" data-testid="job-state">状态码：{{ ptradeView.state }}</p>
       <p v-if="ptradeJob.manual_check === 'required'" class="qs-meta" data-testid="manual-check">
         人工检查：必须先完成人工确认，不得视为成功
+        <button class="qs-btn" type="button" data-testid="resolve-btn" @click="doResolve">
+          解除人工检查
+        </button>
       </p>
       <p v-if="ptradeJob.manual_check_path" class="qs-meta" data-testid="manual-path">
         人工检查入口：{{ ptradeJob.manual_check_path }}

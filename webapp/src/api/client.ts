@@ -129,6 +129,19 @@ export interface PtradeDeployJob {
   archive: null | { dir: string; versions: Array<Record<string, unknown>> }
   manual_check_path: string | null
   manual_check?: 'required' | 'none' | null
+  // 服务端计算：当前 job.json 原始字节的 SHA-256，供解除入口回传
+  snapshot_sha256?: string | null
+  // 丙项：人工检查解除记录（服务端生成，前端只读展示）
+  resolution?: null | {
+    verdict: 'rebuilt' | 'released'
+    disposition?: string
+    by: string; at: string; basis: string
+    before_snapshot_sha256: string
+    request_fingerprint?: string
+    exit_confirmed: boolean
+    released?: boolean
+    target_check?: { checked: boolean; problems: string[] }
+  }
   intent?: 'cancel' | 'timeout' | 'none' | 'unknown'
   exit_code?: number | null
   source?: { path: string; sha256: string } | null
@@ -267,6 +280,14 @@ export const api = {
     `/api/deploys/ptrade/${id}`),
   cancelPtradeDeploy: (id: string) => danger<PtradeDeployJob>(
     `/api/deploys/ptrade/${id}/cancel`, { method: 'POST', body: '{}' }),
+  // 丙项：人工检查解除。只提交 job_id，不传路径；必须带 X-Confirm。
+  // before_snapshot_sha256 是修改前 job.json 原始字节的哈希（非目标目录哈希）。
+  resolvePtradeDeploy: (id: string, params: {
+    disposition: 'keep_and_fix'; by: string; basis: string
+    before_snapshot_sha256: string; confirm: true
+  }) => danger<PtradeDeployJob>(
+    `/api/deploys/ptrade/${id}/resolve`,
+    { method: 'POST', body: JSON.stringify(params) }),
   qmtDeployStatus: (id: string) => request<QmtDeployJob>(`/api/deploys/qmt/${id}`),
   cancelQmtDeploy: (id: string) => danger<QmtDeployJob>(`/api/deploys/qmt/${id}/cancel`,
     { method: 'POST', body: '{}' })
