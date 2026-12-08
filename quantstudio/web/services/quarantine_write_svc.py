@@ -57,7 +57,9 @@ class QuarantineWriteService:
         tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, backup_path)
         try:
-            result = q.set_status(ids, status)
+            # 老师第 32 轮（Q2.2）：把已保存的前像传给内核，内核在**事务内重读比对**；
+            # 若期间有其他写入 ⇒ PREIMAGE_MISMATCH 409，备份与失败审计保留。
+            result = q.set_status(ids, status, expect_preimage=rows)
         except QuarantineStatusError:
             # 失败也留审计；备份保留供排查
             self._audit({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "actor": actor,
@@ -94,7 +96,19 @@ class QuarantineWriteService:
             raise QuarantineWriteError("QUARANTINE_BACKUP_INVALID",
                                        f"备份文件不可用：{type(exc).__name__}") from exc
         q = Quarantine(self.quarantine_path)
-        count = q.restore_status(rows)
+        try:
+            count = q.restore_status(rows)
+        except QuarantineStatusError as exc:
+            # 老师第 32 轮（Q2.3）：坏记录/缺失行整批拒绝 ⇒
+            # 映射成既有结构化响应（QuarantineWriteError），库中数据无变化。
+            code = getattr(exc, "code", "QUARANTINE_BACKUP_INVALID")
+            self._audit({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "actor": actor,
+                         "action": "rollback_failed", "backup": name,
+                         "code": code, "message": str(exc)})
+            raise QuarantineWriteError(
+                code if code == "NOT_FOUND" else "QUARANTINE_BACKUP_INVALID",
+                f"备份无法回滚：{exc}",
+                status=getattr(exc, "http_status", 409)) from exc
         self._audit({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "actor": actor,
                      "action": "rollback", "backup": name, "restored": count})
         return {"restored": count, "backup": name}

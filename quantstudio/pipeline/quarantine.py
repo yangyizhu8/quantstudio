@@ -58,6 +58,16 @@ class QuarantineFullError(RuntimeError):
     """
 
 
+class QuarantineStatusError(RuntimeError):
+    """受控 status 写入错误（code + HTTP 状态）。"""
+
+    def __init__(self, code: str, http_status: int, message: str):
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
+        self.message = message
+
+
 class Quarantine:
     """校验失败数据隔离区（SQLite 存储，轻量零依赖）
 
@@ -206,6 +216,167 @@ class Quarantine:
                 "UPDATE quarantine SET status='replayed', replayed_at=? WHERE quarantine_id=?",
                 [(now, qid) for qid in quarantine_ids])
             conn.commit()
+
+    # ------------------------------------------------------------------
+    # M1 第二批：受控 status 写入（转换表 + 单事务 + 备份/回滚支撑）
+    # ------------------------------------------------------------------
+    # 老师第 32 轮裁定（Q2.1）收窄为**最小迁移表**：
+    # 现有材料不足以确认 pending_repair→replayed 或 fixed→archived 已获产品批准，
+    # 故不纳入受控写入口。archived 与 replayed 均为终态。
+    # 既有 mark_fixed()/mark_replayed() 保留原行为，不走本表。
+    STATUS_TRANSITIONS = {
+        "pending_repair": frozenset({"fixed", "archived"}),
+        "fixed": frozenset({"replayed"}),
+        "replayed": frozenset(),
+        "archived": frozenset(),
+    }
+    ALLOWED_TARGET_STATUS = frozenset({"fixed", "replayed", "archived"})
+
+    def rows_for_status(self, quarantine_ids: List[int]) -> List[Dict]:
+        ids = [int(x) for x in quarantine_ids]
+        if not ids:
+            return []
+        placeholders = ",".join("?" * len(ids))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                f"SELECT quarantine_id, status, fixed_at, replayed_at FROM quarantine "
+                f"WHERE quarantine_id IN ({placeholders})", ids).fetchall()
+        return [dict(r) for r in rows]
+
+    def set_status(self, quarantine_ids: List[int], status: str, *,
+                   expect_preimage: List[Dict] | None = None) -> Dict:
+        """受控状态转换；非法状态 422、缺失 404、非法转换 409；单事务。
+
+        老师第 32 轮（Q2.2）：`BEGIN IMMEDIATE` **只覆盖数据库事务**。
+        为保证备份确实对应被更新的版本，调用方把已保存的前像经
+        ``expect_preimage`` 传入，本方法在**事务内重读**逐条比对三字段
+        （status/fixed_at/replayed_at）；不一致 ⇒ ``PREIMAGE_MISMATCH`` 409，
+        备份与失败审计由调用方保留。
+        """
+        status = str(status)
+        if status not in self.ALLOWED_TARGET_STATUS:
+            raise QuarantineStatusError("VALIDATION", 422, f"非法状态：{status}")
+        ids = [int(x) for x in quarantine_ids]
+        if not ids:
+            raise QuarantineStatusError("VALIDATION", 422, "ids 不能为空")
+        pre_by_id: dict[int, Dict] = {}
+        if expect_preimage is not None:
+            for rec in expect_preimage:
+                if not isinstance(rec, dict) or "quarantine_id" not in rec:
+                    raise QuarantineStatusError(
+                        "VALIDATION", 422, "前像记录结构不完整")
+                pre_by_id[int(rec["quarantine_id"])] = rec
+        placeholders = ",".join("?" * len(ids))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                rows = conn.execute(
+                    f"SELECT quarantine_id, status, fixed_at, replayed_at "
+                    f"FROM quarantine WHERE quarantine_id IN ({placeholders})",
+                    ids).fetchall()
+                found = {int(r[0]): str(r[1]) for r in rows}
+                current = {int(r[0]): {"status": r[1], "fixed_at": r[2],
+                                       "replayed_at": r[3]} for r in rows}
+                missing = [i for i in ids if i not in found]
+                if missing:
+                    raise QuarantineStatusError("NOT_FOUND", 404,
+                                                f"记录不存在：{missing[:10]}")
+                # 前像比对（事务内，与更新同一 BEGIN IMMEDIATE）
+                if pre_by_id:
+                    drift = []
+                    for qid in ids:
+                        exp = pre_by_id.get(qid)
+                        if exp is None:
+                            continue
+                        cur = current[qid]
+                        for field in ("status", "fixed_at", "replayed_at"):
+                            if exp.get(field) != cur[field]:
+                                drift.append((qid, field))
+                                break
+                    if drift:
+                        raise QuarantineStatusError(
+                            "PREIMAGE_MISMATCH", 409,
+                            f"前像已变化，拒绝覆盖：{drift[:10]}")
+                invalid = [(i, found[i]) for i in ids
+                           if status not in self.STATUS_TRANSITIONS.get(found[i], frozenset())]
+                if invalid:
+                    raise QuarantineStatusError(
+                        "QUARANTINE_TRANSITION_INVALID", 409,
+                        f"不允许的转换：{invalid[:10]}")
+                now = datetime.now().isoformat()
+                for qid in ids:
+                    if status == "fixed":
+                        conn.execute("UPDATE quarantine SET status=?, fixed_at=? "
+                                     "WHERE quarantine_id=?", (status, now, qid))
+                    elif status == "replayed":
+                        conn.execute("UPDATE quarantine SET status=?, replayed_at=? "
+                                     "WHERE quarantine_id=?", (status, now, qid))
+                    else:
+                        conn.execute("UPDATE quarantine SET status=? "
+                                     "WHERE quarantine_id=?", (status, qid))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return {"updated": len(ids),
+                "transitions": [{"quarantine_id": i, "from": found[i], "to": status}
+                                for i in ids]}
+
+    def restore_status(self, records: List[Dict]) -> int:
+        """按已验证备份原样恢复（仅 rollback 使用，不做转换校验）。
+
+        老师第 32 轮（Q2.3）：
+        - 允许恢复正常迁移表不允许的旧状态（回滚本就该这样）
+        - **整批先校验**：记录结构、ID 唯一性、对应行存在
+        - 原样保留 NULL，不擅自填充
+        - 坏记录或缺失行 ⇒ **整批拒绝**，库中数据无变化
+        """
+        if not records:
+            return 0
+        # ① 结构 + ID 唯一性校验（在任何 SQL 之前）
+        seen: set[int] = set()
+        for rec in records:
+            if not isinstance(rec, dict) or "quarantine_id" not in rec:
+                raise QuarantineStatusError("VALIDATION", 422,
+                                            "备份记录结构不完整")
+            try:
+                qid = int(rec["quarantine_id"])
+            except (TypeError, ValueError):
+                raise QuarantineStatusError(
+                    "VALIDATION", 422,
+                    f"备份记录 quarantine_id 非法：{rec.get('quarantine_id')!r}")
+            if qid in seen:
+                raise QuarantineStatusError(
+                    "VALIDATION", 422, f"备份记录 quarantine_id 重复：{qid}")
+            seen.add(qid)
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                # ② 对应行存在性校验（同一事务内）
+                placeholders = ",".join("?" * len(seen))
+                rows = conn.execute(
+                    f"SELECT quarantine_id FROM quarantine "
+                    f"WHERE quarantine_id IN ({placeholders})",
+                    sorted(seen)).fetchall()
+                existing = {int(r[0]) for r in rows}
+                missing = sorted(seen - existing)
+                if missing:
+                    raise QuarantineStatusError(
+                        "NOT_FOUND", 404, f"备份记录对应行不存在：{missing[:10]}")
+                # ③ 原样恢复（保留 NULL）
+                for rec in records:
+                    conn.execute(
+                        "UPDATE quarantine SET status=?, fixed_at=?, replayed_at=? "
+                        "WHERE quarantine_id=?",
+                        (rec.get("status"), rec.get("fixed_at"), rec.get("replayed_at"),
+                         int(rec["quarantine_id"])))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return len(records)
 
     def archive_expired(self, retention_days: int = 30) -> int:
         """归档超期未修复的数据（status → archived，不删除）"""
