@@ -185,13 +185,14 @@ class PTradeDeployManager:
         if keep_versions is not None:
             cmd += ["--keep-versions", str(keep_versions)]
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-        proc = self.spawn(cmd, env)
-        try:
-            create_time = psutil.Process(proc.pid).create_time()
-        except psutil.Error:
-            create_time = 0.0
+
+        # ---- Q7：**先预留再 spawn** ----
+        # 修前：spawn（上一步）→ 登记 pid → 持久化，窗口内子进程的
+        # enforce=True 守卫会因「权威记录缺失」而拒绝写入（或旧实现下首写放行）。
+        # 同时 `attempt` 必须显式落盘：补证三规定「权威缺 attempt」即拒写，
+        # 不能让内核通用默认值兜底（真实链路 create() 曾漏此字段）。
         job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
-               "intent": "none", "manual_check": "none",
+               "intent": "none", "attempt": 0, "manual_check": "none",
                "target": {"dir": str(target_dir), "name_safe": name_safe,
                           "output_root": str(DEMO_ROOT)},
                "target_key": target_key,
@@ -200,10 +201,29 @@ class PTradeDeployManager:
                           "name_safe": name_safe,
                           "source_sha256": digest, "profile": profile,
                           "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
-               "pid": proc.pid, "create_time": create_time,
+               "pid": None, "create_time": None,
                "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                "finished_at": None, "exit_code": None, "error": None}
         self._jobs[job_id] = job
+        self._persist(job)
+
+        try:
+            proc = self.spawn(cmd, env)
+        except Exception:
+            job.update({"state": "err", "error": "SPAWN_FAILED",
+                        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            self._persist(job)
+            self._jobs.pop(job_id, None)
+            raise
+
+        try:
+            create_time = psutil.Process(proc.pid).create_time()
+        except psutil.Error:
+            create_time = 0.0
+
+        # 回锁补登 pid/create_time；若期间已被取消，保留其终态不回退
+        job["pid"] = proc.pid
+        job["create_time"] = create_time
         self._procs[job_id] = proc
         self._persist(job)
         t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
