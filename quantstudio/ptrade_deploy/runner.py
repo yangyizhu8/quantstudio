@@ -29,6 +29,12 @@ from . import preflight as preflight_mod
 from . import profiler as profiler_mod
 from . import transformer as transformer_mod
 
+#: 仓库根（runner.py 位于 <repo>/quantstudio/ptrade_deploy/）
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: 受管部署输出根目录名（与 deliver.DEFAULT_OUTPUT_ROOT_NAME 同源口径）
+DEFAULT_OUTPUT_ROOT_NAME = "Demo_account_Real_account"
+
 #: 流水线段顺序（P0→P6）
 STAGE_ORDER = ("P0_preflight", "P1_profile", "P2_config", "P3_transform",
                "P4_equiv", "P5_gates", "P6_deliver")
@@ -52,6 +58,7 @@ class DeployReport:
     status: str = "FAIL"
     artifacts: Dict[str, str] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
+    params: Dict[str, object] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -61,6 +68,7 @@ class DeployReport:
                        for k, v in self.stage_results.items()},
             "artifacts": self.artifacts,
             "notes": self.notes,
+            "params": self.params,
         }
 
 
@@ -87,10 +95,122 @@ def _resolve_source(raw: dict, config_path: Path) -> Path:
     return cand  # 返回原路径由后续报错
 
 
-def run_deploy(config_path: str) -> DeployReport:
-    """执行 P0→P6 七段流水线；返回 DeployReport（绝不抛异常，失败结构化返回）。"""
+#: 严格部署策略（operator 模式；来源=第一跳产物根，输出=仓库 Demo 根）。
+#:
+#: **老师第 30 轮裁定（最小接口修复）**：本策略**只由显式传参的入口启用**。
+#: `run_deploy(config_path)` 不传 policy 时**保持基线行为**（不做 containment 闸门），
+#: 以便既有 CLI/PyQt 配置与旧流水线用例继续可用；
+#: Web 子进程显式传 `policy=default_policy()` 走严格闸门。
+#: 需要严格分支夹具时，显式限定隔离来源根/输出根并提供合法 GEN sidecar。
+def default_policy() -> "PathPolicy":
+    from quantstudio.core.path_policy import operator_policy
+
+    repo = _REPO_ROOT
+    return operator_policy(
+        source_roots=(repo / "output" / "ptrade_export",),
+        output_roots=(repo / "Demo_account_Real_account",),
+        allow_arbitrary=False,
+    )
+
+
+#: 保留旧名字供既有引用（Web 接线与测试注入均显式引用）。
+DEFAULT_DEPLOY_POLICY = default_policy()
+
+
+def _p3_input_errors(raw: dict, source_path: Path, policy) -> list[str]:
+    """统一严格输入闸门：PathPolicy containment + 固定输出根 + legacy 拒绝 + keep_versions。
+
+    五项契约（G1/G3）：
+      1. 来源必须落在 policy.source_roots（resolve + symlink 检查）；
+      2. output.root 必须落在 policy.output_roots；
+      3. keep_versions 仅 null/10/5（0 拒绝）；
+      4. legacy（无 `.gen.json` sidecar）拒绝——判定范围=policy.source_roots 内的第一跳产物
+         （默认策略的受管根即 `output/ptrade_export`；`allow_arbitrary` 仅为测试注入面）；
+      5. L2 确认在壳层（CLI/GUI/Web），内核不重复。
+    """
+    from quantstudio.core.path_policy import PathPolicyError
+
+    managed = bool(getattr(policy, "source_roots", ())) and not getattr(
+        policy, "allow_arbitrary", False)
+    errors: list[str] = []
+    out = raw.get("output") if isinstance(raw.get("output"), dict) else {}
+
+    # ① 来源 containment（resolve + symlink）；相对路径先解析为绝对
+    resolved = Path(source_path).expanduser()
+    if not resolved.is_absolute():
+        resolved = resolved.resolve()
+    try:
+        if managed:
+            policy.ensure_source(resolved, suffix=".py")
+        else:
+            # 非受管（仅测试注入面）：仍做 resolve + symlink 检查，但无根白名单
+            policy.resolve(resolved)
+            if resolved.suffix != ".py":
+                errors.append("P3 source 后缀必须为 .py")
+    except PathPolicyError as exc:
+        errors.append(f"P3 source {exc.code}: {exc}")
+
+    # ② 输出根 containment
+    raw_root = str(out.get("root") or DEFAULT_OUTPUT_ROOT_NAME)
+    root = Path(raw_root)
+    if not root.is_absolute():
+        root = _REPO_ROOT / root
+    try:
+        if managed:
+            policy.ensure_output(root)
+        else:
+            policy.resolve(root)
+    except PathPolicyError as exc:
+        errors.append(f"P3 output.root {exc.code}: {exc}")
+
+    if not managed:
+        # 非受管策略（测试构造层注入）：不施加受管部署的 keep/legacy 契约
+        return errors
+
+    # ③ keep_versions（受管契约：仅 null/10/5，0 拒绝）
+    kv = out.get("keep_versions", None)
+    if kv is not None:
+        try:
+            kv_int = int(kv)
+        except (TypeError, ValueError):
+            errors.append("P3 keep_versions 非法")
+        else:
+            if kv_int == 0 or kv_int not in (5, 10):
+                errors.append("P3 keep_versions 仅允许 null/10/5")
+    # ④ legacy（受管来源根内无 `.gen.json` sidecar 即拒）
+    side = Path(str(resolved) + ".gen.json")
+    if not side.is_file():
+        errors.append("P3 legacy 无 GEN sidecar：默认拒绝")
+    return errors
+
+
+def run_deploy(config_path: str, *, policy=None, compat: bool = False) -> DeployReport:
+    """执行 P0→P6 七段流水线。
+
+    参数
+    ----
+    policy : PathPolicy | None
+        **严格闸门开关**。``None`` ⇒ **保持基线行为**（不做 containment 闸门），
+        既有 CLI/PyQt 与旧流水线用例的行为不变。
+        显式传入（Web 子进程传 ``default_policy()``）⇒ 启用统一严格输入闸门。
+        老师第 30 轮裁定：不传 policy 不得因新增闸门而拒绝原本可用的配置。
+    compat : bool
+        迁移期文档性别名（T2）：**不放宽任何安全闸**，仅登记 ``params.compat=True``。
+    """
+    strict = policy is not None
+    if policy is None:
+        from quantstudio.core.path_policy import operator_policy
+        # 基线等价策略：不设根白名单（allow_arbitrary），仅用于保持旧调用行为与
+        # 既有报告里的 policy_mode 字段形状。
+        policy = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
     stages: Dict[str, StageResult] = {}
     notes: List[str] = []
+    _mode = getattr(policy, "mode", "")
+    params: Dict[str, object] = {"compat": bool(compat),
+                                 "policy_mode": getattr(_mode, "value", str(_mode)),
+                                 "strict_gate": strict}
+    if compat:
+        notes.append("compat=true（迁移期文档性别名：不放宽任何安全闸；五项禁放宽项全部生效）")
     cfg_path = Path(config_path)
 
     # ---------- 预载（I/O，非流水线段） ----------
@@ -102,12 +222,13 @@ def run_deploy(config_path: str) -> DeployReport:
         _mark_skipped(stages, "P2_config")
         return DeployReport(stages, "FAIL", notes=[
             "deploy.yaml 预载失败（yaml 不可解析）——流水线在 P2_config 终止；"
-            "此为设计文档流水线顺序（P0 先行）的唯一实现偏差：无配置无法定位源码"])
+            "此为设计文档流水线顺序（P0 先行）的唯一实现偏差：无配置无法定位源码"],
+            params=params)
     if not isinstance(raw, dict):
         stages["P2_config"] = StageResult(
             "P2_config", "FAIL", reason="deploy.yaml 根节点应为映射（dict）")
         _mark_skipped(stages, "P2_config")
-        return DeployReport(stages, "FAIL", notes=["deploy.yaml 根节点非法"])
+        return DeployReport(stages, "FAIL", notes=["deploy.yaml 根节点非法"], params=params)
 
     source_path = _resolve_source(raw, cfg_path)
     try:
@@ -116,16 +237,26 @@ def run_deploy(config_path: str) -> DeployReport:
         stages["P2_config"] = StageResult(
             "P2_config", "FAIL", reason=f"源策略读取失败: {source_path} ({exc})")
         _mark_skipped(stages, "P2_config")
-        return DeployReport(stages, "FAIL", notes=[f"源策略不可读: {source_path}"])
+        return DeployReport(stages, "FAIL", notes=[f"源策略不可读: {source_path}"], params=params)
 
     contract = preflight_mod.load_contract()
 
     def _stop(failed: str, reason: str) -> DeployReport:
         _mark_skipped(stages, failed)
-        return DeployReport(stages, "FAIL", notes=notes)
+        return DeployReport(stages, "FAIL", notes=notes, params=params)
 
     # ---------- P0 预检 ----------
     try:
+        # 老师第 30 轮裁定（最小接口修复）：
+        # **严格输入闸门只在显式传 policy 时启用**（Web 子进程会传）。
+        # 不传 policy ⇒ 保持基线行为，既有 CLI/PyQt 配置与旧流水线用例不受影响。
+        if strict:
+            _p3 = _p3_input_errors(raw, source_path, policy)
+            if _p3:
+                stages["P0_preflight"] = StageResult(
+                    "P0_preflight", "FAIL", reason="；".join(_p3),
+                    details={"p3_input_errors": _p3})
+                return _stop("P0_preflight", stages["P0_preflight"].reason)
         # PD-2026-0019 IMPORT-FRESHNESS：产物内嵌 GEN 时刻早于第一跳源码 ⇒ 假重转，
         # 拒绝部署（fail-closed）。无 GEN 标记的 legacy 产物只提示不拒。
         _fresh = preflight_mod.check_import_freshness(source_path, source_text)
@@ -259,7 +390,7 @@ def run_deploy(config_path: str) -> DeployReport:
                      "sensitive_hits": dv.sensitive_hits})
         for h in dv.sensitive_hits:
             notes.append(f"P6 敏感词命中（{h}）——相关材料路由 trading 侧处置")
-        return DeployReport(stages, "PASS", dv.artifacts, notes)
+        return DeployReport(stages, "PASS", dv.artifacts, notes, params)
     except Exception as exc:
         stages["P6_deliver"] = StageResult(
             "P6_deliver", "FAIL", reason=f"交付失败: {exc}\n{traceback.format_exc(limit=3)}")

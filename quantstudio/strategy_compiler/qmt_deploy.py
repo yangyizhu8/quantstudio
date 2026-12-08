@@ -16,12 +16,27 @@ import json
 import re
 import shutil
 import time
+import uuid
 from pathlib import Path
+
+from quantstudio.core.artifact_manifest import ManifestError, ManifestStore
+from quantstudio.core.lock_scope import LockScope
+from quantstudio.core.path_policy import PathPolicy
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_CONFIG = ROOT / "config" / "qmt_deploy.json"
 QMT_IMPORT_DIR = ROOT / "output" / "qmt_import"
 MANIFEST_PATH = QMT_IMPORT_DIR / "deploy-manifest.json"
+
+
+class QmtDeployError(AssertionError):
+    """QMT 部署结构化失败（兼容既有 AssertionError 捕获）。"""
+
+    def __init__(self, code: str, message: str, *, entry=None, detail=None):
+        super().__init__(message)
+        self.code = code
+        self.entry = entry
+        self.detail = detail or {}
 
 _CONFIG_NOTE = ("大 QMT 客户端 python 目录（部署目标）。首次由界面目录选择器或 "
                "scripts/qmt_deploy.py --qmt-path <dir> --save 写入；之后转换/部署默认读取。")
@@ -92,6 +107,19 @@ def target_filename(strategy_id: str) -> str:
     return f"QMT_{_slugify(strategy_id)}.py"
 
 
+def _lock_scope(manifest_path: Path | None = None) -> LockScope:
+    root = Path(manifest_path or MANIFEST_PATH).parent
+    return LockScope(lock_root=root / ".locks", default_timeout=120.0,
+                     l0_task_id="qmt_deploy")
+
+
+def _manifest_store(manifest_path: Path | None = None,
+                    scope: LockScope | None = None) -> ManifestStore:
+    path = Path(manifest_path or MANIFEST_PATH)
+    return ManifestStore(path, lock_scope=scope or _lock_scope(path),
+                         list_field="deploys", key="deploy_id")
+
+
 def _load_manifest() -> dict:
     if MANIFEST_PATH.exists():
         try:
@@ -102,34 +130,108 @@ def _load_manifest() -> dict:
 
 
 def _append_manifest(entry: dict) -> None:
-    m = _load_manifest()
-    m["deploys"].append(entry)
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+    """兼容旧调用：经 P0 ManifestStore 锁内追加（新条目带 deploy_id）。"""
+    _manifest_store().append(entry)
+
+
+def _sha256_text(path: Path) -> str:
+    return hashlib.sha256(str(path).encode("utf-8")).hexdigest()
+
+
+def _restore_target(dst: Path, backup: Path | None, existed: bool) -> None:
+    if backup is not None and backup.is_file():
+        shutil.copy2(backup, dst)
+        if _sha256(dst) != _sha256(backup):
+            raise RuntimeError("恢复备份后 SHA 不一致")
+        return
+    if not existed and dst.exists():
+        dst.unlink()
 
 
 def deploy_file(src: Path, target_dir: Path, strategy_id: str | None = None,
-                origin: str = "manual") -> dict:
-    """部署单个产物：拷贝 + 哈希双端核对 + 清单登记。幂等覆盖。
+                origin: str = "manual", *, policy: PathPolicy | None = None,
+                backup_dir: Path | str | None = None,
+                manifest_path: Path | str | None = None,
+                deploy_id: str | None = None,
+                legacy: dict | None = None) -> dict:
+    """部署单个产物：L1 目标锁 + 覆盖备份 + 双端 SHA + L2 manifest 追加。
 
-    返回 {"src","dst","sha256","verified","strategy_id","origin","deployed_at"}。
-    verified=False 时抛 AssertionError（fail-closed：核对不过即失败，不留半部署）。
+    失败时自动恢复备份；恢复失败抛 `QmtDeployError(ROLLBACK_FAILED)`。
     """
+    src = Path(src)
+    target_dir = Path(target_dir)
+    if policy is not None:
+        src = policy.ensure_source(src, suffix=".py")
+        target_dir = policy.ensure_target(target_dir, must_exist=False)
     if not src.is_file():
         raise FileNotFoundError(f"部署源不存在: {src}")
     sid = strategy_id or src.stem
     dst = target_dir / target_filename(sid)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    src_sha = _sha256(src)
-    shutil.copyfile(src, dst)
-    dst_sha = _sha256(dst)
-    verified = src_sha == dst_sha
-    entry = {"src": str(src), "dst": str(dst), "sha256": src_sha, "verified": verified,
-             "strategy_id": sid, "origin": origin, "deployed_at": time.strftime("%Y-%m-%d %H:%M:%S")}
-    _append_manifest(entry)
-    if not verified:
-        raise AssertionError(f"部署哈希核对失败: {src} -> {dst}（{src_sha} != {dst_sha}）")
-    return entry
+    manifest = Path(manifest_path or MANIFEST_PATH)
+    scope = _lock_scope(manifest)
+    store = _manifest_store(manifest, scope)
+    did = deploy_id or uuid.uuid4().hex
+    with scope.hold(1, f"qmt_deploy:{_sha256_text(target_dir.resolve())[:16]}"):
+        target_dir.mkdir(parents=True, exist_ok=True)
+        existed = dst.is_file()
+        pre_sha = _sha256(dst) if existed else None
+        backup = None
+        if existed:
+            root = Path(backup_dir) if backup_dir else (manifest.parent / "_backup" / did)
+            root.mkdir(parents=True, exist_ok=True)
+            backup = root / dst.name
+            tmp = root / f".{dst.name}.tmp"
+            shutil.copy2(dst, tmp)
+            if _sha256(tmp) != pre_sha:
+                tmp.unlink(missing_ok=True)
+                raise QmtDeployError("BACKUP_FAILED", f"备份 SHA 不一致: {dst}")
+            tmp.replace(backup)
+        src_sha = _sha256(src)
+        try:
+            shutil.copyfile(src, dst)
+            dst_sha = _sha256(dst)
+            if src_sha != dst_sha:
+                raise QmtDeployError("DEPLOY_HASH_MISMATCH",
+                                     f"部署哈希核对失败: {src} -> {dst}")
+            entry = {"deploy_id": did, "src": str(src), "dst": str(dst),
+                     "sha256": src_sha, "verified": True, "strategy_id": sid,
+                     "origin": origin, "deployed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                     "preexisting_sha256": pre_sha,
+                     "backup": str(backup) if backup else None,
+                     "legacy": legacy or {}}
+            store.append(entry)
+            return entry
+        except BaseException as exc:
+            try:
+                _restore_target(dst, backup, existed)
+            except BaseException as rexc:  # noqa: BLE001
+                raise QmtDeployError(
+                    "ROLLBACK_FAILED",
+                    f"部署失败且恢复失败: {type(rexc).__name__}: {rexc}; "
+                    f"original={type(exc).__name__}: {exc}") from exc
+            if isinstance(exc, QmtDeployError):
+                raise
+            if isinstance(exc, ManifestError):
+                raise QmtDeployError("MANIFEST_FAILED",
+                                     f"manifest 追加失败: {exc}") from exc
+            raise QmtDeployError("DEPLOY_FAILED",
+                                 f"部署失败: {type(exc).__name__}: {exc}") from exc
+
+
+def deploy_strategy(strategy_id: str, target_dir: Path, origin: str = "batch",
+                    *, policy: PathPolicy | None = None,
+                    backup_dir: Path | str | None = None,
+                    manifest_path: Path | str | None = None,
+                    legacy: dict | None = None) -> dict:
+    """层1：按策略标识部署 canonical 产物。"""
+    src = find_product(strategy_id)
+    if src is None:
+        raise FileNotFoundError(
+            f"策略 {strategy_id} 的 QMT 产物未找到（期望目录 {QMT_IMPORT_DIR}；"
+            f"先跑 canonical 重转门 scripts/qmt_reconvert_six.py 或转换管线）")
+    return deploy_file(src, target_dir, strategy_id=strategy_id, origin=origin,
+                       policy=policy, backup_dir=backup_dir,
+                       manifest_path=manifest_path, legacy=legacy)
 
 
 def find_product(strategy_id: str) -> Path | None:
@@ -151,16 +253,6 @@ def find_product(strategy_id: str) -> Path | None:
         if _slugify(p.stem) == slug:
             return p
     return None
-
-
-def deploy_strategy(strategy_id: str, target_dir: Path, origin: str = "batch") -> dict:
-    """层1：按策略标识部署 canonical 产物。"""
-    src = find_product(strategy_id)
-    if src is None:
-        raise FileNotFoundError(
-            f"策略 {strategy_id} 的 QMT 产物未找到（期望目录 {QMT_IMPORT_DIR}；"
-            f"先跑 canonical 重转门 scripts/qmt_reconvert_six.py 或转换管线）")
-    return deploy_file(src, target_dir, strategy_id=strategy_id, origin=origin)
 
 
 def list_products(canonical_only: bool = True) -> list[str]:
