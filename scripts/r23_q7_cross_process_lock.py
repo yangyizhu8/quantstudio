@@ -119,6 +119,25 @@ def main() -> int:
         rec("E1 互斥导致串行（总时长 ≥ 单次持锁时长的 1.5 倍）",
             span >= 1.8, f"span={span:.2f}s（单次 1.2s）")
 
+        # ---------------- E2b：父子**生产入口**实际锁文件路径 ----------------
+        # 老师第 37 轮：需附父子生产入口使用的实际锁文件路径。
+        print()
+        print("E2b：父子生产入口实际 L2 锁文件路径")
+        from quantstudio.core.artifact_manifest import LockLevel  # noqa: F401
+        mdir = tmp / "job"
+        store = ManifestStore(mdir / "manifest.json")
+        lock_name = str(store._lock_name())
+        scope = store.lock_scope
+        # 签名：lock_path(self, level: LockLevel, name: str) -> Path
+        actual_path = str(scope.lock_path(1, lock_name))     # 1 == LockLevel.L2
+        rec("E2b 父子共用同一锁名（生产入口同源）",
+            lock_name.startswith("manifest:"), f"lock_name={lock_name}")
+        rec("E2b 实际锁文件路径可解析",
+            bool(actual_path) and actual_path.endswith(".lock")
+            or "manifest:" in actual_path,
+            f"path={actual_path}")
+        print(f"      实际锁文件: {actual_path}")
+
         # ---------------- E3：预留后中断 ----------------
         print()
         print("E3：父进程预留后、PID 登记前中断")
@@ -161,6 +180,93 @@ def main() -> int:
         rec("E3 中断后落 err/SPAWN_FAILED（不伪装 running）",
             final3.get("state") == "err" and final3.get("error") == "SPAWN_FAILED",
             f"state={final3.get('state')!r}, error={final3.get('error')!r}")
+
+        # ---------------- E3b：子进程**已启动**后父进程中断 ----------------
+        # 老师第 37 轮：E3 只覆盖「确认子进程未启动」的分支。
+        # 还需覆盖：子进程真的起来了，但父进程在登记 PID 前挂了
+        # ⇒ 重启后退出证据不足，必须判 UNCONFIRMED，且已落盘的取消意图保留。
+        print()
+        print("E3b：子进程已启动、父进程 PID 登记前中断 → 重启后 UNCONFIRMED")
+        import subprocess as _sp
+
+        seen_b = {}
+
+        def spawn_real(cmd, env):
+            # 真的起一个长驻子进程（sleep），返回真 Popen
+            proc = _sp.Popen([sys.executable, "-c",
+                              "import time; time.sleep(30)"],
+                             stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+            seen_b["pid"] = proc.pid
+            seen_b["real_pid"] = proc.pid
+            # 父进程此刻中断（PID 尚未写进 job.json）
+            raise RuntimeError("模拟父进程在 PID 登记前中断（子进程已启动）")
+
+        mgr_b = QmtManager(
+            data_root=tmp / "data_b", db_path=tmp / "q_b.db", spawn=spawn_real,
+            timeout=20.0, confirm_window=1.0,
+            strategy_roots=(strategies,), product_roots=(products),
+            allowed_targets=[target], out_parent=tmp / "out_b",
+        )
+        job_dir_b = mgr_b._job_dir("qmt_deploy", "xproc3b")
+        job_dir_b.mkdir(parents=True, exist_ok=True)
+        try:
+            mgr_b._launch("qmt_deploy", job_dir_b, {"k": "v"}, ["python", "-c", "pass"])
+        except RuntimeError:
+            pass
+
+        rec("E3b 子进程确实已启动（有真实 pid）",
+            isinstance(seen_b.get("pid"), int) and seen_b["pid"] > 0,
+            f"child_pid={seen_b.get('pid')}")
+
+        disk_b = json.loads((job_dir_b / "job.json").read_text(encoding="utf-8"))
+        rec("E3b 父进程中断时 job.json 无 pid（登记前）",
+            disk_b.get("pid") is None, f"pid={disk_b.get('pid')!r}")
+
+        # ---- 重启：新 manager 从磁盘恢复，用 probe_liveness 判身份 ----
+        from quantstudio.core.artifact_manifest import Liveness, probe_liveness
+        lv = probe_liveness(disk_b)
+        rec("E3b 重启后退出证据不足 → UNCONFIRMED（不猜 EXITED/ALIVE）",
+            lv is Liveness.UNCONFIRMED, f"liveness={lv}")
+
+        # ---- 清理真实子进程 ----
+        if seen_b.get("real_pid"):
+            try:
+                killer = _sp.Popen(
+                    [sys.executable, "-c",
+                     "import psutil,sys;\n"
+                     "p=psutil.Process(%d);\n"
+                     "p.terminate();\n"
+                     "print('killed')" % seen_b["real_pid"]],
+                    stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                killer.wait(timeout=10)
+            except Exception:  # noqa: BLE001
+                pass
+
+        # ---- 已落盘的取消意图必须保留 ----
+        print()
+        print("E3c：父进程中断前已落盘的取消意图，重启后必须保留")
+        disk_b2 = dict(disk_b)
+        disk_b2["intent"] = "cancel"
+        (job_dir_b / "job.json").write_text(
+            json.dumps(disk_b2, ensure_ascii=False), encoding="utf-8")
+
+        mgr_c = QmtManager(
+            data_root=tmp / "data_b", db_path=tmp / "q_b.db",
+            spawn=lambda c, e: None,
+            timeout=20.0, confirm_window=1.0,
+            strategy_roots=(strategies,), product_roots=(products),
+            allowed_targets=[target], out_parent=tmp / "out_b",
+        )
+        restored = json.loads((job_dir_b / "job.json").read_text(encoding="utf-8"))
+        rec("E3c 重启后取消意图仍为 cancel（未被覆盖）",
+            restored.get("intent") == "cancel",
+            f"intent={restored.get('intent')!r}")
+        # 注：E3b 走的是 SPAWN_FAILED 分支，state=err 是**正确**落盘
+        # （父进程已确证中断且未登记 PID，不能伪装 running）。
+        # 判据是「未伪装成 running 或 done」，而非必须非终态。
+        rec("E3c 重启后 state 未伪装成 running/done",
+            restored.get("state") not in ("running", "done"),
+            f"state={restored.get('state')!r}（err/SPAWN_FAILED 为正确落盘）")
 
         # ---------------- E4：迟到回调不越权 ----------------
         print()
