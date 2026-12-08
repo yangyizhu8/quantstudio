@@ -62,8 +62,9 @@ def main() -> int:
     rows: list[tuple[int, dict[str, str]]] = []
     try:
         for i in range(1, ROUNDS + 1):
-            (out / "product.py").write_text(f"VERSION={i}", encoding="utf-8")
+            # 与生产一致：**先归档旧版，再写新版**（顺序颠倒会把当前版误当旧版）
             _archive_previous(out, KEEP)
+            (out / "product.py").write_text(f"VERSION={i}", encoding="utf-8")
             snap = snapshot(out / "_archive")
             rows.append((i, snap))
             marks = sorted(snap.values(), key=lambda s: (s == "?", s))
@@ -83,7 +84,7 @@ def main() -> int:
                      for k in last_snap)
 
         # 期望：第 R 次写入后，归档应保留第 max(1,R-KEEP) .. R-1 版
-        expect = [str(j) for j in range(max(1, last_round - KEEP), last_round)]
+        expect = [str(j) for j in range(max(1, last_round - KEEP), last_round)]  # 3..7
         actual = sorted(last_snap.values())
 
         print(f"第 {last_round} 次后归档内容 = {actual}")
