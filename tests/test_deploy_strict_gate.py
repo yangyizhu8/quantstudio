@@ -35,9 +35,13 @@ def isolated(tmp_path: Path):
     strategy = src_root / "demo_strategy.py"
     strategy.write_text("# demo\ndef handle_data(ctx, bar):\n    pass\n",
                         encoding="utf-8")
-    # 合法 GEN sidecar：<source>.py.gen.json
+    # 合法 GEN sidecar：`<source>.gen.json`，判据字段为 `gen_ts`
+    # （preflight.py:319 `payload.get("gen_ts")`，格式 %Y-%m-%dT%H:%M:%S）
+    # 必须【晚于】源文件 mtime，否则触发 IMPORT-FRESHNESS（PD-2026-0019 防假重转）
+    import time as _time
+    _gen = _time.strftime("%Y-%m-%dT%H:%M:%S", _time.localtime(_time.time() + 60))
     (src_root / "demo_strategy.py.gen.json").write_text(
-        json.dumps({"generated_at": "2026-12-08T00:00:00"}), encoding="utf-8")
+        json.dumps({"gen_ts": _gen}), encoding="utf-8")
 
     cfg = tmp_path / "deploy.yaml"
     cfg.write_text(yaml.safe_dump({
