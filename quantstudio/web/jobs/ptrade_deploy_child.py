@@ -77,9 +77,12 @@ def main(argv=None) -> int:
                                output_root=str(DEMO_ROOT), dir_name=args.name,
                                keep_versions=args.keep_versions),
             encoding="utf-8")
-        # T1：不传 policy ⇒ 内核 DEFAULT_DEPLOY_POLICY（严格默认；无第二开关）
-        # H2：入口 `--compat` 透传内核，报告与 manifest 参数同源（manifest 由下方合并）
-        report = _run_deploy(str(config_path), compat=bool(args.compat))
+        # 老师第 30 轮裁定（最小接口修复）：
+        # **Web 入口显式传受管根的严格 policy** —— 旧 CLI/PyQt 不传（保持基线行为），
+        # 二者仍复用同一内核。compat 只登记审计字段，继续经过相同闸门。
+        from quantstudio.ptrade_deploy.runner import default_policy
+        report = _run_deploy(str(config_path), compat=bool(args.compat),
+                             policy=default_policy())
         report_path = job_dir / "deploy-report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2),
                                encoding="utf-8")
