@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -275,27 +276,109 @@ class QmtManager:
             "target": str(target), "target_existed": target_file.is_file()}, cmd)
 
     def _launch(self, kind: str, job_dir: Path, params: dict, cmd: list[str]) -> dict:
+        """建单并启动子进程（R-3 / Q7 修复：**先预留再 spawn**）。
+
+        修前顺序：spawn → 登记 pid → 持久化。
+        窗口内若发生取消或父进程中断，子进程的 `enforce=True` 守卫会因
+        「权威记录缺失」走首写放行（`check_transition(None, ...)`）而写入。
+
+        修复：先在锁内持久化 `job_id + attempt`（pid 暂缺），再 spawn，
+        最后回锁补登 pid 与创建时刻——期间已接受的取消意图被保留。
+        """
         job_id = job_dir.name
-        # cmd 已含 job-id/manifest；这里只补 env/进程管理
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-        proc = self.spawn(cmd, env)
+
+        # ---- ① 锁内预留：先落盘身份，不留"记录缺失"窗口 ----
+        with self._lock:
+            job = {"job_id": job_id, "kind": kind, "state": "running",
+                   "intent": "none", "attempt": 0, "params": params,
+                   "pid": None, "create_time": None,
+                   "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                   "finished_at": None, "exit_code": None, "error": None}
+            self._jobs[job_id] = job
+            self._persist(job)
+
+        # ---- ② 锁外 spawn ----
+        try:
+            proc = self.spawn(cmd, env)
+        except Exception:
+            with self._lock:
+                job["state"] = "err"
+                job["error"] = "SPAWN_FAILED"
+                job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                self._persist(job)
+                self._jobs.pop(job_id, None)
+            raise
+
         try:
             create_time = psutil.Process(proc.pid).create_time()
         except psutil.Error:
             create_time = 0.0
-        job = {"job_id": job_id, "kind": kind, "state": "running", "params": params,
-               "pid": proc.pid, "create_time": create_time,
-               "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-               "finished_at": None, "exit_code": None, "error": None}
-        self._jobs[job_id] = job
-        self._procs[job_id] = proc
-        self._persist(job)
+
+        # ---- ③ 回锁补登：若期间已被取消，则不覆盖其终态 ----
+        with self._lock:
+            current = self._jobs.get(job_id)
+            if current is None:
+                current = read_json(self._job_path(kind, job_id)) or job
+                self._jobs[job_id] = current
+            if current.get("state") in TERMINAL:
+                # 预留后被取消：登记进程句柄以便 _monitor 收尾，但不再改状态
+                self._procs[job_id] = proc
+                t = threading.Thread(target=self._monitor, args=(current, proc),
+                                     daemon=True)
+                self._threads.append(t)
+                t.start()
+                return {**current}
+            current["pid"] = proc.pid
+            current["create_time"] = create_time
+            current["attempt"] = current.get("attempt") or 0
+            if current.get("intent") == "cancel":
+                # 预留期间已请求取消：保留意图，交由调用方/监控收尾
+                pass
+            self._procs[job_id] = proc
+            self._persist(current)
+            job = current
+
         t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
         self._threads.append(t)
         t.start()
         return job
 
     # ---------- lifecycle ----------
+    def _append_late_completion(self, authority: dict, rc: int,
+                                *, reason: str = "TERMINAL") -> None:
+        """迟到完成事件：**追加审计**，绝不写 job.json。
+
+        老师裁定：`late_completion` 是独立 append-only 审计事件；
+        一旦写进 job.json 就会破坏 `before_snapshot_sha256`，使后续
+        人工解除的快照校验误判冲突。
+
+        reason：
+          TERMINAL            —— 权威已是终态
+          CANCEL_INTENT_PENDING —— 取消意图已落盘但状态未终态（补证一）
+        """
+        try:
+            kind = authority.get("kind") or "unknown"
+            job_id = authority.get("job_id") or ""
+            audit = self._job_dir(kind, job_id) / "late_completion.jsonl"
+            audit.parent.mkdir(parents=True, exist_ok=True)
+            entry = {
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "job_id": job_id,
+                "kind": kind,
+                "rc": rc,
+                "authoritative_state": authority.get("state"),
+                "authoritative_intent": authority.get("intent"),
+                "reason": reason,
+                "note": "迟到完成回调被拒：" + (
+                    "取消意图待定" if reason == "CANCEL_INTENT_PENDING"
+                    else "终态不可改写"),
+            }
+            with audit.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except OSError:
+            pass     # 审计失败不得影响主流程
+
     def _persist(self, job: dict) -> None:
         if self.production_readonly:
             return
@@ -336,10 +419,41 @@ class QmtManager:
         return p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sha
 
     def _finish(self, job: dict, rc: int) -> None:
+        """完成回调（R-3 / Q6 修复：以**磁盘权威记录**判定终态，不用手里的旧对象）。
+
+        修前：只检查闭包持有的 `job`（可能是 `cancel()` 之前建单时的旧对象，
+        其 state 仍为 running），取消已落盘也被无视。
+
+        修复：锁内**重读磁盘**取权威记录；若已是终态则拒绝提交，
+        仅记 `late_completion` 审计事件（保护 before_snapshot 不被改写）。
+        """
         with self._lock:
-            if job.get("state") in TERMINAL:
+            path = self._job_path(job["kind"], job["job_id"])
+            authority = read_json(path) or {}
+            auth_state = authority.get("state")
+            auth_intent = authority.get("intent")
+            # 补证一（老师第 35 轮）：**取消意图先于终态生效**。
+            # intent=cancel 已落盘但状态仍 running 时，即使成功 manifest 已存在，
+            # 完成回调也不得提交任何终态——此时取消通道正在进行，最终状态由它裁定。
+            if auth_intent == "cancel" and auth_state not in TERMINAL:
+                self._append_late_completion(
+                    authority, rc, reason="CANCEL_INTENT_PENDING")
                 self._procs.pop(job["job_id"], None)
+                if isinstance(self._jobs.get(job["job_id"]), dict):
+                    self._jobs[job["job_id"]].update(authority)
                 return
+            if auth_state in TERMINAL:
+                # 迟到结果：不改状态，只追加审计（老师：迟到结果记 late_completion）
+                self._append_late_completion(authority, rc)
+                self._procs.pop(job["job_id"], None)
+                # 同步内存为权威值，避免后续再误用旧对象
+                if isinstance(self._jobs.get(job["job_id"]), dict):
+                    self._jobs[job["job_id"]].update(authority)
+                return
+            # 与权威对象对齐（同一尝试），后续逻辑继续用 job
+            if authority:
+                job.update({k: authority.get(k) for k in
+                            ("state", "intent", "attempt", "error") if k in authority})
             manifest = self._manifest(job["kind"], job["job_id"]) or {}
             ok = rc == 0 and manifest.get("state") == "done"
             if ok and job["kind"] == "qmt_convert":
@@ -438,25 +552,93 @@ class QmtManager:
                 "backup": manifest.get("backup")}
 
     def cancel(self, job_id: str) -> dict:
-        job = self.status(job_id)
-        if job.get("state") in TERMINAL:
-            raise QmtServiceError("CONFLICT", "任务已终态", status=409)
-        proc = self._procs.get(job_id)
-        if proc is None:
-            raise QmtServiceError("NOT_FOUND", "任务进程不可达", status=409)
+        """取消作业（R-3 / Q6 修复：三阶段仲裁，改**存储对象**而非视图副本）。
+
+        修前缺陷（`scripts/r23_qmt_cancel_race_repro.py` 可复现）：
+          `status()` 返回 `{**真身, ...}` 浅拷贝，原代码在此副本上改 state 并落盘；
+          而 `_finish()` 闭包持有 `self._jobs` 里的**真身**，其 state 仍为 running
+          ⇒ 终态守卫看不见 cancelled，迟到的完成回调仍可把磁盘改成 done/err。
+
+        修复按老师 Q6 裁定：取消与完成共用同一作业级锁与同一迁移规则。
+          ① 锁内：取真身 → 核对终态 → 持久化 intent=cancel
+          ② 锁外：发信号 + 等待（不在锁内阻塞）
+          ③ 回锁内：重读磁盘 → 核对同一尝试 → 提交 cancelled/unconfirmed → 刷新缓存
+        """
+        if not _JOB_ID_RE.fullmatch(str(job_id)):
+            raise QmtServiceError("NOT_FOUND", "任务不存在", status=404)
+
+        # ---- ① 锁内：读**权威记录** → 终态校验 → 登记意图（操作真身） ----
+        with self._lock:
+            kind_hint = self._kind_of(job_id)
+            disk = read_json(self._job_path(kind_hint, job_id))
+            job = self._jobs.get(job_id)
+            if disk is not None:
+                # 权威以磁盘为准：内存可能是建单时的旧对象（修前竞态根源）
+                if job is None:
+                    job = disk
+                    self._jobs[job_id] = job
+                else:
+                    merged = {**job, **disk}
+                    job.clear()
+                    job.update(merged)
+            if job is None:
+                raise QmtServiceError("NOT_FOUND", "任务不存在", status=404)
+            if job.get("state") in TERMINAL:
+                raise QmtServiceError("CONFLICT", "任务已终态", status=409)
+            proc = self._procs.get(job_id)
+            if proc is None:
+                raise QmtServiceError("NOT_FOUND", "任务进程不可达", status=409)
+            # 意图先行：即使后续进程等待失败，磁盘也已记录取消意图
+            job["intent"] = "cancel"
+            self._persist(job)
+            attempt = job.get("attempt")
+
+        # ---- ② 锁外：发信号 + 等待（不持锁阻塞） ----
+        exit_code = None
         try:
             proc.terminate()
-            rc = proc.wait(timeout=self.confirm_window)
-            job["exit_code"] = rc
-            job["state"] = "cancelled"
-            self._restore_if_needed(job)
+            exit_code = proc.wait(timeout=self.confirm_window)
         except subprocess.TimeoutExpired:
-            job["state"] = "unconfirmed"
-            job["error"] = "CANCEL_UNCONFIRMED"
-        job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        self._persist(job)
-        self._procs.pop(job_id, None)
-        return job
+            kill = getattr(proc, "kill", None)
+            if callable(kill):
+                try:
+                    kill()
+                    exit_code = proc.wait(timeout=self.confirm_window)
+                except subprocess.TimeoutExpired:
+                    exit_code = None
+
+        # ---- ③ 锁内：重读 + 核对尝试 + 提交终态 ----
+        with self._lock:
+            truth = self._jobs.get(job_id)
+            if truth is None:
+                kind = self._kind_of(job_id)
+                truth = read_json(self._job_path(kind, job_id)) or job
+                self._jobs[job_id] = truth
+            # 期间若已有别的通道把作业推到终态，则不覆盖（终态不可改写）
+            if truth.get("state") in TERMINAL and truth.get("state") != "unconfirmed":
+                self._procs.pop(job_id, None)
+                return {**truth}
+            if attempt is not None and truth.get("attempt") is not None \
+                    and str(truth.get("attempt")) != str(attempt):
+                # 跨尝试：拒绝提交，避免覆盖新一轮
+                self._procs.pop(job_id, None)
+                return {**truth}
+
+            if exit_code is None:
+                truth["state"] = "unconfirmed"
+                truth["error"] = "CANCEL_UNCONFIRMED"
+                truth["exit_code"] = None
+            else:
+                truth["exit_code"] = exit_code
+                truth["state"] = "cancelled"
+                truth["error"] = None
+            truth["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            self._procs.pop(job_id, None)
+            try:
+                self._restore_if_needed(truth)
+            finally:
+                self._persist(truth)
+            return {**truth}
 
     def _restore_if_needed(self, job: dict) -> None:
         if job.get("kind") != "qmt_deploy":

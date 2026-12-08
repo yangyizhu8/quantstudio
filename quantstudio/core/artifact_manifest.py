@@ -371,7 +371,35 @@ class ManifestStore:
         new = doc.get("state")
         with self.lock_scope.hold(LockLevel.L2, self._lock_name(), timeout=10.0):
             if isinstance(job_path, (str, Path)):
-                authority = read_json(Path(job_path)) or {}
+                authority_path = Path(job_path)
+                authority = read_json(authority_path) or {}
+                # R-3 / Q7：子进程启用守卫时，权威记录**必须存在且可解析**。
+                # 否则 prev=None 会走 check_transition 的首写放行（保留给通用
+                # 首次写入），子进程即可在父进程未预留的情况下抢先落盘。
+                # 老师裁定：权威记录缺失、无法解析、缺少身份字段或身份不匹配，
+                # 都拒绝写入 manifest。
+                if not isinstance(authority, dict) or not authority:
+                    raise StateTransitionError(
+                        "STATE_AUTHORITY_MISSING",
+                        f"权威记录缺失或不可解析：{authority_path}；"
+                        "启用守卫的写入要求父进程已预留作业身份",
+                        path=self.path)
+                for field_name in ("job_id",):
+                    have = authority.get(field_name)
+                    if have is None or str(have) == "":
+                        raise StateTransitionError(
+                            "STATE_AUTHORITY_NO_IDENTITY",
+                            f"权威记录缺少身份字段 {field_name}：{authority_path}",
+                            path=self.path)
+                # 补证三（老师第 35 轮）：**严格区分缺失身份与合法 attempt=0**。
+                # 显式 attempt=0 且身份一致必须放行；但权威记录**缺 attempt
+                # 字段**属身份不完整，不得当作"默认 0"放过。
+                if "attempt" not in authority:
+                    raise StateTransitionError(
+                        "STATE_AUTHORITY_NO_IDENTITY",
+                        f"权威记录缺少身份字段 attempt：{authority_path}；"
+                        "缺失身份与合法 attempt=0 必须区分，不得默认放行",
+                        path=self.path)
             else:
                 authority = self.read() or {}
             prev = authority.get("state") if isinstance(authority, dict) else None
