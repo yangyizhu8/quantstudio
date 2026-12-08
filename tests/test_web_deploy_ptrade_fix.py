@@ -94,9 +94,40 @@ def write_job_files(job_dir: Path, *, name: str, body: bytes) -> Path:
 
 
 def _argv(job_id: str, product: Path, name: str, job_dir: Path, manifest: Path) -> list[str]:
+    """构造子进程 argv，并**模拟父进程预留**（R-3 / Q7）。
+
+    真实调用链中父进程先持久化 `job.json`（job_id + attempt）**再** spawn
+    子进程。子进程 `enforce=True` 守卫现在要求权威记录存在
+    （`STATE_AUTHORITY_MISSING`），因此夹具必须同样先落预留，
+    否则测的就不是真实链路。只补"父进程该做的事"，不削弱子进程守卫。
+    """
+    _seed_authority(job_id, job_dir)
     return ["--job-id", job_id, "--product", str(product), "--name", name,
             "--profile", "daily_eod_1450",
             "--job-dir", str(job_dir), "--manifest", str(manifest)]
+
+
+def _seed_authority(job_id: str, job_dir: Path) -> None:
+    """等价于父进程的预留写入：state=running + job_id + attempt。
+
+    已有权威记录则不覆盖（部分用例自行准备 job.json）。
+    """
+    job_path = Path(job_dir) / "job.json"
+    if job_path.is_file():
+        try:
+            existing = json.loads(job_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing = None
+        if isinstance(existing, dict) and existing.get("job_id"):
+            return
+    job_path.parent.mkdir(parents=True, exist_ok=True)
+    job_path.write_text(json.dumps({
+        "job_id": job_id, "kind": "ptrade_deploy", "state": "running",
+        "intent": "none", "attempt": 0, "manual_check": "none",
+        "params": {}, "pid": None, "create_time": None,
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "finished_at": None, "exit_code": None, "error": None,
+    }, ensure_ascii=False), encoding="utf-8")
 
 
 def _read_manifest(p: Path) -> dict:
