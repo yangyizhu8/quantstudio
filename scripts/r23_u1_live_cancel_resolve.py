@@ -184,29 +184,54 @@ def main() -> int:
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return p
 
-        app = create_app(cfg)
-        app.state.ptrade_deploy_manager = svc.PTradeDeployManager(
-            root, spawn=spawn_slow, timeout=300, confirm_window=5.0)
-        # 让 A 段的作业停在早期可取消阶段
-        (root / "web_agent_ptrade_deploy" / "deploys").mkdir(
-            parents=True, exist_ok=True)
-
-        config = uvicorn.Config(app, host="127.0.0.1", port=PORT,
-                                log_level="error")
-        server = uvicorn.Server(config)
-        th = threading.Thread(target=server.run, daemon=True)
-        th.start()
-        ready = False
-        for _ in range(80):
-            time.sleep(0.25)
-            try:
-                with urllib.request.urlopen(
-                        f"{BASE}/api/deploys/ptrade/products", timeout=2) as r:
-                    if r.status in (200, 401, 403):
-                        ready = True
+        def boot():
+            """新建 app + 新 manager 并起监听 ⇒ 每次都是一次真实「重启」。"""
+            a = create_app(cfg)
+            a.state.ptrade_deploy_manager = svc.PTradeDeployManager(
+                root, spawn=spawn_slow, timeout=300, confirm_window=5.0)
+            (root / "web_agent_ptrade_deploy" / "deploys").mkdir(
+                parents=True, exist_ok=True)
+            srv = uvicorn.Server(uvicorn.Config(
+                a, host="127.0.0.1", port=PORT, log_level="error"))
+            threading.Thread(target=srv.run, daemon=True).start()
+            ok = False
+            for _ in range(80):
+                time.sleep(0.25)
+                try:
+                    with urllib.request.urlopen(
+                            f"{BASE}/api/deploys/ptrade/products", timeout=2) as r:
+                        ok = r.status in (200, 401, 403)
+                        if ok:
+                            break
+                except urllib.error.HTTPError as he:
+                    # 401/403 说明服务**已起来**（urlopen 会把它们抛成异常）
+                    if he.code in (401, 403):
+                        ok = True
                         break
+                except Exception:             # noqa: BLE001
+                    continue
+            return a, srv, ok
+
+        def shutdown(srv):
+            """真正释放端口：等到连接被**拒绝**为止（不是等请求失败）。"""
+            try:
+                srv.should_exit = True
             except Exception:                 # noqa: BLE001
-                continue
+                pass
+            import socket as _sk
+            for _ in range(80):
+                time.sleep(0.2)
+                s = _sk.socket()
+                s.settimeout(0.4)
+                try:
+                    s.connect(("127.0.0.1", PORT))
+                    s.close()                 # 还连得上 ⇒ 未释放
+                except OSError:
+                    s.close()
+                    return True               # 连接被拒 ⇒ 端口已释放
+            return False
+
+        app, server, ready = boot()
         token = cfg.token_path.read_text(encoding="utf-8").strip()
         print(f"HTTP 服务就绪={ready}（端口 {PORT}），token 长度 {len(token)}")
         print()
@@ -335,6 +360,20 @@ def main() -> int:
                 str(res.get("before_snapshot_sha256"))[:20] + "…")
         print()
 
+        # ---------- 真实重启：换新 app+manager，只保留磁盘记录 ----------
+        print()
+        print("真实重启：关闭服务后重建 app+manager（磁盘记录保留）")
+        released = shutdown(server)
+        rec("重启前端口已真正释放（连接被拒）", released, f"released={released}")
+        app, server, ready2 = boot()
+        rec("重启后服务可用", ready2, f"ready={ready2}")
+        restored_b = json.loads((j_blocked / "job.json").read_text(encoding="utf-8"))
+        rec("重启后同一作业仍为 unconfirmed + intent=cancel",
+            restored_b.get("state") == "unconfirmed"
+            and restored_b.get("intent") == "cancel",
+            f"state={restored_b.get('state')!r}, intent={restored_b.get('intent')!r}")
+        print()
+
         # ---------- E：未确认+cancel ⇒ 同目标建单与解除**实测**被拒 ----------
         # 老师第 39 轮：Q7 签认还需「同一 job_id」的行为级证据——
         # 不能只以 state in ACTIVE 推导「会被拒」，要真发请求看到被拒。
@@ -370,8 +409,13 @@ def main() -> int:
             "disposition": "keep_and_fix", "by": "u1-evidence",
             "basis": "retry while exit unconfirmed", "confirm": True,
             "before_snapshot_sha256": bsnap2}, token)
+        det7 = ((d7.get("error") or {}).get("detail")
+                if isinstance(d7.get("error"), dict) else None)
+        reason7 = det7.get("reason") if isinstance(det7, dict) else None
         rec("E 同一 job_id 解除被拒（非 2xx）", s7 >= 400,
             f"status={s7}, code={errcode(d7)}, msg={errmsg(d7)}")
+        rec("E 解除拒绝的 detail.reason = PROCESS_ALIVE（基线口径）",
+            reason7 == "PROCESS_ALIVE", f"reason={reason7!r}")
 
         disk_b1 = json.loads((j_blocked / "job.json").read_text(encoding="utf-8"))
         rec("E 两次被拒后 intent=cancel 仍保留（未被覆盖）",
