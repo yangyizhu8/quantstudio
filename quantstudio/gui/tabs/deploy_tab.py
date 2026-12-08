@@ -149,15 +149,54 @@ class DeployTab(QWidget):
                 "确认解除？解除后状态为 err，不追认成功。") != QMessageBox.StandardButton.Yes:
             return
 
-        status, payload = resolve_cli.call(
-            base.strip(), job_id=job_id.strip(), disposition="keep_and_fix",
+        # R-2 后续 · GUI 自动读 token（老师第 28/29 轮裁定）：
+        # 凭证解析放共享客户端 resolve_cli 一侧，GUI 只触发与提示。
+        # 按 scheme+host+port 绑定实例；未绑定/不可读 ⇒ 明确提示并【停止提交，不发请求】。
+        bindings = resolve_cli.default_bindings()
+        token, cred_err = resolve_cli.load_instance_token(bindings, base.strip())
+        if cred_err:
+            QMessageBox.warning(
+                self, "解除人工检查",
+                f"无法读取本机凭证：{cred_err}\n"
+                "已停止提交（不发送任何请求）。")
+            return
+
+        status, payload = resolve_cli.call_bound(
+            bindings, base.strip(), job_id=job_id.strip(),
+            disposition="keep_and_fix",
             by=by.strip(), basis=basis.strip(),
             before_snapshot_sha256=snap.strip())
         if status == 200:
             QMessageBox.information(self, "解除人工检查", "已解除（状态 err，不追认成功）")
+        elif status == 401:
+            QMessageBox.warning(
+                self, "解除人工检查",
+                "鉴权失败（HTTP 401）：请核对所选实例与凭证来源。\n"
+                "若发生过在线 token 改写，须按项目规定离线轮换并重启 Web 服务。")
+        elif status == 403:
+            QMessageBox.warning(
+                self, "解除人工检查",
+                "生产只读模式禁止该操作（HTTP 403）。")
+        elif status == 409:
+            err = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
+            QMessageBox.warning(
+                self, "解除人工检查",
+                f"快照冲突（HTTP 409）：{err.get('code', '')} {err.get('message', '')}\n"
+                "作业状态可能已变化，请重新取快照 SHA-256。")
         elif status == 0:
-            QMessageBox.warning(self, "解除人工检查",
-                                "Web 服务不可达：离线不可解除（有意限制）")
+            err = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
+            code = err.get("code", "")
+            if code == "REDIRECT_REFUSED":
+                QMessageBox.warning(
+                    self, "解除人工检查",
+                    f"{err.get('message', '拒绝重定向')}\n已停止提交（凭证未转发）。")
+            elif code == "CREDENTIAL_UNAVAILABLE":
+                QMessageBox.warning(
+                    self, "解除人工检查",
+                    f"凭证不可用：{err.get('message', '')}\n已停止提交。")
+            else:
+                QMessageBox.warning(self, "解除人工检查",
+                                    "Web 服务不可达：离线不可解除（有意限制）")
         else:
             err = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
             QMessageBox.warning(self, "解除人工检查",
