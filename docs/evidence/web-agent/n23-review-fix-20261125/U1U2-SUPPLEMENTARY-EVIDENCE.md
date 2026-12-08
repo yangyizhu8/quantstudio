@@ -109,6 +109,72 @@ python scripts/r23_u1u2_proxy_evidence.py     # 期望 20/20 PASS
 ⚠ **复跑前必须清空**：`%TEMP%\qs-u2\web_agent_ptrade_deploy\deploys\*`、
 目标目录、源目录，并**重启后端**（内存 `_jobs` 保留 ACTIVE 记录会导致 409）。
 
+
+---
+
+# 附录 A · 第 39 轮补证：重启后同一作业的三条行为级判据
+
+老师第 39 轮指定：Q7 的行为级判据须串在**同一重启后**的 PTrade 作业上——
+①恢复后 `job.json` 保留 `intent=cancel` 且 `state=unconfirmed`、
+`exit_confirmed=False`、`manual_check=required`；②对同一目标再建单 409；
+③用该 `job_id` 解除 409，且基线原因记为 `PROCESS_ALIVE`。
+
+脚本：`scripts/r23_u1_live_cancel_resolve.py`（**29/29 PASS**）
+
+## A1 真实重启的实现（三处踩坑后改对）
+
+| 问题 | 错误做法 | 正确做法 |
+|---|---|---|
+| 「重启」不彻底 | 复用同一 `app`/manager，内存态未丢 | `boot()` 每次**新建 app + 新 manager**，只靠磁盘恢复扫描 |
+| 端口未真释放 | 等「请求失败」即认为已停 | 等**连接被拒**（`socket.connect` 抛 OSError）才算释放 |
+| 就绪误判 | `urlopen` 对 401/403 抛 `HTTPError`，被 `except` 当未就绪 | `HTTPError` 401/403 也算**已就绪** |
+
+## A2 实测读数（同一 `job_id = resolveblk01`）
+
+| # | 判据 | 读数 |
+|---|---|---|
+| 0 | 重启前端口已真正释放 | `released=True` |
+| 0 | 重启后服务可用 | `ready=True` |
+| 1 | 重启后仍 `intent=cancel` + `unconfirmed` | `intent='cancel'`, `state='unconfirmed'` |
+| 1 | `exit_confirmed=False` | `exit_confirmed=False` |
+| 1 | `manual_check=required` | `manual_check='required'` |
+| 2 | 同目标再建单 | **409 CONFLICT**「目标目录存在未终态部署任务」 |
+| 3 | 该 `job_id` 解除 | **409 CONFLICT**「进程尚未确认退出，不得解除」 |
+| 3 | 解除拒绝 `detail.reason` | **`PROCESS_ALIVE`**（`manual_resolve.py:356-357` 基线口径） |
+| 4 | 两次被拒后 `intent` 仍 cancel | `intent='cancel'` |
+| 4 | 两次被拒后仍受保护 | `unconfirmed` / `manual_check='required'` |
+
+## A3 QMT 侧对应（`scripts/r23_q7_cross_process_lock.py` 23/23）
+
+QMT 无「人工解除」入口（解除属 PTrade），故 QMT 侧补的是**相同产物建单被拒**：
+
+- 独立种一条 `kind=qmt_convert` 作业：`state=unconfirmed`、`intent=cancel`、
+  `manual_check=required`、`params.source_sha256`=策略文件 SHA
+- 调用 `create_convert(绝对路径)` → **实测抛 CONFLICT**
+  「相同策略存在未终态转换任务」
+- 被拒后复核：`intent` 仍 `cancel`、`state` 仍 `unconfirmed`、`manual_check` 仍 `required`
+
+踩坑记录：`ensure_source` 要求**绝对路径**（传策略名得 `PATH_OUTSIDE_ALLOWED`
+「必须使用绝对路径」）；`create_convert` 的同产物冲突**只认 `kind=qmt_convert`**。
+
+## A4 段位总览
+
+| 段 | 内容 | 项数 |
+|---|---|---|
+| A | 运行中取消（真实进程 + `phase=started`） | 10 |
+| B | 退出未确认 ⇒ 解除被拒 | 2 |
+| C | 可信退出 ⇒ 解除成功 + 留痕 | 7 |
+| 重启 | 端口真释放 + 服务可用 + 作业状态保持 | 3 |
+| E | 未确认 + `cancel` ⇒ 建单/解除**实测**被拒（含 `PROCESS_ALIVE`） | 6 |
+| D | 终态再取消 ⇒ 409 负向 | 1 |
+| **合计** | | **29** |
+
+## A5 归档缺陷（本轮另行发现，待裁定是否扩入写域）
+
+`scripts/r23_archive_seq_reuse_repro.py` → **REPRODUCED —— 归档完全冻结**。
+详见 `ARCHIVE-SEQ-REUSE-SHORT-PLAN.md`。本报告**不签认** U-3 中
+「保留最近 5 版」子项。
+
 ## 6 知识反哺检索留痕（铁律 21/22 · R1）
 
 知识反哺：[无命中] `knowledge/**` 未检索到「建单 identity 缺字段导致子进程守卫拒写」
