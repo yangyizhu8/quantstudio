@@ -66,6 +66,12 @@ def _archive_previous(out_dir: Path, keep_versions) -> None:
 
     归档目录用 ``vNNN`` 序号（不用时间戳）——保证同输入多次转换的目录结构可复跑、
     不污染产物/报告文本的确定性（§7.3 parity 基础）。
+
+    序号与裁剪规则（老师第 39 轮裁定）：
+      · 新序号 = **现存最大数字编号 + 1**（禁「第一个空号」——回填已删号码会
+        使最新版落入最小名目录，随即被当最旧删除，致归档冻结）
+      · 裁剪按**数字序**（``int(name[1:])``）而非字典序（``v1000`` 字典序小于 ``v999``）
+      · 编号与裁剪**只识别合法版本目录** ``v\\d{3,}``；``_archive`` 缺失按空集合处理
     """
     if keep_versions == 0 or not out_dir.is_dir():
         return
@@ -73,15 +79,22 @@ def _archive_previous(out_dir: Path, keep_versions) -> None:
     if not files:
         return
     arch_root = out_dir / "_archive"
-    seq = 1
-    while (arch_root / f"v{seq:03d}").exists():
-        seq += 1
+
+    # ---- 合法版本目录集合（缺失 ⇒ 空集合）----
+    def _version_dirs() -> List[Path]:
+        if not arch_root.is_dir():
+            return []
+        return [p for p in arch_root.iterdir()
+                if p.is_dir() and re.fullmatch(r"v\d{3,}", p.name)]
+
+    existing = _version_dirs()
+    seq = max((int(p.name[1:]) for p in existing), default=0) + 1
     dest = arch_root / f"v{seq:03d}"
     dest.mkdir(parents=True, exist_ok=True)
     for path in files:
         path.replace(dest / path.name)
     if keep_versions is not None and keep_versions > 0:
-        versions = sorted(p for p in arch_root.iterdir() if p.is_dir())
+        versions = sorted(_version_dirs(), key=lambda p: int(p.name[1:]))
         for old in versions[:-keep_versions]:
             for f in old.iterdir():
                 f.unlink()
