@@ -17,6 +17,7 @@ import psutil
 
 from quantstudio.core.artifact_manifest import (
     Liveness, StateTransitionError, check_transition, probe_liveness)
+from quantstudio.core.job_contract import http_status
 from quantstudio.core.path_policy import PathPolicyError, web_policy
 from .qmt_common import REPO, read_json, atomic_json, sha256
 
@@ -131,8 +132,12 @@ class PTradeDeployManager:
         try:
             product = policy.ensure_source(product_path, suffix=".py")
         except PathPolicyError as exc:
+            # R-5（老师第 36 轮裁定）：状态码一律取 ERROR_MAP 权威值，
+            # 不再硬编码 `403 if code.startswith("PATH_")`。
+            # 修正两处偏差：PATH_SUFFIX 应 422、PATH_NOT_FOUND 应 404（原均答 403）。
+            # 未知码经 http_status 回退到 KERNEL_ERROR=500，响应体保留原始错误码。
             raise PTradeDeployError(exc.code, str(exc),
-                                    status=403 if exc.code.startswith("PATH_") else 422,
+                                    status=http_status(exc.code),
                                     detail=exc.detail)
         if profile not in PROFILES:
             raise PTradeDeployError("VALIDATION", "profile 非法", status=422)
