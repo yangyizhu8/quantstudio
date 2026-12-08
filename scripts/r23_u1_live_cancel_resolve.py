@@ -150,7 +150,7 @@ def main() -> int:
 
         # ---------- 播种 B / C（后端启动前，靠恢复扫描载入） ----------
         j_blocked = seed_job(root, jid="resolveblk01", state="unconfirmed",
-                             pid=None, create_time=None,
+                             pid=None, create_time=None, intent="cancel",
                              manual_check="required", phase="kernel_started",
                              target_dir=demo / "_u1blk")
         okdir = demo / "_u1ok"
@@ -334,6 +334,53 @@ def main() -> int:
                 and len(str(res.get("before_snapshot_sha256"))) == 64,
                 str(res.get("before_snapshot_sha256"))[:20] + "…")
         print()
+
+        # ---------- E：未确认+cancel ⇒ 同目标建单与解除**实测**被拒 ----------
+        # 老师第 39 轮：Q7 签认还需「同一 job_id」的行为级证据——
+        # 不能只以 state in ACTIVE 推导「会被拒」，要真发请求看到被拒。
+        print("E：未确认 + intent=cancel ⇒ 同目标建单 / 解除 实测被拒")
+        disk_b0 = json.loads((j_blocked / "job.json").read_text(encoding="utf-8"))
+        rec("E 前置：该作业 intent=cancel 且 state=unconfirmed",
+            disk_b0.get("intent") == "cancel"
+            and disk_b0.get("state") == "unconfirmed",
+            f"intent={disk_b0.get('intent')!r}, state={disk_b0.get('state')!r}")
+
+        # 同目标：产品放在 export/_u1blk/ 下，使推导出的 name_safe 命中同一目标
+        same_prod = export / "_u1blk" / "_u1blk_ptrade.py"
+        same_prod.parent.mkdir(parents=True, exist_ok=True)
+        same_prod.write_text(
+            "def initialize(context):\n    pass\n\n"
+            "def handle_data(context, data):\n    pass\n", encoding="utf-8")
+        Path(str(same_prod) + ".gen.json").write_text(
+            json.dumps({"gen_ts": time.strftime(
+                "%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 120))}),
+            encoding="utf-8")
+        s6, d6 = call("/api/deploys/ptrade", "POST", {
+            "product_path": str(same_prod), "profile": "daily_eod_1450",
+            "keep_versions": 10,
+            "ack": {"overwrite": True, "archive": True,
+                    "no_auto_rollback": True}}, token)
+        rec("E 同目标建单被拒 409 CONFLICT",
+            s6 == 409 and errcode(d6) == "CONFLICT",
+            f"status={s6}, code={errcode(d6)}, msg={errmsg(d6)}")
+
+        # 解除：同一 job_id 再试一次（退出仍未确认）
+        bsnap2 = sha_file(j_blocked / "job.json")
+        s7, d7 = call("/api/deploys/ptrade/resolveblk01/resolve", "POST", {
+            "disposition": "keep_and_fix", "by": "u1-evidence",
+            "basis": "retry while exit unconfirmed", "confirm": True,
+            "before_snapshot_sha256": bsnap2}, token)
+        rec("E 同一 job_id 解除被拒（非 2xx）", s7 >= 400,
+            f"status={s7}, code={errcode(d7)}, msg={errmsg(d7)}")
+
+        disk_b1 = json.loads((j_blocked / "job.json").read_text(encoding="utf-8"))
+        rec("E 两次被拒后 intent=cancel 仍保留（未被覆盖）",
+            disk_b1.get("intent") == "cancel",
+            f"intent={disk_b1.get('intent')!r}")
+        rec("E 两次被拒后作业仍受保护（unconfirmed/required）",
+            disk_b1.get("state") == "unconfirmed"
+            and disk_b1.get("manual_check") == "required",
+            f"state={disk_b1.get('state')!r}, manual_check={disk_b1.get('manual_check')!r}")
 
         # ---------- D：done 后取消 ⇒ 终态负向 ----------
         print("D：终态作业取消 ⇒ 409（负向证据）")

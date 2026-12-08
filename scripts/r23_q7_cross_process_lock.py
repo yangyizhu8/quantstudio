@@ -299,12 +299,60 @@ def main() -> int:
         rec("E3d 重启后 manual_check=required（作业仍受保护）",
             restored.get("manual_check") == "required",
             f"manual_check={restored.get('manual_check')!r}")
-        # 保护：同目标建单必须被拒（ACTIVE 含 unconfirmed）
-        from quantstudio.web.services.ptrade_deploy_svc import \
-            ACTIVE as _P_ACTIVE
-        rec("E3d unconfirmed 属 ACTIVE ⇒ 同目标建单会被 409 拒",
-            restored.get("state") in _P_ACTIVE,
-            f"state={restored.get('state')!r}, ACTIVE={sorted(_P_ACTIVE)}")
+        # ---- 保护性**实测**（老师第 39 轮：不能只靠 ACTIVE 推导） ----
+        # QMT 侧无「人工解除」入口（解除属 PTrade，见 r23_u1_live_cancel_resolve E 段）；
+        # 此处实测「相同产物建单被拒」这一行为。
+        from quantstudio.web.services.qmt_svc import QmtServiceError
+        strat_dir = strategies / "evt3d"
+        strat_dir.mkdir(parents=True, exist_ok=True)
+        strat_py = strat_dir / "strategy.py"
+        strat_py.write_text("def initialize(context):\n    pass\n", encoding="utf-8")
+        import hashlib as _hl
+        sha_strat = _hl.sha256(strat_py.read_bytes()).hexdigest()
+
+        # 独立种一条 **qmt_convert** 作业（create_convert 的同产物冲突只认该 kind）
+        conv_dir = mgr_dir_b = (tmp / "data_b" / "web_agent_qmt" / "qmt_convert"
+                                / "xproc3e")
+        conv_dir.mkdir(parents=True, exist_ok=True)
+        (conv_dir / "job.json").write_text(json.dumps({
+            "job_id": "xproc3e", "kind": "qmt_convert", "state": "unconfirmed",
+            "intent": "cancel", "attempt": 0, "manual_check": "required",
+            "params": {"source_sha256": sha_strat},
+            "pid": None, "create_time": None,
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "finished_at": None, "exit_code": None, "error": None,
+        }, ensure_ascii=False), encoding="utf-8")
+
+        mgr_e = _QM(
+            data_root=tmp / "data_b", db_path=tmp / "q_b.db",
+            spawn=lambda c, e: None,
+            timeout=20.0, confirm_window=1.0,
+            strategy_roots=(strategies,), product_roots=(products),
+            allowed_targets=[target], out_parent=tmp / "out_b",
+        )
+        # 让 manager 的候选集含该未终态作业（create_convert 的同产物冲突在此扫描）
+        mgr_e._jobs["xproc3e"] = json.loads(
+            (conv_dir / "job.json").read_text(encoding="utf-8"))
+        denied = None
+        try:
+            mgr_e.create_convert(str(strat_py))
+        except Exception as exc:              # noqa: BLE001
+            denied = exc
+        rec("E3d 相同产物建单**实测**被拒 CONFLICT",
+            isinstance(denied, QmtServiceError)
+            and getattr(denied, "code", None) == "CONFLICT",
+            f"code={getattr(denied, 'code', type(denied).__name__)}, "
+            f"msg={str(getattr(denied, 'message', denied))[:44]}")
+
+        after_conv = json.loads((conv_dir / "job.json").read_text(encoding="utf-8"))
+        rec("E3d 建单被拒后 intent=cancel 仍保留",
+            after_conv.get("intent") == "cancel",
+            f"intent={after_conv.get('intent')!r}")
+        rec("E3d 建单被拒后作业仍受保护",
+            after_conv.get("state") == "unconfirmed"
+            and after_conv.get("manual_check") == "required",
+            f"state={after_conv.get('state')!r}, "
+            f"manual_check={after_conv.get('manual_check')!r}")
 
         # ---------------- E4：迟到回调不越权 ----------------
         print()
