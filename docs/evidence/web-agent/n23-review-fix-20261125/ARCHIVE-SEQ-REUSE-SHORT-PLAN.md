@@ -55,36 +55,53 @@ if keep_versions is not None and keep_versions > 0:
 
 ## 3 方案
 
-### 3.1 改法（一处函数，两项修正）
+### 3.1 精确改法（老师第 39 轮批准写域：仅 `_archive_previous()`）
 
 **文件**：`quantstudio/ptrade_deploy/deliver.py`
 **函数**：`_archive_previous`
-
-**修正 A**：序号取「已存在的最大序号 + 1」，而非第一个空号：
+**写域**：仅该函数体 + 模块级 `import re`（若未导入）。不动其它任何函数。
 
 ```python
-nums = []
+# 修前 L76-88
+seq = 1
+while (arch_root / f"v{seq:03d}").exists():
+    seq += 1
+dest = arch_root / f"v{seq:03d}"
+...
+versions = sorted(p for p in arch_root.iterdir() if p.is_dir())
+for old in versions[:-keep_versions]:
+    for f in old.iterdir():
+        f.unlink()
+    old.rmdir()
+
+# 修后
+_nums = []
 for p in arch_root.iterdir():
     m = re.fullmatch(r"v(\d{3,})", p.name)
     if m and p.is_dir():
-        nums.append(int(m.group(1)))
-seq = (max(nums) + 1) if nums else 1
+        _nums.append(int(m.group(1)))
+seq = (max(_nums) + 1) if _nums else 1          # A: 最大号+1，禁回填
+dest = arch_root / f"v{seq:03d}"
+dest.mkdir(parents=True, exist_ok=True)
+for path in files:
+    path.replace(dest / path.name)
+
+if keep_versions is not None and keep_versions > 0:
+    versions = sorted(
+        (p for p in arch_root.iterdir()
+         if p.is_dir() and re.fullmatch(r"v\d{3,}", p.name)),
+        key=lambda p: int(p.name[1:]))          # B: 数值序，非字典序
+    for old in versions[:-keep_versions]:
+        for f in old.iterdir():
+            f.unlink()
+        old.rmdir()
 ```
 
-**修正 B**：裁剪顺序按**序号数值**，不按目录名字典序：
-
-```python
-versions = sorted(
-    (p for p in arch_root.iterdir()
-     if p.is_dir() and re.fullmatch(r"v\d{3,}", p.name)),
-    key=lambda p: int(p.name[1:]))
-for old in versions[:-keep_versions]:
-    shutil.rmtree(old, ignore_errors=True)
-```
-
-> 注：`v001..v999` 范围内字典序与数值序一致，但一旦超过 `v1000` 就会
-> `v1000 < v999` 错位。当前 `%03d` 格式在 999 以内安全，但改用数值序
-> 顺带消除该隐患，属同一修复的最小必要范围。
+要点：
+- **A** 序号 = 现存最大数字编号 + 1（`v999` → `v1000`，格式 `%03d` 自动放宽）
+- **B** 裁剪按 `int(name[1:])` 数值序；字典序在 `v1000` 处会错位（`v1000 < v999`）
+- 逻辑删除仍逐文件 `unlink()` + `rmdir()`（保持原语义，不换成 `rmtree`）
+- `keep_versions` 语义不变：`None`=不限；`0`=关闭；`N>0`=保留最近 N 份
 
 ### 3.2 为什么修 A 就能止住「冻结」
 
@@ -101,22 +118,27 @@ A 修好后序号单调递增，永不回填已删号码 ⇒ `sorted()` 的最�
 
 ---
 
-## 4 验收判据
+## 4 验收判据（V1–V7，老师第 39 轮口径）
 
-| # | 判据 | 方式 |
+| # | 判据 | 断言方式 |
 |---|---|---|
-| V1 | `scripts/r23_archive_seq_reuse_repro.py` 转 **NOT REPRODUCED** | 8 轮写入，末轮内容应 = `3,4,5,6,7` |
-| V2 | 序号**单调递增**，不复用已删号码 | 断言 8 轮中目录名集合只增不减，且最大号 == 轮次 |
-| V3 | 每轮**内容标记**与该版本一致（不只看目录名） | 逐轮核 `product.py` 内容 |
-| V4 | `keep_versions=None`（不限份数）行为不变 | 不复用修正前后都不裁剪 |
-| V5 | `keep_versions=0`（关闭归档）行为不变 | 直接 return，不建目录 |
-| V6 | 既有 13 套件零衰减 | 当前 201 passed |
-| V7 | PTrade 部署产物生成路径零影响 | `test_web_deploy_ptrade_fix.py` 42+ 全绿 |
+| **V1** | 首次部署**不归档** | 目标目录无 `_archive/` 或为空 |
+| **V2** | 归档增长至 5 版后开始裁旧 | 第 2~6 次逐次 +1 至 5；第 7 次起数量恒为 5 |
+| **V3** | **第 8 次部署后归档保留第 3–7 版**（内容或 SHA 证明） | 逐目录读出**内容标记**（或 SHA），断言集合 = {3,4,5,6,7} |
+| **V4** | 覆盖 `v999` → `v1000`（序号跨位数） | 预置 v999 后部署，新目录名 = `v1000`，且裁剪按数值序 |
+| **V5** | `keep_versions=None` 不限份数 | 连续 8 次后归档数 = 7（第 1 次不归档），无裁剪 |
+| **V6** | `keep_versions=0` 关闭归档 | 目标目录始终无 `_archive/` |
+| **V7** | `keep_versions=10` 保留最近 10 版 | 连续 12 次后数量 = 10，内容为第 2–11 版 |
 
-**V3 必检理由**：本缺陷正是「只看目录名不看内容」才被漏掉，
-U-3 报告的误判也源于此——验收必须以内容标记为准。
+**V3 是必检项**：本缺陷正是「只看目录名不看内容」才漏掉——U-3 报告的误判也源于此。
+**V4 是本修新增覆盖**：修前「第一个空号」策略在 v999 后仍取 v999+1 不会错，
+但改为 max+1 后需证明跨位数行为正确，且裁剪数值序不退化。
 
----
+### 4.1 证据脚本
+
+扩充 `scripts/r23_archive_seq_reuse_repro.py` 为判据脚本（或新增
+`scripts/r23_archive_v1v7.py`）：逐条输出 V1–V7 的 PASS/FAIL 与读数，
+退出码 0 = 全过。**必须打印每版内容标记/SHA**，不打印只看目录名。
 
 ## 5 回退
 
@@ -138,10 +160,13 @@ U-3 报告的误判也源于此——验收必须以内容标记为准。
 知识反哺：[无命中] `knowledge/**` 未检索到「序号回填/复用致最新版被删」
 ／「归档保留 N 版」相关条目，2026-12-09
 
-## 8 送审点
+## 8 送审点（老师第 39 轮已裁定「同意纳入本批」）
 
-1. 是否同意 **A+B 一并修**（同一函数、同语义，B 顺带消除 999 以上隐患）？
-2. 是否同意 V3「内容标记」为必检项（而非只看目录名/数量）？
-3. 修复后 U-3 场景 3 是否需连同「保留最近 5 版」重新出具完整读数再签认？
-4. 本缺陷是否**扩入本批写域**（`deliver.py` 属转换内核，此前 §1.3 列为「不改内核」）？
-   —— 若判「不扩入」，则本方案仅登记，待独立立项窗口实施。
+老师已裁定：
+- **同意纳入本批**；生产写域限 `deliver.py` 的 `_archive_previous()`；**归档修复独立提交**
+- 要求：先贴改法与 V1–V7，**通过短方案审核后施工**
+
+待审核确认三点：
+1. §3.1 精确改法（A 最大号+1 / B 数值序 / 保留 unlink+rmdir 语义）是否可施工？
+2. §4 的 **V1–V7** 是否即为验收口径？其中 **V3 必核内容标记/SHA**、**V4 覆盖 v999→v1000**。
+3. 修后 U-3 场景 3 是否需连同「保留最近 5 版」重新出具完整读数再签认？
