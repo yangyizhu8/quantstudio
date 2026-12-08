@@ -436,7 +436,11 @@ class PTradeDeployManager:
             return
 
         if intent in ("cancel", "timeout"):
-            confirmed = not alive
+            # 老师第 38 轮：本调用点原用 `not alive` 推定退出——
+            # `_alive()` 返回 bool，把「无法确认」压成「已退出」，
+            # 与 probe_liveness() 的 UNCONFIRMED 语义脱节（单测覆盖不到此处）。
+            # 改为三态判定：只有判明确 EXITED 才算 exit_confirmed。
+            confirmed = self._exit_confirmed(job)
             self._phase_guard(
                 job,
                 default_reason="CANCELLED_UNCONFIRMED" if intent == "cancel" else "TIMEOUT",
