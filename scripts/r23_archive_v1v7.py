@@ -96,19 +96,27 @@ def main() -> int:
         rec("V3 归档内容 = {3,4,5,6,7}", actual == ["3", "4", "5", "6", "7"],
             f"实际 {actual}（目录 {list(last.keys())}）")
 
-        # ---------------- V4：v999 → v1000 跨位数 ----------------
+        # ---------------- V4：v995–v999 预置满 5 版 → 新增 v1000、删 v995 -------
         print()
-        print("V4：序号跨位数 v999 -> v1000，裁剪按数值序")
+        print("V4：预置 v995–v999（满 5 版）→ 断言新增 v1000 且删除 v995")
         o = tmp / "v4"
         arch = o / "_archive"
-        (arch / "v999").mkdir(parents=True)
-        (arch / "v999" / "product.py").write_text("VERSION=999", encoding="utf-8")
-        s4 = run_seq(o, 2, 5)
-        names = sorted(s4[-1].keys(), key=lambda n: int(n[1:]))
-        rec("V4 新目录号为 v1000（不复用、不撞号）",
-            "v1000" in s4[-1], f"目录 {names}")
-        rec("V4 裁剪不误删 v1000（数值序而非字典序）",
-            s4[-1].get("v1000") == "2", f"v1000 内容={s4[-1].get('v1000')!r}")
+        for n in range(995, 1000):
+            d = arch / f"v{n}"
+            d.mkdir(parents=True)
+            (d / "product.py").write_text(f"VERSION={n}", encoding="utf-8")
+        o.mkdir(parents=True, exist_ok=True)
+        # 产出一版待归档内容（先有旧产物，再部署新版）
+        (o / "product.py").write_text("VERSION=1000", encoding="utf-8")
+        _archive_previous(o, 5)
+        s4 = marks(o / "_archive")
+        names = sorted(s4.keys(), key=lambda n: int(n[1:]))
+        rec("V4 新增目录为 v1000（最大号+1，非回填 v001）",
+            "v1000" in s4, f"目录 {names}")
+        rec("V4 删除最旧 v995（按数值序裁剪）",
+            "v995" not in s4, f"目录 {names}")
+        rec("V4 保留 v996–v999（4 版）+ v1000 = 5 版",
+            names == ["v996", "v997", "v998", "v999", "v1000"], f"目录 {names}")
 
         # ---------------- V5：None 不限份数 ----------------
         print()
