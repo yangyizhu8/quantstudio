@@ -303,3 +303,55 @@ def test_evidence3_no_identity_field_rejected(tmp_path):
         store.write({"job_id": "x", "attempt": 0, "state": "done"},
                     enforce=True, job_path=job_path)
     assert ei.value.code == "STATE_AUTHORITY_NO_IDENTITY"
+
+# ==========================================================================
+# 补证四（老师第 38 轮）：_reconcile 取消分支必须用三态判定，不用 `not alive`
+# ==========================================================================
+def test_evidence4_reconcile_cancel_uses_liveness_not_alive(tmp_path):
+    """PID 未登记（UNCONFIRMED）+ intent=cancel ⇒ 不得判 cancelled，必须 unconfirmed。
+
+    修前 `_reconcile` 用 `confirmed = not alive`：`_alive()` 返回 False 时
+    把「无法确认」压成「已退出」，作业被判 cancelled 后失去保护。
+    注意：`_reconcile` 属于 **PTradeDeployManager**（ptrade_deploy_svc），
+    不是 QmtManager —— 这正是「单测覆盖 probe_liveness 但覆盖不到调用点」的原因。
+    """
+    from quantstudio.web.services.ptrade_deploy_svc import PTradeDeployManager
+
+    target = tmp_path / "t"
+    target.mkdir(parents=True, exist_ok=True)
+    mgr = PTradeDeployManager(
+        tmp_path / "deploys", spawn=lambda c, e: None,
+        timeout=20.0, confirm_window=1.0, production_readonly=False)
+    job_id = "ev4a"
+    job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
+           "intent": "cancel", "attempt": 0, "manual_check": "none",
+           "params": {}, "pid": None, "create_time": None,
+           "target_key": str(target), "target": {"dir": str(target)},
+           "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "finished_at": None, "exit_code": None, "error": None}
+    mgr._jobs[job_id] = job
+    jp = mgr._job_path(job_id)
+    jp.parent.mkdir(parents=True, exist_ok=True)
+    jp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+    mgr._reconcile(job)
+
+    assert job.get("exit_confirmed") is False, \
+        f"未确证退出却被置 exit_confirmed={job.get('exit_confirmed')!r}"
+    assert job.get("state") == "unconfirmed", \
+        f"应 unconfirmed 保持保护，实际 {job.get('state')!r}"
+    assert job.get("manual_check") == "required"
+
+
+def test_evidence4_exit_confirmed_helper_three_states(tmp_path):
+    """_exit_confirmed 三态：只有 EXITED 才 True，ALIVE/UNCONFIRMED 均 False。"""
+    mgr, _ = _manager(tmp_path)
+
+    assert mgr._exit_confirmed({"job_id": "x", "pid": None}) is False, \
+        "无 pid 应 False（UNCONFIRMED）"
+    assert mgr._exit_confirmed({"job_id": "x", "pid": 999777,
+                                "create_time": None}) is False, \
+        "无 create_time 应 False（UNCONFIRMED）"
+    assert mgr._exit_confirmed({"job_id": "x", "pid": 999777,
+                                "create_time": 0.0}) is False, \
+        "create_time=0 应 False（UNCONFIRMED）"

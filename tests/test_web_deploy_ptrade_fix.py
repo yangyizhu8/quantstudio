@@ -880,8 +880,17 @@ def test_d3_04_different_target_different_sha_both_ok(tmp_path, monkeypatch):
 # ==========================================================================
 
 def _mk_job_with_phase(tmp_path, monkeypatch, *, pid: int, phase: str | None,
-                       state: str = "running", created: str = "2026-12-06T00:00:00"):
-    """在持久目录造一条指定阶段/状态的作业记录，返回 (mgr, job_id, job_dir)。"""
+                       state: str = "running", created: str = "2026-12-06T00:00:00",
+                       create_time: float = 0.0):
+    """在持久目录造一条指定阶段/状态的作业记录，返回 (mgr, job_id, job_dir)。
+
+    ``create_time`` 语义（`probe_liveness` §3.7 第 2 条）：
+      · ``0.0`` / ``None`` ⇒ **身份证据缺失 ⇒ UNCONFIRMED**（≠ 已退出）
+      · ``>0``            ⇒ 参与 PID 身份比对，pid 不存在时判 **EXITED**
+
+    故「退出已确认」类用例必须传 ``create_time>0``；
+    传 0.0 只能表达「身份无法确认」，不能表达「已退出」。
+    """
     from quantstudio.web.services import ptrade_deploy_svc as svc
 
     export = tmp_path / "products"
@@ -900,7 +909,7 @@ def _mk_job_with_phase(tmp_path, monkeypatch, *, pid: int, phase: str | None,
         "intent": "cancel", "created_at": created,
         "params": {"product_path": str(product), "name": "demo"},
         "source": {"path": str(product), "sha256": sha_of(product)},
-        "pid": pid, "create_time": 0.0, "cmdline": ["ptrade_deploy_child"],
+        "pid": pid, "create_time": create_time, "cmdline": ["ptrade_deploy_child"],
         "manual_check_path": str(jd / "backup"),
     }, ensure_ascii=False), encoding="utf-8")
     if phase is not None:
@@ -911,15 +920,38 @@ def _mk_job_with_phase(tmp_path, monkeypatch, *, pid: int, phase: str | None,
 
 
 def test_d2_02_cancel_at_early_phase_releases(tmp_path, monkeypatch):
-    """早期阶段（started）取消且退出已确认 ⇒ cancelled，且不要求人工检查。"""
+    """早期阶段（started）取消且退出**已确认** ⇒ cancelled，且不要求人工检查。
+
+    `create_time=1.0`（>0）：使 pid 不存在时 `probe_liveness` 判 **EXITED**，
+    这才是「退出已确认」。若传 0.0，按 §3.7 第 2 条属「身份证据缺失 ⇒
+    UNCONFIRMED」，不能代表已退出——那样断言会与内核语义冲突。
+    """
     mgr, jid, jd, demo, product = _mk_job_with_phase(
-        tmp_path, monkeypatch, pid=999301, phase="started")
+        tmp_path, monkeypatch, pid=999301, phase="started", create_time=1.0)
     st = mgr.status(jid)
-    # 早期未进内核：可判为安全终止，不占锁、不要求人工检查
+    # 早期未进内核 + 确证退出：可判为安全终止，不占锁、不要求人工检查
     assert st.get("manual_check") in (None, "none"), \
-        f"早期取消不应要求人工检查: {st.get('manual_check')!r}"
+        f"早期取消且退出已确认，不应要求人工检查: {st.get('manual_check')!r}"
     assert st.get("state") in ("cancelled", "running", "unconfirmed"), \
         f"早期取消状态异常: {st.get('state')!r}"
+
+
+def test_d2_02b_cancel_early_phase_unconfirmed_holds(tmp_path, monkeypatch):
+    """早期阶段取消但**退出未确认**（create_time=0）⇒ 必须保留人工检查。
+
+    老师第 38 轮：`_reconcile` 原用 `not alive` 推定退出，会把
+    「身份无法确认」压成「已退出」并判 cancelled 干净终态 ⇒ 作业失去保护。
+    本例锁定修后行为（fail-closed）。
+    """
+    mgr, jid, jd, demo, product = _mk_job_with_phase(
+        tmp_path, monkeypatch, pid=999311, phase="started", create_time=0.0)
+    st = mgr.status(jid)
+    assert st.get("manual_check") == "required", \
+        f"退出未确认却未要求人工检查（可能误判已退出）: {st.get('manual_check')!r}"
+    assert st.get("exit_confirmed") is False, \
+        f"退出未确认却置 exit_confirmed={st.get('exit_confirmed')!r}"
+    assert st.get("state") == "unconfirmed", \
+        f"应保持 unconfirmed，实际 {st.get('state')!r}"
 
 
 def test_d2_03_cancel_after_kernel_started_holds(tmp_path, monkeypatch):

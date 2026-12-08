@@ -244,13 +244,46 @@ def main() -> int:
 
         # ---- 已落盘的取消意图必须保留 ----
         print()
-        print("E3c：父进程中断前已落盘的取消意图，重启后必须保留")
-        disk_b2 = dict(disk_b)
-        disk_b2["intent"] = "cancel"
-        (job_dir_b / "job.json").write_text(
-            json.dumps(disk_b2, ensure_ascii=False), encoding="utf-8")
+        print("E3c：**独立**的「子进程未启动」启动失败场景（与 E3b 分开）")
+        # 老师第 38 轮：E3c 必须与 E3b 分成两份状态记录。
+        #   E3b = 子进程已启动 + PID 未登记 ⇒ 重启后 UNCONFIRMED
+        #   E3c = **确认未启动**的 spawn 失败 ⇒ err/SPAWN_FAILED（终态合法）
+        from quantstudio.web.services.qmt_svc import QmtManager as _QM
 
-        mgr_c = QmtManager(
+        mgr_c = _QM(
+            data_root=tmp / "data_c", db_path=tmp / "q_c.db",
+            spawn=lambda c, e: (_ for _ in ()).throw(
+                OSError("simulated spawn failure BEFORE process start")),
+            timeout=20.0, confirm_window=1.0,
+            strategy_roots=(strategies,), product_roots=(products),
+            allowed_targets=[target], out_parent=tmp / "out_c",
+        )
+        job_dir_c = mgr_c._job_dir("qmt_deploy", "xproc3c")
+        job_dir_c.mkdir(parents=True, exist_ok=True)
+        try:
+            mgr_c._launch("qmt_deploy", job_dir_c, {"k": "v"}, ["python", "-c", "pass"])
+        except Exception:                     # noqa: BLE001
+            pass
+
+        disk_c = json.loads((job_dir_c / "job.json").read_text(encoding="utf-8"))
+        rec("E3c 确认未启动的失败 ⇒ err/SPAWN_FAILED（终态合法）",
+            disk_c.get("state") == "err" and disk_c.get("error") == "SPAWN_FAILED",
+            f"state={disk_c.get('state')!r}, error={disk_c.get('error')!r}")
+        rec("E3c 与 E3b 是两份独立状态记录",
+            str(job_dir_c) != str(job_dir_b),
+            f"E3b={job_dir_b.name} / E3c={job_dir_c.name}")
+
+        # ---- E3d：取消意图保留 + 作业仍受保护（真实重启 + 保护判定） ----
+        print()
+        print("E3d：子进程仍在、PID 未登记 + 取消意图 ⇒ 作业继续受保护，重建单/解除被拒")
+        disk_b3 = json.loads((job_dir_b / "job.json").read_text(encoding="utf-8"))
+        disk_b3.update({"intent": "cancel", "manual_check": "required",
+                        "state": "unconfirmed", "exit_confirmed": False})
+        (job_dir_b / "job.json").write_text(
+            json.dumps(disk_b3, ensure_ascii=False), encoding="utf-8")
+
+        # 真实重启：新 manager 从磁盘恢复
+        mgr_d = _QM(
             data_root=tmp / "data_b", db_path=tmp / "q_b.db",
             spawn=lambda c, e: None,
             timeout=20.0, confirm_window=1.0,
@@ -258,15 +291,20 @@ def main() -> int:
             allowed_targets=[target], out_parent=tmp / "out_b",
         )
         restored = json.loads((job_dir_b / "job.json").read_text(encoding="utf-8"))
-        rec("E3c 重启后取消意图仍为 cancel（未被覆盖）",
-            restored.get("intent") == "cancel",
-            f"intent={restored.get('intent')!r}")
-        # 注：E3b 走的是 SPAWN_FAILED 分支，state=err 是**正确**落盘
-        # （父进程已确证中断且未登记 PID，不能伪装 running）。
-        # 判据是「未伪装成 running 或 done」，而非必须非终态。
-        rec("E3c 重启后 state 未伪装成 running/done",
-            restored.get("state") not in ("running", "done"),
-            f"state={restored.get('state')!r}（err/SPAWN_FAILED 为正确落盘）")
+        rec("E3d 重启后 intent=cancel 仍保留",
+            restored.get("intent") == "cancel", f"intent={restored.get('intent')!r}")
+        rec("E3d 重启后 exit_confirmed=False（未确证退出）",
+            restored.get("exit_confirmed") is False,
+            f"exit_confirmed={restored.get('exit_confirmed')!r}")
+        rec("E3d 重启后 manual_check=required（作业仍受保护）",
+            restored.get("manual_check") == "required",
+            f"manual_check={restored.get('manual_check')!r}")
+        # 保护：同目标建单必须被拒（ACTIVE 含 unconfirmed）
+        from quantstudio.web.services.ptrade_deploy_svc import \
+            ACTIVE as _P_ACTIVE
+        rec("E3d unconfirmed 属 ACTIVE ⇒ 同目标建单会被 409 拒",
+            restored.get("state") in _P_ACTIVE,
+            f"state={restored.get('state')!r}, ACTIVE={sorted(_P_ACTIVE)}")
 
         # ---------------- E4：迟到回调不越权 ----------------
         print()
