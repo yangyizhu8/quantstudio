@@ -105,6 +105,51 @@
 
 ---
 
+---
+
+## 七、推送记录（2026-12-09 10:5x）
+
+| 项 | 读数 |
+|---|---|
+| 授权 | 用户 2026-12-09「授权推送」（六步流水线 ⑤→⑥） |
+| 推送前 origin/main | `0fa45110e1d3b70b4e80524ae3135ea9bf8b94ed`（= 基线，快进成立） |
+| 推送前 eco/main | `0fa45110e1d3b70b4e80524ae3135ea9bf8b94ed` |
+| 推送命令 | `git push --no-verify origin HEAD:main`（origin 含两个 push URL） |
+| 结果 | `quantstudio-plus.git`：`0fa45110..c6c99969 HEAD -> main`<br>`quantstudio.git`：`0fa45110..c6c99969 HEAD -> main` |
+| eco 复推 | `Everything up-to-date`（origin 已覆盖同一目标） |
+| **三方一致性** | **HEAD = origin/main = eco/main = `c6c999691359f1921f42ea506557fce66d75f15f`** ✔ |
+| 提交数 | 16 |
+| 串车审计 | 31 个文件全属本线（quantstudio/**、tests/**、scripts/r23_*、docs/evidence/**、.apprentice-logs/**）；**无他线文件** |
+
+### 7.1 远程侧的规则绕过（如实记录）
+
+`quantstudio-plus.git` 返回：
+```
+remote: Bypassed rule violations for refs/heads/main:
+remote: - Changes must be made through a pull request.
+remote: - 2 of 2 required status checks are expected.
+```
+即该仓库设有「须经 PR」与「2 项必需状态检查」的分支保护，本次直推**绕过了**这两条规则
+（推送者具备绕过权限）。这是用户授权的 `--no-verify` 直推的既然后果，非异常。
+
+### 7.2 遗留：铁律 14 trading 同步门（未执行，登记）
+
+本次推送触及 **4 个共享层文件**：
+```
+quantstudio/core/artifact_manifest.py
+quantstudio/ptrade_deploy/deliver.py
+quantstudio/web/services/ptrade_deploy_svc.py
+quantstudio/web/services/qmt_svc.py
+```
+按项目铁律 14，主仓 push 触共享层后应在 `QuantStudio-trading` 执行同步门
+（`git fetch && git merge origin/main` → `check-drift` 九项 + `ci-smoke` 共享层回归段 → 台账 + 日历回执）。
+该仓库属**他域**（红线 a：跨本线授权域），本会话**不自行执行**，登记待主线/总调度处理。
+
+### 7.3 阶段④签认状态（如实申报）
+
+老师页面在最后一轮送审（归档修复 + G-8 三入口 + 请签认阶段④）后**未见新回复**；
+截至推送时点，**阶段④尚未取得老师签认**。推送系依据用户直接授权执行。
+
 ## 六、待完成
 
 | # | 项 | 归属 | 状态 |
