@@ -22,6 +22,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
 from quantstudio.ptrade_deploy.profiler import build_profile  # noqa: E402
 from quantstudio.ptrade_deploy.config import (  # noqa: E402
@@ -34,17 +35,86 @@ VOL_YAML = HV / "hv_vol_regime.yaml"
 CAN_YAML = HV / "hv_canslim.yaml"
 VOL_SRC_PATH = (REPO / "output" / "ptrade_export" / "vol_regime_mom_rev"
                 / "vol_regime_mom_rev_ptrade.py")
-#: PD-0016 D3（测试健壮性）：真实产物可能被清理（`output/` 在 `.gitignore` 内、无 git 兜底）。
-#: 原实现用 `next(...)` 硬取，产物缺失时**收集期** StopIteration 崩，会阻塞整个套件验收；
-#: 改为 next(..., None) + 模块级 skip，缺失时给出可操作原因而不是崩溃。
 CAN_SRC_PATH = next((REPO / "output" / "ptrade_export").glob(
     "CANSLIM*/CANSLIM*_ptrade.py"), None)
 VOL_CFG = load_config_from_yaml(VOL_YAML.read_text(encoding="utf-8"))
 
-pytestmark = pytest.mark.skipif(
-    CAN_SRC_PATH is None or not VOL_SRC_PATH.exists(),
-    reason="依赖的真实 PTrade 产物缺失（output/ptrade_export 被清理）；"
-           "需先 `qs-compile import` 重建 CANSLIM / vol_regime_mom_rev 产物")
+_SYNTHETIC_MIXED_TEMPLATE = '''# -*- coding: utf-8 -*-
+"""受控合成混合形态 PTrade 源（OI-23 干净树夹具解耦，零依赖 output/ptrade_export）。"""
+
+
+def initialize(context):
+    g.inited = False
+    g.week_key = None
+    set_universe(['510300.SS'])
+    run_daily(context, {mount_func}, time='15:00')
+
+
+def handle_data(context, data):
+    """诊断占位（决策在 run_daily 15:00）。"""
+    log.debug('bar %s' % (context.current_dt,))
+
+
+def {mount_func}(context):
+    hist = get_history(20, '1d', 'close', ['510300.SS'], fq='pre', include=False)
+    closes = hist['510300.SS']
+    ma_short = closes[-5:].mean()
+    ma_long = closes[-20:].mean()
+    today = get_history(2, '1d', 'close', ['510300.SS'], fq='pre', include=False)
+    week_key = str(today['510300.SS'].index[-1])[:10]
+    if g.week_key == week_key:
+        return
+    g.week_key = week_key
+    if ma_short > ma_long:
+        order_target('510300.SS', 10000)
+        g.state['last_action'] = 'hold_etf'
+    else:
+        order_target('510300.SS', 0)
+        g.state['last_action'] = 'cash'
+'''
+
+
+@pytest.fixture(autouse=True)
+def _controlled_mixed_fixtures(tmp_path, monkeypatch):
+    """OI-23：在 tmp_path 生成受控 VOL/CAN 混合形态产物与配置，取代仓内 output/ptrade_export 依赖。"""
+    src_root = tmp_path / "ptrade_export"
+    vol_dir = src_root / "vol_regime_mom_rev"
+    can_dir = src_root / "CANSLIM_synth"
+    out_root = tmp_path / "deploy_out"
+    vol_dir.mkdir(parents=True)
+    can_dir.mkdir(parents=True)
+
+    vol_src = vol_dir / "vol_regime_mom_rev_ptrade.py"
+    can_src = can_dir / "CANSLIM_synth_ptrade.py"
+    vol_src.write_text(_SYNTHETIC_MIXED_TEMPLATE.format(mount_func="monthly_rebalance"), encoding="utf-8")
+    can_src.write_text(_SYNTHETIC_MIXED_TEMPLATE.format(mount_func="weekly_rebalance"), encoding="utf-8")
+
+    vol_yaml = tmp_path / "hv_vol_regime.yaml"
+    can_yaml = tmp_path / "hv_canslim.yaml"
+    for yml_path, sid, spath in (
+        (vol_yaml, "hv_vol_regime_v6", vol_src),
+        (can_yaml, "hv_canslim_v6", can_src),
+    ):
+        yml_path.write_text(
+            f"strategy_id: {sid}\n"
+            f"source: {spath.as_posix()}\n"
+            f"execution:\n"
+            f"  profile: daily_eod_1450\n"
+            f"persistence:\n"
+            f"  enabled: true\n"
+            f"  state_file: \"{sid}_state.pkl\"\n"
+            f"  save_points: [\"after_trading_end\"]\n"
+            f"output:\n"
+            f"  root: {out_root.as_posix()}\n",
+            encoding="utf-8",
+        )
+
+    mod = sys.modules[__name__]
+    monkeypatch.setattr(mod, "VOL_SRC_PATH", vol_src)
+    monkeypatch.setattr(mod, "CAN_SRC_PATH", can_src)
+    monkeypatch.setattr(mod, "VOL_YAML", vol_yaml)
+    monkeypatch.setattr(mod, "CAN_YAML", can_yaml)
+    monkeypatch.setattr(mod, "VOL_CFG", load_config_from_yaml(vol_yaml.read_text(encoding="utf-8")))
 
 
 def _src(path: Path) -> str:
@@ -53,10 +123,10 @@ def _src(path: Path) -> str:
 
 # ---------------------------------------------------------------- P1 D1′ --
 
-@pytest.mark.parametrize("path", [VOL_SRC_PATH, CAN_SRC_PATH],
-                         ids=["vol_regime", "canslim"])
-def test_p1_real_mixed_products_detected_as_stub(path):
-    """真实混合形态产物（mtime 2026-08-27 上游既有形态）判为诊断型 stub。"""
+@pytest.mark.parametrize("key", ["vol_regime", "canslim"])
+def test_p1_real_mixed_products_detected_as_stub(key):
+    """受控混合形态产物（诊断型 stub handle_data + 单 run_daily 挂载）判为诊断型 stub。"""
+    path = VOL_SRC_PATH if key == "vol_regime" else CAN_SRC_PATH
     profile = build_profile(_src(path))
     assert profile["handle_data_stub"] is True, profile["handle_data_stub_reasons"]
     assert len(profile["run_daily_mounts"]) == 1, profile["run_daily_mounts"]
@@ -183,9 +253,9 @@ def test_transform_mixed_preserves_stub_and_rewraps_target():
 
 # ---------------------------------------------------------------- 端到端 --
 
-@pytest.mark.parametrize("yaml_path", [VOL_YAML, CAN_YAML],
-                         ids=["vol_regime", "canslim"])
-def test_mixed_end_to_end_all_stages_pass(yaml_path):
+@pytest.mark.parametrize("key", ["vol_regime", "canslim"])
+def test_mixed_end_to_end_all_stages_pass(key):
+    yaml_path = VOL_YAML if key == "vol_regime" else CAN_YAML
     d = run_deploy(str(yaml_path)).to_dict()
     failed = {k: v for k, v in d["stages"].items() if v["status"] != "PASS"}
     assert d["status"] == "PASS", failed
@@ -195,14 +265,20 @@ def test_mixed_end_to_end_all_stages_pass(yaml_path):
 
 # ------------------------------------------------------------ 三路 parity --
 
-def test_mixed_three_way_parity_sha():
-    """§7.3 完整形态：内核 == CLI == PyQt 三入口产物 SHA256 逐位一致（混合形态源）。"""
+def test_mixed_three_way_parity_sha(monkeypatch):
+    """§7.3 完整形态：内核 == CLI == PyQt 三入口产物 SHA256 逐位一致（混合形态源；守 4.4/2.2 防同源条款）。"""
     pytest.importorskip("PyQt6")
     pytest.importorskip("qfluentwidgets")
+    monkeypatch.setattr(
+        "quantstudio.ptrade_deploy.runner.default_policy",
+        lambda: operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True),
+    )
     from quantstudio.strategy_compiler.cli import main  # noqa: E402
     from quantstudio.gui.tabs.deploy_tab import run_deploy_kernel  # noqa: E402
 
-    d = run_deploy(str(VOL_YAML)).to_dict()
+    # 2.2/4.4 防同源硬约束：期望 policy 在测试内按规格独立显式构造，严禁从壳层导出或截获同一实例
+    expected_policy = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
+    d = run_deploy(str(VOL_YAML), policy=expected_policy).to_dict()
     assert d["status"] == "PASS"
     product = Path(d["artifacts"]["product"])
     digest = lambda: hashlib.sha256(product.read_bytes()).hexdigest()
