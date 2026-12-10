@@ -44,19 +44,20 @@ def test_qmt_hash_recorded_in_yaml():
 
 
 def test_negative_tamper_qmt_const_fails_and_restores():
-    original = SRC_QMT.read_text(encoding="utf-8")
-    assert '_QS_QMT_MODULE_VERSION = "M2b-block2-rev1"' in original
+    original_bytes = SRC_QMT.read_bytes()
+    needle = b'_QS_QMT_MODULE_VERSION = "M2b-block2-rev1"'
+    assert needle in original_bytes
     try:
-        tampered = original.replace(
-            '_QS_QMT_MODULE_VERSION = "M2b-block2-rev1"',
-            '_QS_QMT_MODULE_VERSION = "M2b-block2-rev1-TAMPER"',
+        tampered_bytes = original_bytes.replace(
+            needle,
+            b'_QS_QMT_MODULE_VERSION = "M2b-block2-rev1-TAMPER"',
         )
-        SRC_QMT.write_text(tampered, encoding="utf-8")
+        SRC_QMT.write_bytes(tampered_bytes)
         r = _run_check()
         assert r.returncode == 1, f"篡改 QMT 常量未追认必须 exit 1，实得 {r.returncode}:\n{r.stdout}"
         assert "QMT wrapper 渲染常量已变更" in r.stdout, "FAIL 输出应指明 QMT 契约面"
     finally:
-        SRC_QMT.write_text(original, encoding="utf-8")
+        SRC_QMT.write_bytes(original_bytes)
     r2 = _run_check()
     assert r2.returncode == 0, f"还原后应恢复绿：\n{r2.stdout}"
 

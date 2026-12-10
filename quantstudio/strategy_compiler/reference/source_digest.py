@@ -18,6 +18,15 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _read_lf_bytes(path: Path) -> bytes:
+    """Return LF-normalized bytes for `path` (preferring git blob, falling back to CRLF->LF)."""
+    data = _git_blob_bytes(path)
+    if data is None:
+        # Not in a repo / not tracked: normalize CRLF→LF in memory for cross-platform stability.
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+    return data
+
+
 def sha256_file(path: str | Path) -> str:
     """Deterministic SHA-256 over a file's content, CRLF-safe.
 
@@ -26,12 +35,7 @@ def sha256_file(path: str | Path) -> str:
     Falls back to raw bytes (LF-normalized in-memory) for non-repo paths. This is
     required for byte-level determinism of frozen artifacts and provenance hashes.
     """
-    p = Path(path)
-    data = _git_blob_bytes(p)
-    if data is None:
-        # Not in a repo / not tracked: normalize CRLF→LF in memory for cross-platform stability.
-        data = p.read_bytes().replace(b"\r\n", b"\n")
-    return sha256_bytes(data)
+    return sha256_bytes(_read_lf_bytes(Path(path)))
 
 
 def _git_blob_bytes(path: Path) -> bytes | None:
@@ -130,8 +134,8 @@ def compute_source_digest(
     """
     oracle_digest = sha256_file(oracle_path)
     spec_digest = sha256_file(spec_path)
-    # artifact_schema_digest: concatenation of the 4 schema files in fixed order
-    schema_blob = b"".join(Path(p).read_bytes() for p in artifact_schema_paths)
+    # artifact_schema_digest: concatenation of the 4 schema files in fixed order (LF-normalized)
+    schema_blob = b"".join(_read_lf_bytes(Path(p)) for p in artifact_schema_paths)
     artifact_schema_digest = sha256_bytes(schema_blob)
     config_digest = sha256_json(config_spec)
 
