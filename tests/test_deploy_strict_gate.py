@@ -22,19 +22,29 @@ import yaml
 
 from quantstudio.core.path_policy import operator_policy
 from quantstudio.ptrade_deploy import runner
+from quantstudio.strategy_compiler.source_import import convert_source
 
 
 @pytest.fixture()
 def isolated(tmp_path: Path):
-    """隔离的来源根 + 输出根 + 合法 GEN sidecar。"""
+    """隔离的来源根 + 输出根 + 第一跳 convert_source 产物 + 合法 GEN sidecar。"""
+    raw_root = tmp_path / "raw_input"
     src_root = tmp_path / "src_root"
     out_root = tmp_path / "out_root"
+    raw_root.mkdir()
     src_root.mkdir()
     out_root.mkdir()
 
+    raw_strategy = raw_root / "demo_strategy_raw.py"
+    raw_strategy.write_text(
+        "# demo\ndef initialize(context):\n    pass\n\ndef handle_data(context, bar):\n    pass\n",
+        encoding="utf-8",
+    )
+    # 正向用例走真实两跳（第一跳 convert_source 产物写入受管 src_root，不搭车豁免）
+    hop1 = convert_source(str(raw_strategy), strategy_id="demo_strategy", verbose=False)
+    assert getattr(hop1, "converted_code", None), f"第一跳转换失败：{hop1}"
     strategy = src_root / "demo_strategy.py"
-    strategy.write_text("# demo\ndef handle_data(ctx, bar):\n    pass\n",
-                        encoding="utf-8")
+    strategy.write_text(hop1.converted_code, encoding="utf-8")
     # 合法 GEN sidecar：`<source>.gen.json`，判据字段为 `gen_ts`
     # （preflight.py:319 `payload.get("gen_ts")`，格式 %Y-%m-%dT%H:%M:%S）
     # 必须【晚于】源文件 mtime，否则触发 IMPORT-FRESHNESS（PD-2026-0019 防假重转）
