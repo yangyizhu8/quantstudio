@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -124,3 +125,20 @@ def test_sc011_backup_is_rename_with_evidence(tmp_path, monkeypatch):
     assert backup_file.stat().st_ino == ino_before
     assert backup_file.stat().st_size == size_before
     assert elapsed < 5.0, f"同卷 rename 备份应 O(1)，实测 {elapsed:.2f}s"
+
+
+def test_oi21_same_second_two_imports_unique_backup_dirs(tmp_path, monkeypatch):
+    """OI-21 回归（REG-J3-07）：同秒两次导入按 <stamp> → <stamp>_1 递增且不覆盖既有备份。"""
+    server, bundle, client = _client_env(tmp_path, monkeypatch, "update")
+    fixed_now = datetime(2026, 12, 10, 17, 34, 15)
+    monkeypatch.setattr(I, "_now", lambda now=None: fixed_now)
+
+    first = _import(client, bundle, server.config_root)
+    second = _import(client, bundle, server.config_root)
+
+    assert first.ok, first.reasons
+    assert second.ok, second.reasons
+    assert Path(first.backup["dir"]).name == "backup_import_20261210_173415"
+    assert Path(second.backup["dir"]).name == "backup_import_20261210_173415_1"
+    assert Path(first.backup["dir"]).is_dir()
+    assert Path(second.backup["dir"]).is_dir()

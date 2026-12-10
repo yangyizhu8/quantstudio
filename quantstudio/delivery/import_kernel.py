@@ -194,6 +194,35 @@ def detect_mode(data_root: Path) -> str:
     return "repair"
 
 
+BACKUP_DIR_COLLISION_MAX = 32
+
+
+def _make_backup_dir(data_root: Path, stamp: str) -> Path:
+    """建备份目录；同一秒内撞名时递增后缀，不覆盖既有目录、不抛异常（REG-J3-07）。
+
+    首个候选名与旧实现逐字相同（``backup_import_<YYYYmmdd_HHMMSS>``），故正常路径的目录名不变；
+    仅当同名目录已存在（同一秒内连续两次导入、或上次异常退出留下的目录）时，改用
+    ``backup_import_<stamp>_<n>``（n 从 1 起）。全部候选都被占满时抛 FileExistsError，交由调用方
+    按既有异常路径处理——不静默改名到无界，避免目录名失去「何时备份」的语义。
+    """
+    first = Path(data_root) / f"{BACKUP_DIR_PREFIX}{stamp}"
+    try:
+        first.mkdir(parents=True, exist_ok=False)
+        return first
+    except FileExistsError:
+        pass
+    for n in range(1, BACKUP_DIR_COLLISION_MAX + 1):
+        candidate = Path(data_root) / f"{BACKUP_DIR_PREFIX}{stamp}_{n}"
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            continue
+    raise FileExistsError(
+        f"备份目录名连续 {BACKUP_DIR_COLLISION_MAX} 个候选均已存在：{BACKUP_DIR_PREFIX}{stamp}[_n]"
+    )
+
+
 # ── 备份 / 覆盖 / 回滚 ──────────────────────────────────────────────────────
 def _backup(
     *, data_root: Path, journal: J.Journal, mode: str, manifest_doc: Dict,
@@ -203,8 +232,7 @@ def _backup(
     J.save(journal, data_root)
 
     stamp = _now().strftime("%Y%m%d_%H%M%S")
-    backup_dir = data_root / f"{BACKUP_DIR_PREFIX}{stamp}"
-    backup_dir.mkdir(parents=True, exist_ok=False)
+    backup_dir = _make_backup_dir(data_root, stamp)
     journal.backup_dir = str(backup_dir)
 
     same_volume = P.same_volume(data_root, backup_dir)
