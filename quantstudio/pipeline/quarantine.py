@@ -220,13 +220,13 @@ class Quarantine:
     # ------------------------------------------------------------------
     # M1 第二批：受控 status 写入（转换表 + 单事务 + 备份/回滚支撑）
     # ------------------------------------------------------------------
-    # 老师第 32 轮裁定（Q2.1）收窄为**最小迁移表**：
-    # 现有材料不足以确认 pending_repair→replayed 或 fixed→archived 已获产品批准，
-    # 故不纳入受控写入口。archived 与 replayed 均为终态。
-    # 既有 mark_fixed()/mark_replayed() 保留原行为，不走本表。
+    # OI-14 用户裁定（「1、选他线（宽）。2、路线 A。」）放宽两条边：
+    # pending_repair→replayed 与 fixed→archived 纳入受控写入口；
+    # 风险说明：跳过回放直接归档（fixed→archived / pending_repair→replayed）需在调用/审计侧留痕。
+    # archived 与 replayed 均为终态。既有 mark_fixed()/mark_replayed() 保留原行为，不走本表。
     STATUS_TRANSITIONS = {
-        "pending_repair": frozenset({"fixed", "archived"}),
-        "fixed": frozenset({"replayed"}),
+        "pending_repair": frozenset({"fixed", "replayed", "archived"}),
+        "fixed": frozenset({"replayed", "archived"}),
         "replayed": frozenset(),
         "archived": frozenset(),
     }

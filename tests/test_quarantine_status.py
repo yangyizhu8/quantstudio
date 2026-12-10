@@ -92,16 +92,23 @@ def test_Q4_terminal_states_are_terminal(q: Quarantine):
             assert ei.value.http_status == 409, f"{qid}->{target} 应 409"
 
 
-def test_Q4b_narrowed_table_only_allows_approved_moves(q: Quarantine):
-    """最小迁移表：pending_repair→{fixed,archived}；fixed→{replayed}。"""
+def test_Q4b_widened_table_allows_oi14_moves(q: Quarantine):
+    """OI-14 用户裁定（「1、选他线（宽）。2、路线 A。」）：
+    pending_repair→{fixed,replayed,archived}；fixed→{replayed,archived}；同态仍拒绝 409。
+    """
     assert q.set_status([1], "fixed")["updated"] == 1
     assert q.set_status([2], "archived")["updated"] == 1
     assert q.set_status([1], "replayed")["updated"] == 1
-    # 未获批准的迁移必须拒绝
+    # OI-14 放宽两条边：pending_repair→replayed 与 fixed→archived
     _insert(q, 20, "pending_repair")
+    assert q.set_status([20], "replayed")["updated"] == 1
+    _insert(q, 21, "fixed")
+    assert q.set_status([21], "archived")["updated"] == 1
+    # 未放宽路径（如同态 fixed→fixed）仍应返回 409
+    _insert(q, 22, "fixed")
     with pytest.raises(QuarantineStatusError) as ei:
-        q.set_status([20], "replayed")
-    assert ei.value.http_status == 409, "pending_repair→replayed 未获批"
+        q.set_status([22], "fixed")
+    assert ei.value.http_status == 409, "同态 fixed→fixed 应拒绝"
 
 
 def test_Q5_empty_ids_rejected(q: Quarantine):
