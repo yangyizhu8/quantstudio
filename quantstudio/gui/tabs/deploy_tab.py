@@ -43,12 +43,13 @@ def run_deploy_kernel(config_path: str) -> dict:
     """唯一内核调用点（审计检查点：壳内零转换逻辑）。
 
     CLI（quantstudio.strategy_compiler.cli.cmd_deploy）与本 tab 的 DeployWorker
-    共用本函数直调内核 run_deploy——对等判据 = 双端产物 SHA256 逐位一致（§7.3）。
+    共用显式传入 default_policy() 直调内核 run_deploy——对等判据 = 三端产物 SHA256 逐位一致（§7.3）。
 
-    T1：不传 policy ⇒ 恒用内核 DEFAULT_DEPLOY_POLICY（严格默认；无用户可见覆盖开关）。
+    M3 第一刀：与 CLI / Web 壳层统一显式传入 ``runner.default_policy()``。
     """
     from quantstudio.ptrade_deploy import run_deploy
-    return run_deploy(config_path).to_dict()
+    from quantstudio.ptrade_deploy.runner import default_policy
+    return run_deploy(config_path, policy=default_policy()).to_dict()
 
 
 class DeployWorker(QThread):

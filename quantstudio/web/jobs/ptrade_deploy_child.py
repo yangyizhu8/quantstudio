@@ -77,9 +77,8 @@ def main(argv=None) -> int:
                                output_root=str(DEMO_ROOT), dir_name=args.name,
                                keep_versions=args.keep_versions),
             encoding="utf-8")
-        # 老师第 30 轮裁定（最小接口修复）：
-        # **Web 入口显式传受管根的严格 policy** —— 旧 CLI/PyQt 不传（保持基线行为），
-        # 二者仍复用同一内核。compat 只登记审计字段，继续经过相同闸门。
+        # M3 第一刀：CLI / PyQt / Web 三端壳层统一显式传入 default_policy() 走严格输入闸门。
+        # compat 只登记审计字段，继续经过相同闸门。
         from quantstudio.ptrade_deploy.runner import default_policy
         report = _run_deploy(str(config_path), compat=bool(args.compat),
                              policy=default_policy())

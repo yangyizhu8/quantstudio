@@ -186,7 +186,8 @@ def cmd_deploy(args: argparse.Namespace) -> int:
         return 2
 
     from quantstudio.ptrade_deploy import run_deploy
-    d = run_deploy(str(config_path)).to_dict()
+    from quantstudio.ptrade_deploy.runner import default_policy
+    d = run_deploy(str(config_path), policy=default_policy()).to_dict()
 
     for stage, payload in d["stages"].items():
         status = payload.get("status") if isinstance(payload, dict) else payload

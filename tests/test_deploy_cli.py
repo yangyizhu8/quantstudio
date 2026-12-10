@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
 from quantstudio.strategy_compiler.cli import build_parser, main  # noqa: E402
 
@@ -25,13 +26,23 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_cli_deploy_fixture_passes():
+def test_cli_deploy_fixture_passes(monkeypatch):
+    monkeypatch.setattr(
+        "quantstudio.ptrade_deploy.runner.default_policy",
+        lambda: operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True),
+    )
     assert main(["deploy", str(DAILY_CFG)]) == 0
 
 
-def test_cli_kernel_parity_sha():
-    """同一配置：CLI 壳产物 == 内核直调产物（哈希门禁，§7.3 的 CLI 侧形态）。"""
-    kernel = run_deploy(str(DAILY_CFG)).to_dict()
+def test_cli_kernel_parity_sha(monkeypatch):
+    """同一配置：CLI 壳产物 == 内核直调产物（哈希门禁，§7.3 的 CLI 侧形态；遵守 4.4 防同源条款）。"""
+    monkeypatch.setattr(
+        "quantstudio.ptrade_deploy.runner.default_policy",
+        lambda: operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True),
+    )
+    # 4.4 防同源条款：对照组期望 policy 在测试内按非受管 fixture 规格独立显式构造，绝不复用或截获壳层实例
+    expected_policy = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
+    kernel = run_deploy(str(DAILY_CFG), policy=expected_policy).to_dict()
     assert kernel["status"] == "PASS"
     h_kernel = _sha(Path(kernel["artifacts"]["product"]))
 

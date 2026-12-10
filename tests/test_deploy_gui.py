@@ -24,6 +24,7 @@ pytest.importorskip("qfluentwidgets")
 FIXTURE_DIR = Path(__file__).resolve().parent / "deploy_fixtures"
 DAILY_CFG = FIXTURE_DIR / "deploy_daily_eod.yaml"
 
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
 from quantstudio.strategy_compiler.cli import main  # noqa: E402
 from quantstudio.gui.tabs.deploy_tab import DeployTab, run_deploy_kernel  # noqa: E402
@@ -33,14 +34,20 @@ _QT_APP = None
 
 
 def _sha_of_kernel_run() -> tuple[str, str]:
-    d = run_deploy(str(DAILY_CFG)).to_dict()
+    # 4.4 防同源条款：对照组期望 policy 在测试内按规格独立显式构造，严禁从壳层导出或截获复用
+    expected_policy = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
+    d = run_deploy(str(DAILY_CFG), policy=expected_policy).to_dict()
     assert d["status"] == "PASS"
     return d["artifacts"]["product"], hashlib.sha256(
         Path(d["artifacts"]["product"]).read_bytes()).hexdigest()
 
 
-def test_three_way_parity_sha():
-    """§7.3 完整形态：内核 == CLI == PyQt 三入口产物 SHA256 逐位一致。"""
+def test_three_way_parity_sha(monkeypatch):
+    """§7.3 完整形态：内核 == CLI == PyQt 三入口产物 SHA256 逐位一致（遵守 4.4 防同源条款）。"""
+    monkeypatch.setattr(
+        "quantstudio.ptrade_deploy.runner.default_policy",
+        lambda: operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True),
+    )
     product_path, h_kernel = _sha_of_kernel_run()
 
     assert main(["deploy", str(DAILY_CFG)]) == 0
