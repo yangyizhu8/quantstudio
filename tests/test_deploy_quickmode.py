@@ -313,11 +313,20 @@ def test_keep_versions_n_prunes_old(tmp_path):
 
 # ------------------------------------------------------------ GUI 冒烟 --
 
-def test_deploy_tab_quick_widgets():
+def test_deploy_tab_quick_widgets(tmp_path, monkeypatch):
     pytest.importorskip("PyQt6")
     pytest.importorskip("qfluentwidgets")
     from PyQt6.QtWidgets import QApplication
     from quantstudio.gui.tabs.deploy_tab import DeployTab
+
+    # OI-12：显式在 tmp_path 构造受控模拟产物并重定向 quickmode.DEFAULT_SCAN_ROOT，
+    # 消除对被 .gitignore 排除的仓库 output/ptrade_export/ 的隐式耦合。
+    strat_dir = tmp_path / "demo_strat"
+    strat_dir.mkdir(parents=True, exist_ok=True)
+    (strat_dir / "demo_strat_ptrade.py").write_text(
+        "# mock ptrade artifact for OI-12\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(quickmode, "DEFAULT_SCAN_ROOT", tmp_path)
 
     # QApplication 全进程存活（qfluentwidgets 的 QConfig 为 QObject 单例，
     # app 被回收后 C++ 侧悬空 → RuntimeError）；模块级持有。
