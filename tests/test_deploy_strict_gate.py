@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 
@@ -67,6 +68,17 @@ def isolated(tmp_path: Path):
             "out_root": out_root, "strategy": strategy, "tmp": tmp_path}
 
 
+_UNMANAGED_TEST_POLICY = operator_policy(
+    source_roots=(),
+    output_roots=(),
+    allow_arbitrary=True,
+)
+_WEANING_ERR_RE = (
+    r"run_deploy\(\).*请显式传入 policy，例如 default_policy\(\) 或 operator_policy\(\.\.\.\)"
+    r".*OI-16 / M2-B11"
+)
+
+
 # ---------------------------------------------------------------- 严格分支
 
 
@@ -111,23 +123,19 @@ def test_strict_gate_rejects_missing_gen_sidecar(isolated):
     assert "GEN sidecar" in d["stages"]["P0_preflight"]["reason"]
 
 
-# ---------------------------------------------------------------- 旧入口基线
+# ---------------------------------------------------------------- 非托管策略（strict_gate=False）
 
 
 def test_legacy_entry_keeps_baseline(isolated):
-    """不传 policy ⇒ 保持基线行为（strict_gate=False）。"""
-    d = runner.run_deploy(str(isolated["cfg"])).to_dict()
+    """显式传非托管开放策略 ⇒ strict_gate=False（关闭托管根目录严审）。"""
+    d = runner.run_deploy(str(isolated["cfg"]), policy=_UNMANAGED_TEST_POLICY).to_dict()
     assert d["params"]["strict_gate"] is False
 
 
 def test_legacy_entry_not_blocked_by_gate(tmp_path: Path):
-    """旧入口不因新增闸门而拒绝原本可用的配置（老师 Q1 的核心要求）。
-
-    用既有 pipeline fixture（source/output 均不在受管根内）验证：
-    旧调用必须仍能走完 P0。
-    """
+    """非托管开放策略不因托管根白名单而拒绝越界旧配置（原条件 2 保留）。"""
     fix = Path(__file__).parent / "deploy_fixtures" / "deploy_daily_eod.yaml"
-    d = runner.run_deploy(str(fix)).to_dict()
+    d = runner.run_deploy(str(fix), policy=_UNMANAGED_TEST_POLICY).to_dict()
     assert d["params"]["strict_gate"] is False
     assert d["stages"].get("P0_preflight", {}).get("status") != "FAIL"
 
@@ -150,7 +158,39 @@ def test_compat_only_audits_never_relaxes(isolated):
 
 
 def test_compat_recorded_in_params_for_legacy(isolated):
-    """旧入口 + compat ⇒ params.compat=True 且仍走基线。"""
-    d = runner.run_deploy(str(isolated["cfg"]), compat=True).to_dict()
+    """非托管开放策略 + compat=True ⇒ params.compat=True 且 strict_gate=False（原条件 3 保留）。"""
+    d = runner.run_deploy(str(isolated["cfg"]), compat=True, policy=_UNMANAGED_TEST_POLICY).to_dict()
     assert d["params"]["compat"] is True
     assert d["params"]["strict_gate"] is False
+
+
+# ---------------------------------------------------------------- 断奶契约（经批准的缺参负向测试 · OI-16 / M2-B11）
+
+
+def test_weaning_signature_has_no_policy_default():
+    """run_deploy 签名中 policy 无默认值，compat 参数仍在位。"""
+    params = inspect.signature(runner.run_deploy).parameters
+    assert "policy" in params
+    assert params["policy"].default is inspect.Parameter.empty
+    assert "compat" in params
+
+
+def test_weaning_omitting_policy_raises_typeerror(isolated):
+    """省略 policy ⇒ 明确抛 TypeError，严禁静默回退（窄范围异常匹配）。"""
+    with pytest.raises(TypeError, match=_WEANING_ERR_RE) as exc_info:
+        runner.run_deploy(str(isolated["cfg"]))
+    assert "policy" in str(exc_info.value) and "OI-16 / M2-B11" in str(exc_info.value)
+
+
+def test_weaning_explicit_none_policy_raises_typeerror(isolated):
+    """显式 policy=None ⇒ 明确抛 TypeError 拒绝，严禁静默解释为 default_policy。"""
+    with pytest.raises(TypeError, match=_WEANING_ERR_RE) as exc_info:
+        runner.run_deploy(str(isolated["cfg"]), policy=None)
+    assert "policy" in str(exc_info.value) and "OI-16 / M2-B11" in str(exc_info.value)
+
+
+def test_weaning_compat_true_without_policy_still_raises_typeerror(isolated):
+    """compat=True 但省略 policy ⇒ 同样抛 TypeError，compat 不可绕过断奶。"""
+    with pytest.raises(TypeError, match=_WEANING_ERR_RE) as exc_info:
+        runner.run_deploy(str(isolated["cfg"]), compat=True)
+    assert "policy" in str(exc_info.value) and "OI-16 / M2-B11" in str(exc_info.value)

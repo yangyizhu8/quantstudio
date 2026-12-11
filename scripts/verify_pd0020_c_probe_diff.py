@@ -79,7 +79,7 @@ def main() -> int:
                 "isolation:\n  enabled: false\n"
                 "output:\n  root: " + out.as_posix() + "\n  dir_name: s\n",
                 encoding="utf-8")
-            r = T.run_deploy(str(cfg)).to_dict()
+            r = T.run_deploy(str(cfg), policy=T._TEST_POLICY).to_dict()
             st = r.get("status")
             p = out / "s" / "tech_etf_mvo_rotation_trade.py"
             code = p.read_text(encoding="utf-8") if p.is_file() else ""

@@ -39,7 +39,7 @@ def render(iso: bool, pers: bool) -> str:
         "isolation:\n  enabled: " + ("true" if iso else "false") +
         "\n  capital: 100000.0\n  policy: strict\n  market_split: true\n"
         "output:\n  root: " + out.as_posix() + "\n  dir_name: s\n", encoding="utf-8")
-    r = T.run_deploy(str(cfg)).to_dict()
+    r = T.run_deploy(str(cfg), policy=T._TEST_POLICY).to_dict()
     assert r.get("status") != "FAIL"
     return (out / "s" / "tech_etf_mvo_rotation_trade.py").read_text(encoding="utf-8")
 

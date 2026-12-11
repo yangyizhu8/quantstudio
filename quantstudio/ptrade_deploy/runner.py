@@ -14,6 +14,8 @@ P2_config FAIL 终止（此时无从定位源码，属设计文档流水线顺�
 """
 from __future__ import annotations
 
+import functools
+import inspect
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,13 +97,10 @@ def _resolve_source(raw: dict, config_path: Path) -> Path:
     return cand  # 返回原路径由后续报错
 
 
-#: 严格部署策略（operator 模式；来源=第一跳产物根，输出=仓库 Demo 根）。
-#:
-#: **老师第 30 轮裁定（最小接口修复）**：本策略**只由显式传参的入口启用**。
-#: `run_deploy(config_path)` 不传 policy 时**保持基线行为**（不做 containment 闸门），
-#: 以便既有 CLI/PyQt 配置与旧流水线用例继续可用；
-#: Web 子进程显式传 `policy=default_policy()` 走严格闸门。
-#: 需要严格分支夹具时，显式限定隔离来源根/输出根并提供合法 GEN sidecar。
+#: 严审部署策略（operator 模式；来源=第一跳产物根，输出=仓库 Demo 根，allow_arbitrary=False）。
+#: 三端生产壳（CLI / PyQt / Web 子进程）显式传入 ``default_policy()``（M3 第一刀已贯通）；
+#: 仅测开放临时路径的夹具或脚本须显式传入 ``operator_policy(..., allow_arbitrary=True)``，
+#: 内核不再接受省略 ``policy`` 或 ``policy=None``（OI-16 / M2-B11）。
 def default_policy() -> "PathPolicy":
     from quantstudio.core.path_policy import operator_policy
 
@@ -184,25 +183,60 @@ def _p3_input_errors(raw: dict, source_path: Path, policy) -> list[str]:
     return errors
 
 
-def run_deploy(config_path: str, *, policy=None, compat: bool = False) -> DeployReport:
-    """执行 P0→P6 七段流水线。
+_POLICY_REQUIRED_MSG = (
+    "run_deploy() 缺少有效的 policy 参数：请显式传入 policy，"
+    "例如 default_policy() 或 operator_policy(...)（见 OI-16 / M2-B11）"
+)
+
+
+def _is_managed_policy(policy) -> bool:
+    """判定 policy 是否为托管根目录严审策略（source_roots 非空且禁用任意路径）。"""
+    return bool(getattr(policy, "source_roots", ())) and not getattr(
+        policy, "allow_arbitrary", False
+    )
+
+
+def _enforce_policy_required(fn):
+    """确保省略 policy 与显式 policy=None 均抛带指引的 TypeError，同时保留无默认值签名。"""
+    sig = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def _wrapper(*args, **kwargs):
+        if "policy" not in kwargs:
+            try:
+                sig.bind(*args, policy=object(), **kwargs)
+            except TypeError:
+                sig.bind(*args, **kwargs)
+            raise TypeError(_POLICY_REQUIRED_MSG)
+        if kwargs["policy"] is None:
+            raise TypeError(_POLICY_REQUIRED_MSG)
+        return fn(*args, **kwargs)
+
+    _wrapper.__signature__ = sig
+    return _wrapper
+
+
+@_enforce_policy_required
+def run_deploy(config_path: str, *, policy, compat: bool = False) -> DeployReport:
+    """执行 P0→P6 七段流水线（OI-16 M3 第三刀断奶版：``policy`` 为必填参数）。
 
     参数
     ----
-    policy : PathPolicy | None
-        **严格闸门开关**。``None`` ⇒ **保持基线行为**（不做 containment 闸门），
-        既有 CLI/PyQt 与旧流水线用例的行为不变。
-        显式传入（Web 子进程传 ``default_policy()``）⇒ 启用统一严格输入闸门。
-        老师第 30 轮裁定：不传 policy 不得因新增闸门而拒绝原本可用的配置。
+    policy : PathPolicy
+        **必填（keyword-only，无默认值，严禁省略或传 ``None``）**。
+        省略 ``policy`` 或显式传入 ``None`` 一律抛出 ``TypeError``，引导显式传入
+        ``default_policy()`` 或 ``operator_policy(...)``（见 OI-16 / M2-B11）。
+        当 ``source_roots`` 非空且 ``allow_arbitrary=False``（如 ``default_policy()``
+        或隔离严审策略）时 ``strict_gate=True``；显式传入非托管策略
+        （如 ``operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)``）
+        时 ``strict_gate=False``。
     compat : bool
-        迁移期文档性别名（T2）：**不放宽任何安全闸**，仅登记 ``params.compat=True``。
+        迁移期文档性别名（T2）：**不放宽任何安全闸**，仅登记 ``params.compat=True``；
+        且与 ``policy`` 必传正交，不可绕过 ``policy`` 校验。
     """
-    strict = policy is not None
     if policy is None:
-        from quantstudio.core.path_policy import operator_policy
-        # 基线等价策略：不设根白名单（allow_arbitrary），仅用于保持旧调用行为与
-        # 既有报告里的 policy_mode 字段形状。
-        policy = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
+        raise TypeError(_POLICY_REQUIRED_MSG)
+    strict = _is_managed_policy(policy)
     stages: Dict[str, StageResult] = {}
     notes: List[str] = []
     _mode = getattr(policy, "mode", "")
@@ -247,9 +281,8 @@ def run_deploy(config_path: str, *, policy=None, compat: bool = False) -> Deploy
 
     # ---------- P0 预检 ----------
     try:
-        # 老师第 30 轮裁定（最小接口修复）：
-        # **严格输入闸门只在显式传 policy 时启用**（Web 子进程会传）。
-        # 不传 policy ⇒ 保持基线行为，既有 CLI/PyQt 配置与旧流水线用例不受影响。
+        # strict_gate=True 时启用托管根目录严审（containment / legacy .gen.json / keep_versions）；
+        # 非托管开放策略（allow_arbitrary=True）跳过此段并记 strict_gate=False。
         if strict:
             _p3 = _p3_input_errors(raw, source_path, policy)
             if _p3:

@@ -19,7 +19,7 @@
 **复现命令**：
 
 ```bash
-py -3.11 -c "from quantstudio.ptrade_deploy import run_deploy; print(run_deploy('tests/deploy_fixtures/hv/hv_vol_regime.yaml').to_dict()['stages']['P2_config'])"
+py -3.11 -c "from quantstudio.core.path_policy import operator_policy; from quantstudio.ptrade_deploy import run_deploy; p = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True); print(run_deploy('tests/deploy_fixtures/hv/hv_vol_regime.yaml', policy=p).to_dict()['stages']['P2_config'])"
 # → status=FAIL, reason 含「混合形态暂不支持」
 ```
 

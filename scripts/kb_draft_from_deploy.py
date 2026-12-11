@@ -78,7 +78,8 @@ def main(argv=None) -> int:
         info = from_log_text(Path(a.report_log).read_text(encoding="utf-8", errors="replace"))
     elif a.run:
         from quantstudio.ptrade_deploy import run_deploy
-        info = from_report_dict(run_deploy(a.run).to_dict())
+        from quantstudio.ptrade_deploy.runner import default_policy
+        info = from_report_dict(run_deploy(a.run, policy=default_policy()).to_dict())
     else:
         print("[kb_draft_from_deploy] 需提供 --report-json / --report-log / --run 之一")
         return 2
