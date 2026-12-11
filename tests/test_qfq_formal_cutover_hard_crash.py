@@ -63,11 +63,22 @@ class TestSchemaMigrationHardCrash:
             "from quantstudio.pipeline.qfq_formal_cutover import (\n"
             "    run_formal_schema_migration, FormalCutoverCommittedReportError)\n"
             "from pathlib import Path\n"
+            "\n"
+            "def _hard_crash(code: int) -> None:\n"
+            "    # OI-22: on Windows, bypass DLL_PROCESS_DETACH static destructors in _duckdb.\n"
+            "    if sys.platform == 'win32':\n"
+            "        import ctypes\n"
+            "        k32 = ctypes.windll.kernel32\n"
+            "        k32.GetCurrentProcess.restype = ctypes.c_void_p\n"
+            "        k32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]\n"
+            "        k32.TerminateProcess(k32.GetCurrentProcess(), int(code))\n"
+            "    os._exit(int(code))\n"
+            "\n"
             f"db = Path({str(db)!r})\n"
             "try:\n"
             "    run_formal_schema_migration(db, allowed_root=db.parent, fault_at='after_commit_before_report')\n"
             "except FormalCutoverCommittedReportError:\n"
-            "    os._exit(92)\n",
+            "    _hard_crash(92)\n",
             encoding="utf-8")
         result = subprocess.run([sys.executable, str(script)], capture_output=True)
         assert result.returncode == HARD_CRASH_EXIT_CODE, \
