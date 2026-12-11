@@ -11,6 +11,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "deploy_fixtures"
 CASES = ["deploy_daily_eod.yaml", "deploy_minute.yaml"]
@@ -18,7 +20,7 @@ CASES = ["deploy_daily_eod.yaml", "deploy_minute.yaml"]
 
 @pytest.mark.parametrize("case", CASES)
 def test_pipeline_all_stages_pass(case):
-    report = run_deploy(str(FIXTURE_DIR / case))
+    report = run_deploy(str(FIXTURE_DIR / case), policy=_TEST_POLICY)
     d = report.to_dict()
     assert d["status"] == "PASS", d
     for stage, payload in d["stages"].items():
@@ -27,7 +29,7 @@ def test_pipeline_all_stages_pass(case):
 
 @pytest.mark.parametrize("case", CASES)
 def test_pipeline_artifacts_delivered(case):
-    d = run_deploy(str(FIXTURE_DIR / case)).to_dict()
+    d = run_deploy(str(FIXTURE_DIR / case), policy=_TEST_POLICY).to_dict()
     artifacts = d["artifacts"]
     assert set(artifacts) >= {"product", "report", "runbook"}, artifacts
     for _, p in artifacts.items():
@@ -35,7 +37,7 @@ def test_pipeline_artifacts_delivered(case):
 
 
 def test_daily_product_contains_mount_and_persist():
-    d = run_deploy(str(FIXTURE_DIR / "deploy_daily_eod.yaml")).to_dict()
+    d = run_deploy(str(FIXTURE_DIR / "deploy_daily_eod.yaml"), policy=_TEST_POLICY).to_dict()
     text = Path(d["artifacts"]["product"]).read_text(encoding="utf-8")
     assert "run_daily(" in text          # 日线档执行时点挂载（F4）
     assert "pickle" in text              # 持久化层注入（F2）
@@ -44,7 +46,7 @@ def test_daily_product_contains_mount_and_persist():
 
 
 def test_minute_product_keeps_handle_data():
-    d = run_deploy(str(FIXTURE_DIR / "deploy_minute.yaml")).to_dict()
+    d = run_deploy(str(FIXTURE_DIR / "deploy_minute.yaml"), policy=_TEST_POLICY).to_dict()
     text = Path(d["artifacts"]["product"]).read_text(encoding="utf-8")
     assert "def handle_data(" in text    # minute_keep 档保持原生命周期（§6.2）
     assert "run_daily(" not in text      # 分钟档不挂载 run_daily
@@ -55,7 +57,7 @@ def test_deterministic_output_sha():
     import hashlib
     h = []
     for _ in range(2):
-        d = run_deploy(str(FIXTURE_DIR / "deploy_daily_eod.yaml")).to_dict()
+        d = run_deploy(str(FIXTURE_DIR / "deploy_daily_eod.yaml"), policy=_TEST_POLICY).to_dict()
         h.append(hashlib.sha256(
             Path(d["artifacts"]["product"]).read_bytes()).hexdigest())
     assert h[0] == h[1]

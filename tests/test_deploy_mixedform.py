@@ -29,6 +29,7 @@ from quantstudio.ptrade_deploy.config import (  # noqa: E402
     load_config_from_yaml, cross_validate)
 from quantstudio.ptrade_deploy.preflight import load_contract  # noqa: E402
 from quantstudio.ptrade_deploy.transformer import transform  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 HV = Path(__file__).resolve().parent / "deploy_fixtures" / "hv"
 VOL_YAML = HV / "hv_vol_regime.yaml"
@@ -256,7 +257,7 @@ def test_transform_mixed_preserves_stub_and_rewraps_target():
 @pytest.mark.parametrize("key", ["vol_regime", "canslim"])
 def test_mixed_end_to_end_all_stages_pass(key):
     yaml_path = VOL_YAML if key == "vol_regime" else CAN_YAML
-    d = run_deploy(str(yaml_path)).to_dict()
+    d = run_deploy(str(yaml_path), policy=_TEST_POLICY).to_dict()
     failed = {k: v for k, v in d["stages"].items() if v["status"] != "PASS"}
     assert d["status"] == "PASS", failed
     for stage, payload in d["stages"].items():

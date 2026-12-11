@@ -26,6 +26,8 @@ sys.path.insert(0, str(REPO))
 
 from quantstudio.ptrade_deploy.transformer import (  # noqa: E402
     _apply_gates, _is_not_false_literal, _branch_only_gate_calls)
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 #: 最小契约表：set_limit_mode = 回测专用 + strip_or_gate（与真实契约表同形）
 TABLE = {
@@ -150,6 +152,6 @@ def test_real_product_p5_passes_after_restore(tmp_path):
     from quantstudio.ptrade_deploy import quickmode, run_deploy
     prod = REPO / "output/ptrade_export/全球资产轮动/全球资产轮动_ptrade.py"
     cfg = quickmode.write_quick_config("全球资产轮动", str(prod), config_dir=str(tmp_path))
-    d = run_deploy(str(cfg)).to_dict()
+    d = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     p5 = d["stages"]["P5_gates"]
     assert "set_limit_mode" not in (p5.get("reason") or ""), p5

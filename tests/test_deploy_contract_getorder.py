@@ -14,6 +14,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from quantstudio.ptrade_deploy.preflight import load_contract  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 REQUIRED = ("signature", "backtest", "trading", "action", "replacement")
 
@@ -67,6 +69,6 @@ def test_product_using_get_order_has_no_unknown_note(tmp_path):
         f"  state_file: {(tmp_path / 'state.pkl').name}\n"
         f"output:\n  root: {(tmp_path / 'out').as_posix()}\n",
         encoding="utf-8")
-    d = run_deploy(str(cfg)).to_dict()
+    d = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     notes = " ".join(d.get("notes") or [])
     assert "get_order" not in notes or "契约表外" not in notes

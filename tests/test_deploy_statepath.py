@@ -24,6 +24,8 @@ sys.path.insert(0, str(REPO))
 
 from quantstudio.ptrade_deploy import config as cfg_mod          # noqa: E402
 from quantstudio.ptrade_deploy.gates import _platform_path_findings  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 FORBIDDEN = ("/home/fly", "/home/other", "home\\fly", "／home／fly", "notebook/")
 
@@ -104,7 +106,7 @@ def test_end_to_end_product_has_no_forbidden_path(tmp_path):
     """E2E：转换产物全文无禁用路径，且含运行时根目录解析。"""
     from quantstudio.ptrade_deploy import run_deploy
     p = _cfg_yaml("", tmp_path)
-    d = run_deploy(str(p)).to_dict()
+    d = run_deploy(str(p), policy=_TEST_POLICY).to_dict()
     assert d["status"] == "PASS", d["stages"]
     product = Path(d["artifacts"]["product"]).read_text(encoding="utf-8")
     for bad in FORBIDDEN:
@@ -120,5 +122,5 @@ def test_end_to_end_p4_equiv_still_passes(tmp_path):
     """P4 红线：PERSIST/NOTEBOOK 注入块属剥离白名单，等价性不破。"""
     from quantstudio.ptrade_deploy import run_deploy
     p = _cfg_yaml("", tmp_path)
-    d = run_deploy(str(p)).to_dict()
+    d = run_deploy(str(p), policy=_TEST_POLICY).to_dict()
     assert d["stages"]["P4_equiv"]["status"] == "PASS", d["stages"]["P4_equiv"]

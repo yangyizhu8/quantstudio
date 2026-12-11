@@ -19,6 +19,8 @@ from quantstudio.ptrade_deploy.config import (  # noqa: E402
     load_config_from_yaml, cross_validate)
 from quantstudio.ptrade_deploy.preflight import load_contract  # noqa: E402
 from quantstudio.ptrade_deploy.transformer import transform  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "deploy_fixtures"
 RD_SOURCE = (FIXTURE_DIR / "fixture_rundaily_strategy.py").read_text(encoding="utf-8")
@@ -107,14 +109,14 @@ def test_transform_replaces_source_registration():
 # ---------------------------------------------------------------- 端到端 --
 
 def test_rundaily_end_to_end_all_stages_pass():
-    d = run_deploy(str(FIXTURE_DIR / "deploy_rundaily.yaml")).to_dict()
+    d = run_deploy(str(FIXTURE_DIR / "deploy_rundaily.yaml"), policy=_TEST_POLICY).to_dict()
     assert d["status"] == "PASS", d
     for stage, payload in d["stages"].items():
         assert payload["status"] == "PASS", (stage, payload)
 
 
 def test_rundaily_product_registration_semantics():
-    d = run_deploy(str(FIXTURE_DIR / "deploy_rundaily.yaml")).to_dict()
+    d = run_deploy(str(FIXTURE_DIR / "deploy_rundaily.yaml"), policy=_TEST_POLICY).to_dict()
     text = Path(d["artifacts"]["product"]).read_text(encoding="utf-8")
     assert "time='14:50'" in text            # 部署档位时点（daily_eod_1450）
     assert "time='15:00'" not in text        # 源时点不残留

@@ -28,6 +28,8 @@ sys.path.insert(0, str(REPO))
 
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
 from quantstudio.ptrade_deploy import gates as gates_mod  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 #: handle_data 体内**按 data 取价**（镜像四象限 ETF 的 get_market_price 形态）
 SRC_PRICE_BY_DATA = '''\
@@ -83,7 +85,7 @@ def _write_cfg(tmp_path: Path, extra: str = "") -> Path:
 @pytest.fixture(scope="module")
 def product_text(tmp_path_factory):
     d = tmp_path_factory.mktemp("pd0017")
-    r = run_deploy(str(_write_cfg(d))).to_dict()
+    r = run_deploy(str(_write_cfg(d)), policy=_TEST_POLICY).to_dict()
     assert r["status"] == "PASS", r["stages"]
     return Path(r["artifacts"]["product"]).read_text(encoding="utf-8")
 
@@ -91,7 +93,7 @@ def product_text(tmp_path_factory):
 @pytest.fixture(scope="module")
 def deploy_result(tmp_path_factory):
     d = tmp_path_factory.mktemp("pd0017r")
-    return run_deploy(str(_write_cfg(d))).to_dict()
+    return run_deploy(str(_write_cfg(d)), policy=_TEST_POLICY).to_dict()
 
 
 # ================================================================ A：data 代理 ==
@@ -329,7 +331,7 @@ def test_D_stale_check_can_be_disabled(tmp_path_factory):
     """D：`guards.stale_order_check: false` 时段落整体缺席。"""
     d = tmp_path_factory.mktemp("pd0017d0")
     cfg = _write_cfg(d, "guards:\n  stale_order_check: false\n")
-    r = run_deploy(str(cfg)).to_dict()
+    r = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     assert r["status"] == "PASS", r["stages"]
     txt = Path(r["artifacts"]["product"]).read_text(encoding="utf-8")
     assert "陈旧挂单巡检" not in txt
@@ -340,7 +342,7 @@ def test_D_cancel_can_be_enabled(tmp_path_factory):
     """D：显式开启 `cancel_stale_orders: true` ⇒ 段内条件为字面量 True。"""
     d = tmp_path_factory.mktemp("pd0017d1")
     cfg = _write_cfg(d, "guards:\n  cancel_stale_orders: true\n")
-    r = run_deploy(str(cfg)).to_dict()
+    r = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     assert r["status"] == "PASS", r["stages"]
     txt = Path(r["artifacts"]["product"]).read_text(encoding="utf-8")
     assert "if True:" in txt

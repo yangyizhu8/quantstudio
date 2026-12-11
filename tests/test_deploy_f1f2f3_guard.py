@@ -30,6 +30,8 @@ sys.path.insert(0, str(REPO))
 
 import quantstudio.strategy_compiler.source_import as si  # noqa: E402
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 
 # ---------------------------------------------------------------- 桩环境 --
@@ -382,7 +384,7 @@ def product_text(tmp_path_factory):
         "persistence:\n  enabled: true\n"
         f"output:\n  root: {(d / 'out').as_posix()}\n",
         encoding="utf-8")
-    r = run_deploy(str(cfg)).to_dict()
+    r = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     assert r["status"] == "PASS", r["stages"]
     return Path(r["artifacts"]["product"]).read_text(encoding="utf-8")
 

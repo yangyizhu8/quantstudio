@@ -18,6 +18,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from quantstudio.ptrade_deploy import run_deploy  # noqa: E402
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 #: 首参**不是** context 的辅助函数（原实现会把它当 context 传进护栏）
 SRC_WITH_ORDER = '''\
@@ -60,7 +62,7 @@ def _cfg(tmp_path: Path) -> Path:
 @pytest.fixture(scope="module")
 def product_text(tmp_path_factory):
     d = tmp_path_factory.mktemp("pd16")
-    r = run_deploy(str(_cfg(d))).to_dict()
+    r = run_deploy(str(_cfg(d)), policy=_TEST_POLICY).to_dict()
     assert r["status"] == "PASS", r["stages"]
     return Path(r["artifacts"]["product"]).read_text(encoding="utf-8")
 

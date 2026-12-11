@@ -26,6 +26,8 @@ from quantstudio.ptrade_deploy import quickmode, run_deploy  # noqa: E402
 from quantstudio.ptrade_deploy.config import load_config_from_yaml  # noqa: E402
 from quantstudio.ptrade_deploy.deliver import (  # noqa: E402
     DEFAULT_OUTPUT_ROOT_NAME, resolve_out_root, safe_dir_name)
+from quantstudio.core.path_policy import operator_policy  # noqa: E402
+_TEST_POLICY = operator_policy(source_roots=(), output_roots=(), allow_arbitrary=True)
 
 #: PD-0016 D3（测试健壮性）：真实产物可能被清理（output/ 在 .gitignore 内）。
 #: 用到该产物的用例统一 _needs_tech 跳过，避免环境缺失被误报成代码回归。
@@ -150,11 +152,11 @@ def test_quick_equals_manual_yaml_sha(tmp_path):
         "  dir_name: tech_etf_mvo_rotation\n"
         "  keep_versions: null\n", encoding="utf-8")
 
-    d1 = run_deploy(str(quick)).to_dict()
+    d1 = run_deploy(str(quick), policy=_TEST_POLICY).to_dict()
     assert d1["status"] == "PASS", d1["stages"]
     h1 = _sha(Path(d1["artifacts"]["product"]))
 
-    d2 = run_deploy(str(manual)).to_dict()
+    d2 = run_deploy(str(manual), policy=_TEST_POLICY).to_dict()
     assert d2["status"] == "PASS", d2["stages"]
     h2 = _sha(Path(d2["artifacts"]["product"]))
 
@@ -168,7 +170,7 @@ def test_quick_end_to_end_lands_in_out_root(tmp_path):
     cfg.write_text(quickmode.build_quick_config(
         "tech_etf_mvo_rotation", str(TECH_SRC),
         output_root=str(out), dir_name="tech_etf_mvo_rotation"), encoding="utf-8")
-    d = run_deploy(str(cfg)).to_dict()
+    d = run_deploy(str(cfg), policy=_TEST_POLICY).to_dict()
     assert d["status"] == "PASS"
     product = Path(d["artifacts"]["product"])
     assert product.parent == out / "tech_etf_mvo_rotation"
@@ -183,8 +185,8 @@ def _run_twice(tmp_path: Path, **cfg_kwargs) -> Path:
     cfg.write_text(quickmode.build_quick_config(
         "tech_etf_mvo_rotation", str(TECH_SRC),
         output_root=str(out), dir_name="mystrat", **cfg_kwargs), encoding="utf-8")
-    run_deploy(str(cfg))
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
+    run_deploy(str(cfg), policy=_TEST_POLICY)
     return out / "mystrat"
 
 
@@ -203,10 +205,10 @@ def _deploy_twice_capture(tmp_path: Path, src: Path, **cfg_kwargs):
     cfg.write_text(quickmode.build_quick_config(
         "tech_etf_mvo_rotation", str(src),
         output_root=str(out), dir_name="mystrat", **cfg_kwargs), encoding="utf-8")
-    r1 = run_deploy(str(cfg))
+    r1 = run_deploy(str(cfg), policy=_TEST_POLICY)
     target = out / "mystrat"
     first = {q.name: _sha(q) for q in target.iterdir() if q.is_file()}
-    r2 = run_deploy(str(cfg))
+    r2 = run_deploy(str(cfg), policy=_TEST_POLICY)
     return target, r1, r2, first
 
 
@@ -248,7 +250,7 @@ def test_archive_with_sidecar_five_checks(tmp_path):
     assert root_now == names, root_now
 
     # ④ keep_versions=None ⇒ 不限份数（第三次 deploy 后 v001/v002 并存）
-    run_deploy(str(tmp_path / "c.yaml"))
+    run_deploy(str(tmp_path / "c.yaml"), policy=_TEST_POLICY)
     arch = target / "_archive"
     assert (arch / "v001").is_dir() and (arch / "v002").is_dir()
 
@@ -306,7 +308,7 @@ def test_keep_versions_n_prunes_old(tmp_path):
         "tech_etf_mvo_rotation", str(TECH_SRC),
         output_root=str(out), dir_name="mystrat", keep_versions=1), encoding="utf-8")
     for _ in range(3):
-        run_deploy(str(cfg))
+        run_deploy(str(cfg), policy=_TEST_POLICY)
     versions = sorted(p.name for p in (out / "mystrat" / "_archive").iterdir())
     assert len(versions) == 1
 
@@ -363,14 +365,14 @@ def test_archive_identity_distinguishable(tmp_path):
         "tech_etf_mvo_rotation", str(src),
         output_root=str(out), dir_name="mystrat"), encoding="utf-8")
 
-    r1 = run_deploy(str(cfg))                      # 版本 A
+    r1 = run_deploy(str(cfg), policy=_TEST_POLICY)                      # 版本 A
     target = out / "mystrat"
     prod = "tech_etf_mvo_rotation_trade.py"
     a_sha = {q.name: _sha(q) for q in target.iterdir() if q.is_file()}
 
     # 受控扰动：追加模块级变量（会进产物；注释有被剥离风险，故不用注释）
     src.write_text(base + "\n_QS_TEST_IDENTITY_MARK = 2\n", encoding="utf-8")
-    r2 = run_deploy(str(cfg))                      # 版本 B
+    r2 = run_deploy(str(cfg), policy=_TEST_POLICY)                      # 版本 B
     b_sha = {q.name: _sha(q) for q in target.iterdir() if q.is_file()}
 
     # ① 先断言 A ≠ B（否则后续断言无判别力）
@@ -405,15 +407,15 @@ def test_archive_third_round_history(tmp_path):
         output_root=str(out), dir_name="mystrat"), encoding="utf-8")
     prod = "tech_etf_mvo_rotation_trade.py"
 
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
     target = out / "mystrat"
     a = _sha(target / prod)
     src.write_text(base + "\n_QS_TEST_IDENTITY_MARK = 2\n", encoding="utf-8")
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
     b = _sha(target / prod)
     assert a != b
     src.write_text(base + "\n_QS_TEST_IDENTITY_MARK = 3\n", encoding="utf-8")
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
 
     arch = target / "_archive"
     assert sorted(d.name for d in arch.iterdir() if d.is_dir()) == ["v001", "v002"]
@@ -434,13 +436,13 @@ def test_keep_one_keeps_latest_only(tmp_path):
         output_root=str(out), dir_name="mystrat", keep_versions=1), encoding="utf-8")
     prod = "tech_etf_mvo_rotation_trade.py"
 
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
     target = out / "mystrat"
     src.write_text(base + "\n_QS_TEST_IDENTITY_MARK = 2\n", encoding="utf-8")
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
     b = _sha(target / prod)
     src.write_text(base + "\n_QS_TEST_IDENTITY_MARK = 3\n", encoding="utf-8")
-    run_deploy(str(cfg))
+    run_deploy(str(cfg), policy=_TEST_POLICY)
 
     arch = target / "_archive"
     dirs = sorted(d.name for d in arch.iterdir() if d.is_dir())
