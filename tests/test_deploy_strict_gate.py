@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from quantstudio.core.path_policy import operator_policy
+from quantstudio.core.path_policy import operator_policy, web_policy
 from quantstudio.ptrade_deploy import runner
 from quantstudio.strategy_compiler.source_import import convert_source
 
@@ -194,3 +194,22 @@ def test_weaning_compat_true_without_policy_still_raises_typeerror(isolated):
     with pytest.raises(TypeError, match=_WEANING_ERR_RE) as exc_info:
         runner.run_deploy(str(isolated["cfg"]), compat=True)
     assert "policy" in str(exc_info.value) and "OI-16 / M2-B11" in str(exc_info.value)
+
+
+@pytest.mark.parametrize("bad_policy", [False, "", {}])
+def test_weaning_invalid_policy_type_raises_typeerror(isolated, bad_policy):
+    """OI-27：传入非 PathPolicy 实例（False / "" / {}）⇒ 抛带断奶指引的 TypeError。"""
+    with pytest.raises(TypeError, match=_WEANING_ERR_RE) as exc_info:
+        runner.run_deploy(str(isolated["cfg"]), policy=bad_policy)
+    assert "policy" in str(exc_info.value) and "OI-16 / M2-B11" in str(exc_info.value)
+
+
+def test_strict_gate_empty_roots_without_arbitrary_rejected(isolated):
+    """OI-28：空根且 allow_arbitrary=False（如 operator_policy() / web_policy()）⇒ 进 P0 且抛 PATH_ARBITRARY_TARGET。"""
+    for empty_strict_policy in (operator_policy(), web_policy()):
+        d = runner.run_deploy(str(isolated["cfg"]), policy=empty_strict_policy).to_dict()
+        assert d["params"]["strict_gate"] is True
+        assert d["status"] == "FAIL"
+        p0 = d["stages"].get("P0_preflight", {})
+        assert p0.get("status") == "FAIL"
+        assert "PATH_ARBITRARY_TARGET" in (p0.get("reason") or "")
