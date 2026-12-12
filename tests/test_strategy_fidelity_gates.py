@@ -1,4 +1,5 @@
 ﻿"""Cross-stage strategy-fidelity gate contract tests."""
+import os
 from copy import deepcopy
 from pathlib import Path
 
@@ -75,10 +76,20 @@ def test_smallcap_close_baseline_is_accepted_without_relaxing_submetrics():
     assert "verdict=CLOSE" in checks
 
 
+def _resolve_gate_sample_dir(raw_rel: str) -> Path:
+    """Resolve gate ptrade_samples dir, honoring explicit PTRADE_SAMPLES_DIR."""
+    env = os.environ.get("PTRADE_SAMPLES_DIR")
+    if env:
+        base = Path(env)
+        sub = base / Path(raw_rel).name
+        return (sub if sub.is_dir() else base).resolve()
+    return (ROOT / raw_rel).resolve()
+
+
 def test_required_gate_sample_directories_exist():
     config = load_gate_config()
     for gate in config["gates"].values():
-        samples = (ROOT / gate["ptrade_samples"]).resolve()
+        samples = _resolve_gate_sample_dir(gate["ptrade_samples"])
         assert samples.is_dir(), samples
         assert any(samples.glob("交易详情*.csv"))
         assert any(samples.glob("持仓明细*.csv"))

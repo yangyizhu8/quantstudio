@@ -482,16 +482,24 @@ class TestReportPathSafety:
         assert hb == _fhash(prod)  # 正式库不变
 
     def test_report_equals_aux_refused(self, tmp_path):
-        """staging db + report 指向 qfq_aux.db → 拒绝（aux 不变）。"""
-        aux = _ROOT / "data" / "qfq_aux.db"
-        if not aux.exists():
-            pytest.skip("aux 库不存在")
-        db = tmp_path / "legacy.db"
+        """staging db + report 指向 qfq_aux.db → 拒绝（aux 不变，使用隔离 mock 替代主仓物理路径）。"""
+        prod_dir = tmp_path / "prod_data"
+        prod_dir.mkdir()
+        fake_prod = prod_dir / "quantstudio.db"
+        fake_prod.write_bytes(b"FAKE_PROD_TEST_ONLY")
+        aux = prod_dir / "qfq_aux.db"
+        aux.write_bytes(b"FAKE_AUX_TEST_ONLY")
+        work_dir = tmp_path / "work"
+        work_dir.mkdir()
+        db = work_dir / "legacy.db"
         c = duckdb.connect(str(db)); _seed_full_legacy(c); c.close()
         hb = _fhash(aux)
-        with pytest.raises(QfqMigrationProductionRefused):
-            migrate_reanchor_2_0_to_2_1(str(db), allowed_root=str(tmp_path),
-                                        apply=False, report_path=str(aux))
+        with mock.patch.object(M, "_prod_db_path", return_value=str(fake_prod)):
+            with pytest.raises(QfqMigrationProductionRefused) as exc_info:
+                migrate_reanchor_2_0_to_2_1(str(db), allowed_root=str(work_dir),
+                                            apply=False, report_path=str(aux))
+        msg = str(exc_info.value).lower()
+        assert "production database" in msg and str(aux).lower() in msg
         assert hb == _fhash(aux)
 
     def test_report_outside_allowed_root_refused(self, tmp_path):
