@@ -43,6 +43,13 @@
         "knowledge/db/DB-2026-0022.md",
         "knowledge/db/DB-2026-0023.md"
       ]
+    },
+    "antigravity-web-three-end-sync": {
+      "graph_node": "Antigravity · Web页面和三端一致专属会话（2026-12-13 用户裁定承接 quantstudio/delivery/ 与 tests/test_delivery_；原交付线结束不再追认，DSH 节点 23 仅负责审核）",
+      "paths": [
+        "quantstudio/delivery/",
+        "tests/test_delivery_"
+      ]
     }
   }
 }
