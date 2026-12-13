@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""check-iron-rules-budget.py —— AGENTS.md 瘦身治理·防复发门禁（方案 B §三步骤 4，四查）
-
-工单：docs/handoff/AGENTS-md-瘦身治理方案-20261025.md（2026-10-25 ②审通过 + 用户 5 条补强）
-盘点预演（关键词集预登记面）：docs/handoff/AGENTS-md-瘦身-盘点预演-20261025.md
-
-四查（全绿才准推送；挂 .githooks/pre-push，对一切 remote 生效，含 export/main 出库白名单通道）：
-  ① 预算查        本仓 AGENTS.md ≤ 40,000 B；链合计（全局+本仓+CLAUDE）≤ 60,000 B；
-                   单列全局 ~/.dsh/AGENTS.md > 20,000 B 告警（WARN 不拦截，防一头瘦身一头膨胀）。
-  ② 覆盖查        RULES 登记的每条铁律 ≥3 个独有关键词，在「knowledge/iron-rules/*.md ∪ AGENTS.md」
-                   合并语料中至少命中一处（防归档被删/被掏空/精简版被误删）。
-  ③ 指针查        AGENTS.md 中出现的每个 knowledge/iron-rules/… 指针，目标文件必须存在。
-  ④ 反向指针查    knowledge/iron-rules/*.md 每个文件必须被 AGENTS.md（索引表）引用——孤儿归档 = FAIL。
-
-退出码：0 = 全绿；1 = 任一 FAIL。成功时只打一行摘要（推送噪声最小化），失败时打全明细。
+"""铁律预算门。预算、按登记归档及常驻保护、正反向索引四查，失败返回 1。
+独立运行 python scripts/check-iron-rules-budget.py --verbose。推送前同样执行。
 """
+import re
 import sys
 from pathlib import Path
+
+from check_iron_rules_archive import inspect_archive, visible_lines
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -34,7 +25,7 @@ LIMIT_CHAIN = 60_000    # 链合计 FAIL 线（方案 §四判据 1）
 WARN_GLOBAL = 20_000    # 全局告警线（2026-10-25 用户补强条件 2；WARN 不拦截）
 FRAMEWORK_OVERHEAD = 500  # 框架自身注入开销（方案 §二账目），仅作展示，不并入 FAIL 判定
 
-# 关键词登记表：与 docs/handoff/AGENTS-md-瘦身-盘点预演-20261025.md §一 逐格一致（每条 ≥3）
+# 关键词登记表（每条 ≥3）；初始盘点来源见文件头。
 RULES = {
     "01-六步流水线":          ["六步流水线", "双仓库推送", "用户确认", "docs/*-design.md"],
     "02-性能优化纯等价":      ["纯性能优化", "黄金结果", "语义完全等价", "撮合价格"],
@@ -64,13 +55,36 @@ RULES = {
     "26-移植执审两席制":      ["执审两席制", "层 0 前置", "正本锚定", "分歧双呈"],
     "27-逐会话审核同步输出":  ["同步输出", "逐会话独立成块", "继续待命", "四要素"],
     "28-多会话裁定批量呈报":  ["合并裁定包", "批量呈报", "decision_key", "批量下发"],
+    "29-审核轮派发零遗漏":    ["派单前核对", "上轮未送达", "AWAITING_USER_GATE", "prev_event_sha"],
+    "30-数据管线SDD契约":      ["26-SDD", "数据管线SDD契约", "SPEC-GOV-001", "五步SDD变更流"],
 }
 
-fails = []
-warns = []
+# 常驻检查按同一可见行匹配。仅用于发现关键条款缺失，语义变更仍须独立审核。
+ROOT_GUARDS = {
+    "任务分域": ("治理会话", "干净的操作会话"),
+    "审批顺序": ("独立审核", "未过禁实施", "绝不擅自提交/推送", "用户明确确认"),
+    "写前保护": ("脏树禁", "git stash create", "禁盲回退"),
+    "提交范围": ("必须声明本会话路径白名单", "STAGED_SCOPE_ALLOW", ".session-scope.txt", "禁写", "未声明=必拒"),
+    "框架修复": ("具体策略源码", "零改动"),
+    "根因": ("根因未证实不得动手",),
+    "同步交集": ("入站路径∩在途路径=∅", "清单快照留痕"),
+    "裁定": ("先且仅呈现裁定事项", "不随件给任何会话工作指示"),
+    "派单": ("未发原号携带", "机检不过不出回复"),
+    "进程占用": ("先在会话群/信箱声明占用", "避让不接管"),
+    "知识入口": ("## 【铁律】知识反哺 R1/R4",),
+    "WAL": ("运行期间禁 CHECKPOINT", "禁手工删除"),
+    "指纹": ("reject_extra=True", "六件套同 commit 缺一不得执行"),
+    "按需读取": ("行动前逐项读对应全文", "不放宽限制"),
+    "数据管线": ("修订 26-SDD", "获用户批准", "再改代码与测试"),
+    "日线信号": ("日线信号用 D-1", "禁日线 include=True", "当日快照只限"),
+    "三端激活": ("保温态无同步义务", "触发后呈用户裁定"),
+    "移植两席": ("移植双登记", "节点 22 唯一上游是审核席", "层闸门必报"),
+    "客户保密": ("外发须确认", "私钥禁入仓", "禁在聊天输出"),
+}
 
 
 def main() -> int:
+    fails, warns = [], []
     # ---------- ① 预算查 ----------
     agents_b = AGENTS.read_bytes()
     agents_len = len(agents_b)
@@ -83,33 +97,34 @@ def main() -> int:
         chain = g_len + agents_len + claude_len
         chain_parts.insert(0, f"全局 {g_len:,}")
         if g_len > WARN_GLOBAL:
-            warns.append(f"① 预算查 WARN：全局 ~/.dsh/AGENTS.md = {g_len:,} B > 告警线 {WARN_GLOBAL:,} B"
+            warns.append(f"① 预算查 WARN：DSH 全局 ~/.dsh/AGENTS.md = {g_len:,} B > 告警线 {WARN_GLOBAL:,} B"
                          f"（补强条件 2：防一头瘦身一头膨胀；本 WARN 不拦截，但须当周期处置）")
     else:
         g_len = None
         chain = agents_len + claude_len
-        warns.append("① 预算查 NOTE：全局 ~/.dsh/AGENTS.md 不存在（客户机/他机），链合计按 本仓+CLAUDE 计")
+        warns.append("① 预算查 NOTE：DSH 全局 ~/.dsh/AGENTS.md 不存在（客户机/他机），链合计按 本仓+CLAUDE 计")
     if claude_len:
         chain_parts.append(f"CLAUDE {claude_len:,}")
     if chain > LIMIT_CHAIN:
         fails.append(f"① 预算查 FAIL：链合计({'+'.join(chain_parts)}) = {chain:,} B > {LIMIT_CHAIN:,} B")
 
     # ---------- ② 覆盖查 ----------
-    agents_text = agents_b.decode("utf-8", errors="replace")
-    if not IRON_DIR.is_dir():
-        fails.append("② 覆盖查 FAIL：knowledge/iron-rules/ 目录不存在")
-        corpus = agents_text
-        archive_files = []
-    else:
-        archive_files = sorted(p for p in IRON_DIR.glob("*.md"))
-        corpus = agents_text + "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in archive_files)
-    missing_kw = []
+    agents_text = agents_b.decode("utf-8-sig")
+    lines = [line for line in visible_lines(agents_text) if not line.startswith("|")]
+    for label, terms in ROOT_GUARDS.items():
+        if not any(all(term in line for term in terms) for line in lines):
+            fails.append(f"② 常驻约束缺失或改变：{label}，请核对根文件正文及对应审核记录")
+    inspection = inspect_archive(agents_text, IRON_DIR)
+    fails.extend("② " + msg for msg in inspection["fails"])
+    archive_files = sorted(IRON_DIR.glob("*.md"))
     for rid, kws in RULES.items():
-        for kw in kws:
-            if kw not in corpus:
-                missing_kw.append(f"{rid}: 「{kw}」")
-    if missing_kw:
-        fails.append("② 覆盖查 FAIL（关键词未命中）：" + "；".join(missing_kw))
+        path = IRON_DIR / (rid + ".md")
+        if not path.is_file() or path.is_symlink():
+            continue  # 登记对账与归档检查分别报告缺件和非法指针
+        body = path.read_text(encoding="utf-8-sig")
+        missing = [kw for kw in kws if kw not in body]
+        if missing:
+            fails.append(f"② {rid} 自身归档缺少：{'、'.join(missing)}")
     # 登记表 ↔ 归档目录 双向对账：登记 id 无归档文件 = FAIL；归档文件未登记 = FAIL（孤儿另见④）
     arc_names = {p.stem for p in archive_files}
     for rid in RULES:
@@ -119,7 +134,6 @@ def main() -> int:
         fails.append(f"② 覆盖查 FAIL：归档文件 {name}.md 未在 RULES 登记表登记（先补盘点表关键词再提交）")
 
     # ---------- ③ 指针查 ----------
-    import re
     pointers = sorted(set(re.findall(r"knowledge/iron-rules/[^\s`|)）\]]+?\.md", agents_text)))
     bad_ptr = [p for p in pointers if not (REPO / p).is_file()]
     if bad_ptr:
@@ -136,9 +150,9 @@ def main() -> int:
     kw_total = sum(len(v) for v in RULES.values())
     detail = [
         f"[iron-rules-budget] ① 预算查：本仓 AGENTS.md {agents_len:,} B（≤{LIMIT_AGENTS:,}）；"
-        f"链合计 {chain:,} B（≤{LIMIT_CHAIN:,}，构成：{'+'.join(chain_parts)}"
-        f"{f'，全局 {g_len:,} B' if g_len is not None else ''}；含框架开销 ~{FRAMEWORK_OVERHEAD} B 仅示）",
-        f"[iron-rules-budget] ② 覆盖查：{len(RULES)} 条规则 × {kw_total} 个关键词 全部命中"
+        f"DSH 链合计 {chain:,} B（≤{LIMIT_CHAIN:,}，构成：{'+'.join(chain_parts)}"
+        f"；另估框架开销 ~{FRAMEWORK_OVERHEAD} B）",
+        f"[iron-rules-budget] ② 覆盖查：{len(RULES)} 条规则 × {kw_total} 个关键词逐件命中，常驻 {len(ROOT_GUARDS)} 项"
         f"；归档 {len(archive_files)} 件与登记表双向对账一致",
         f"[iron-rules-budget] ③ 指针查：AGENTS.md 内 {len(pointers)} 个指针目标全部存在",
         f"[iron-rules-budget] ④ 反向指针查：{len(archive_files)} 件归档全部被 AGENTS.md 引用（孤儿 0）",
@@ -147,11 +161,9 @@ def main() -> int:
         print(f"[iron-rules-budget] {w}")
     if fails:
         print("[iron-rules-budget] ==== FAIL 明细 ====")
-        for d in detail:
-            print(d)
         for f_ in fails:
             print(f"[iron-rules-budget] {f_}")
-        print("[iron-rules-budget] RESULT: FAIL（修复后再推送；工单 docs/handoff/AGENTS-md-瘦身治理方案-20261025.md）")
+        print("[iron-rules-budget] RESULT: FAIL（修复后再推送；见 docs/agent-rules-b-design.md）")
         return 1
     # 成功：一行摘要（明细可用 --verbose 查看）
     if "--verbose" in sys.argv or "-v" in sys.argv:

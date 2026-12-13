@@ -9,7 +9,7 @@
 
 用法（挂 .githooks/pre-commit，亦可手动跑）：
   多个路径一律用**分号 `;`** 分隔（与解析一致；空格分隔会被当成单个条目 ⇒ 必拒）：
-  STAGED_SCOPE_ALLOW="scripts/kb_hook.py;tests/;docs/evidence/" python scripts/check-staged-scope.py
+  STAGED_SCOPE_ALLOW="scripts/kb_hook.py;tests/test_x.py" python scripts/check-staged-scope.py
   python scripts/check-staged-scope.py --allow scripts/kb_hook.py --allow "tests/"
   python scripts/check-staged-scope.py --allow-file <白名单文件>   # 一行一条；注意仓库根
       .session-scope.txt 已按 2026-11-11 纪律**禁用**（存在即拒），请勿以它为 --allow-file
@@ -23,7 +23,7 @@
   - glob `docs/handoff/*.md`             → fnmatch 匹配
 
 退出码：0＝全部在白名单内｜1＝有越界或未声明白名单（拒）｜2＝环境错误（非 git 仓库等）
-纪律：**未声明白名单 ⇒ 拒**（fail-closed）。这是门，不是建议——跳过必须显式写 `*`。
+纪律：**未声明白名单 ⇒ 拒**（fail-closed）。本仓提交需显式声明本会话精确路径。
 """
 import argparse
 import io
@@ -146,15 +146,11 @@ def check(index_paths, allow, label=""):
 HINT = """\
 [staged-scope] 提交被拒：index 变更集不在本会话声明的白名单内。
 
-修复方式（三选一，推荐第一条）：
-  1) 声明本会话白名单后重试提交：
-       PowerShell : $env:STAGED_SCOPE_ALLOW="scripts/a.py;tests/;docs/evidence/"
-       Bash       : export STAGED_SCOPE_ALLOW="scripts/a.py;tests/;docs/evidence/"
-  2) 白名单写文件：printf 'scripts/a.py\\ntests/\\n' > .session-scope.txt
-       （pre-commit 会读 .session-scope.txt；该文件不应提交）
-  3) 确认本次确实要提交 index 内全部内容：STAGED_SCOPE_ALLOW="*"（显式全员放行，审计可见）
+请先核实暂存文件归属，仅声明本会话获准的精确路径。例如
+  PowerShell  $env:STAGED_SCOPE_ALLOW="scripts/a.py;tests/test_a.py"
+  Bash        export STAGED_SCOPE_ALLOW="scripts/a.py;tests/test_a.py"
 
-若越界文件是他线在途产物：请勿提交。用 `git restore --staged <path>` 移出 index 后重试。
+禁止在仓库根创建 .session-scope.txt。遇到他线暂存文件请停止提交，由对应会话处理。
 """
 
 

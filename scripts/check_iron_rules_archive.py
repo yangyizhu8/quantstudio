@@ -1,107 +1,100 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""铁律归档文件级完整性轻校验（KMAP-B2，2026-10-25 ②审照准）
-
-设计边界（写死，防「第二套假一致」）：
-  - 只做**文件级完整性**：25 条归档存在性 + 首行标题 + 非空壳 + 索引表一致 + 指针可解析
-  - **不**套条目 schema（铁律全文不是「坑条目」，硬套会造第二套假一致并被判违规）
-  - 判据来源：AGENTS.md 铁律索引表（`| NN | 名称 | 触发 | 档 | 完整版路径 |`）
-
-用法：
-  python scripts/check_iron_rules_archive.py            # 人读
-  python scripts/check_iron_rules_archive.py --json     # 机读
-  python scripts/check_iron_rules_archive.py --strict   # 有 FAIL 时 exit 1（默认 exit 1 同样，保留语义）
-"""
+"""按索引逐条核验铁律归档。登记表和常驻保护由 check-iron-rules-budget.py 另行检查。"""
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import os
+from pathlib import Path
 import re
-import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = Path(__file__).resolve().parents[1]
 MIN_BYTES = 200
-ROW = re.compile(r"^\|\s*(\d{2})\s*\|(.+?)\|(.+?)\|(.+?)\|\s*(\S+)\s*\|\s*$")
+ROW = re.compile(r"^\|\s*(\d{2})\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]+)\|$")
 
 
-def read(p):
-    with open(p, "r", encoding="utf-8", errors="replace") as f:
-        return f.read()
-
-
-def parse_index(agents_text):
-    rows = {}
-    for line in agents_text.splitlines():
-        m = ROW.match(line.strip())
-        if not m:
+def visible_lines(text):
+    """忽略 HTML 注释、围栏示例和缩进代码，保留行内标识符。"""
+    fence = ""
+    for line in re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S).splitlines():
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence[0] + "{" + str(len(fence)) + r",}\s*", line):
+                fence = ""
             continue
-        num, name, trig, tier, path = m.groups()
-        rows[num] = {"name": name.strip(), "tier": tier.strip(), "path": path.strip()}
-    return rows
+        match = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if match:
+            fence = match[1]
+        elif not line.startswith(("    ", "\t")):
+            yield line.strip()
+
+
+def inspect_archive(text, directory):
+    """只从指定目录读取文件，索引条目不能跳转到仓外。"""
+    files = {p.name: p for p in directory.glob("*.md") if p.is_file()}
+    fails, rows, indexed, count = [], set(), set(), 0
+    for line in visible_lines(text):
+        if not re.match(r"^\|\s*\d", line):
+            continue
+        match = ROW.fullmatch(line)
+        if not match:
+            fails.append("铁律索引行格式错误：" + line[:60])
+            continue
+        num, name, trigger, tier, ptr = (v.strip() for v in match.groups())
+        if num in rows:
+            fails.append(f"#{num} 索引编号重复")
+            continue
+        rows.add(num)
+        if not name or not trigger or tier not in ("A", "B", "C"):
+            fails.append(f"#{num} 名称、触发条件或档位无效")
+            continue
+        filename = ptr.rsplit("/", 1)[-1]
+        if (ptr != f"knowledge/iron-rules/{filename}" or not filename.startswith(num + "-")
+                or filename not in files or files[filename].is_symlink()):
+            fails.append(f"#{num} 指针缺失或编号不符：{ptr}")
+            continue
+        indexed.add(filename)
+        body = files[filename].read_bytes()
+        if len(body) < MIN_BYTES:
+            fails.append(f"#{num} 归档过小：{len(body)} B")
+            continue
+        first = body.decode("utf-8-sig").partition("\n")[0].strip()
+        # 01–25 沿用旧标题，后续归档要求标题内的编号与索引一致。
+        if int(num) <= 25:
+            valid = first.startswith("## 【铁律】") and bool(first[8:].strip())
+        else:
+            valid = re.fullmatch(rf"# (?:铁律 )?{num}(?: 完整版：| · )\S.*", first)
+        if not valid:
+            fails.append(f"#{num} 标题或编号不符：{first[:50]}")
+            continue
+        count += 1
+    if not rows:
+        fails.append("未找到铁律索引")
+    if rows != {f"{i:02}" for i in range(1, len(rows) + 1)}:
+        fails.append("铁律编号须从 01 连续登记")
+    for filename in sorted(files.keys() - indexed):
+        fails.append("未被索引引用：" + filename)
+    return {"index_rows": len(rows), "archive_files": len(files), "ok_count": count,
+            "warns": [], "fails": fails, "result": "FAIL" if fails else "PASS"}
 
 
 def main():
-    ap = argparse.ArgumentParser(description="铁律归档文件级完整性轻校验")
-    ap.add_argument("--json", action="store_true")
-    ap.add_argument("--agents", default=os.path.join(ROOT, "AGENTS.md"))
-    ap.add_argument("--archive-dir", default=os.path.join(ROOT, "knowledge", "iron-rules"))
-    args = ap.parse_args()
-
-    fails, warns, oks = [], [], []
-    agents = read(args.agents) if os.path.exists(args.agents) else ""
-    index = parse_index(agents)
-
-    files = {os.path.basename(p): p for p in glob.glob(os.path.join(args.archive_dir, "*.md"))}
-    nums = sorted(k for k in index)
-
-    # 1) 索引表条数
-    if len(index) != 25:
-        fails.append("索引表条数=%d（期望 25）" % len(index))
-
-    # 2) 每条：归档存在 / 首行标题 / 非空壳 / 路径指针可解析
-    for num in nums:
-        rec = index[num]
-        ptr = rec["path"]
-        target = os.path.join(ROOT, ptr.replace("/", os.sep))
-        if not os.path.exists(target):
-            fails.append("#%s 索引指针不存在：%s" % (num, ptr))
-            continue
-        size = os.path.getsize(target)
-        if size < MIN_BYTES:
-            fails.append("#%s 归档过小（%dB < %dB）：%s" % (num, size, MIN_BYTES, ptr))
-            continue
-        first = read(target).lstrip("\ufeff").splitlines()[0] if read(target).strip() else ""
-        if not first.startswith("## 【铁律】"):
-            fails.append("#%s 首行非「## 【铁律】」：%s" % (num, first[:40]))
-            continue
-        oks.append("#%s %s (%dB)" % (num, os.path.basename(target), size))
-
-    # 3) 归档目录里存在但索引未登记（脏归档）
-    indexed_names = {os.path.basename(v["path"]) for v in index.values()}
-    for name in sorted(set(files) - indexed_names):
-        warns.append("归档未登记于索引表：%s" % name)
-
-    # 4) 档位取值合法
-    for num, rec in index.items():
-        if rec["tier"] not in ("A", "B", "C"):
-            fails.append("#%s 档位非法：%s" % (num, rec["tier"]))
-
-    res = {"index_rows": len(index), "archive_files": len(files),
-           "ok_count": len(oks), "warns": warns, "fails": fails,
-           "result": "PASS" if not fails else "FAIL"}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="兼容旧入口，默认即严格检查")
+    parser.add_argument("--agents", type=Path, default=ROOT / "AGENTS.md")
+    parser.add_argument("--archive-dir", type=Path, default=ROOT / "knowledge/iron-rules")
+    args = parser.parse_args()
+    text = args.agents.read_text(encoding="utf-8-sig") if args.agents.is_file() else ""
+    res = inspect_archive(text, args.archive_dir)
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
-        print("[iron-rules] index=%d archive=%d ok=%d" % (len(index), len(files), len(oks)))
-        for w in warns:
-            print("  WARN ", w)
-        for f in fails:
-            print("  FAIL ", f)
-        print("[iron-rules] RESULT=%s" % res["result"])
-    return 0 if not fails else 1
+        print("[iron-rules] index={index_rows} archive={archive_files} ok={ok_count}".format(**res))
+        for failure in res["fails"]:
+            print("  FAIL", failure)
+        print("[iron-rules] RESULT=" + res["result"])
+    return int(bool(res["fails"]))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
