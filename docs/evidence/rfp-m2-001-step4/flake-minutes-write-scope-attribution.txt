@@ -1,0 +1,32 @@
+# Unrelated Layer 2 Flake Attribution (Policy: NO full-suite re-run to brush green)
+nodeid: tests.test_minutes_write_scope::test_b7_switch_off_no_detection_no_wait
+full_run_junit_failure: assert (True is True and 0.0006060600280761719 == 0.0)
+root_cause_anchor: quantstudio/pipeline/writers.py:451-457 wait_for_scope() computes waited = datetime.now().timestamp() - t0; tests/test_minutes_write_scope.py:177 asserts exact waited == 0.0
+relation_to_rfp_m2_001: NONE (dedd5a22 only touches run_robustness_suite.py, robustness_report.schema.json, test_r55_fold_config_parity.py)
+
+--- Targeted Re-run Output (EXIT_CODE=0) ---
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-001-step4-wt-20261215
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 15 items
+
+tests/test_minutes_write_scope.py::test_b1_active_entry_survives_beyond_ttl PASSED [  6%]
+tests/test_minutes_write_scope.py::test_b1_dead_thread_entry_pruned PASSED [ 13%]
+tests/test_minutes_write_scope.py::test_b2_same_table_same_segment_conflicts PASSED [ 20%]
+tests/test_minutes_write_scope.py::test_b2_other_code_no_conflict PASSED [ 26%]
+tests/test_minutes_write_scope.py::test_b2_other_table_no_conflict PASSED [ 33%]
+tests/test_minutes_write_scope.py::test_b2_disjoint_time_no_conflict PASSED [ 40%]
+tests/test_minutes_write_scope.py::test_b2_no_constraint_means_overlap PASSED [ 46%]
+tests/test_minutes_write_scope.py::test_b3_scope_visible_and_exit PASSED [ 53%]
+tests/test_minutes_write_scope.py::test_b4_wait_then_release_succeeds PASSED [ 60%]
+tests/test_minutes_write_scope.py::test_b4_timeout_defers_not_retries PASSED [ 66%]
+tests/test_minutes_write_scope.py::test_b4_deferred_counter_and_exception PASSED [ 73%]
+tests/test_minutes_write_scope.py::test_b5_unit_scope_visible_during_unit PASSED [ 80%]
+tests/test_minutes_write_scope.py::test_b6_write_run_state_includes_write_scope PASSED [ 86%]
+tests/test_minutes_write_scope.py::test_b7_switch_off_no_detection_no_wait PASSED [ 93%]
+tests/test_minutes_write_scope.py::test_b7_scope_enabled_default PASSED  [100%]
+
+============================= 15 passed in 1.33s ==============================

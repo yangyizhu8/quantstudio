@@ -1,0 +1,40 @@
+EXIT_CODE=0
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-001-step4-wt-20261215
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 28 items
+
+tests/test_r55_fold_config_parity.py::test_bom_crlf_config_csv_and_callback_basket_parity PASSED [  3%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-close-daily-bar-v1-legacy] PASSED [  7%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-open-daily-bar-v1-legacy] PASSED [ 10%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.2.0-next_open_pending-next_open-daily-bar-v1-legacy] PASSED [ 14%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.4.0-next_open_basket-next_open-daily-bar-v1-callback_basket] PASSED [ 17%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.5.0-daily-open-close-proxy-close-daily-open-close-proxy-v1-legacy] PASSED [ 21%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.3.0-minute-bar-close] PASSED [ 25%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.9.9-unknown-close] PASSED [ 28%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[-next_open] PASSED [ 32%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.4.0-next_open_basket-close] PASSED [ 35%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.1.0-legacy-next_open] PASSED [ 39%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.2.0-next_open_pending-open] PASSED [ 42%]
+tests/test_r55_fold_config_parity.py::test_config_drift_blocks_g5_and_passes_schema PASSED [ 46%]
+tests/test_r55_fold_config_parity.py::test_derive_fold_config_tolerates_bom_crlf PASSED [ 50%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[true-True] PASSED [ 53%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[True-True] PASSED [ 57%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[1-True] PASSED [ 60%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[yes-True] PASSED [ 64%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[on-True] PASSED [ 67%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[maybe-True] PASSED [ 71%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[2-True] PASSED [ 75%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[false-False] PASSED [ 78%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[0-False] PASSED [ 82%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[no-False] PASSED [ 85%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[off-False] PASSED [ 89%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[-False] PASSED [ 92%]
+tests/test_r55_fold_config_parity.py::test_cost_defaulted_fields_annotated_as_default_trade_cost PASSED [ 96%]
+tests/test_r55_fold_config_parity.py::test_wf_resolved_params_and_parity_ok_true_passes_schema PASSED [100%]
+
+============================= 28 passed in 1.39s ==============================
+

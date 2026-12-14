@@ -1,0 +1,112 @@
+{
+  "commit_a_sha": "dedd5a221c00992314b8cacf83d9a9593c5d79fc",
+  "exit_code": 3,
+  "stdout": "[resolve] 当前目录无 etf_theme_rotation_quantstudio.py，改用 quantstudio\\backtest\\strategies\\etf_theme_rotation_quantstudio.py\n✓ index_constituents(399101): 10 只\n✓ 估值市值源: stock_float_share(月度回退) (sdv=0, sfs=10)\n✓ stock_daily 含 preClose/is_st_reliable/is_delisting_risk/suspendFlag\n[resolve] 当前目录无 etf_theme_rotation_quantstudio.py，改用 quantstudio\\backtest\\strategies\\etf_theme_rotation_quantstudio.py\n✓ index_constituents(399101): 10 只\n✓ 估值市值源: stock_float_share(月度回退) (sdv=0, sfs=10)\n✓ stock_daily 含 preClose/is_st_reliable/is_delisting_risk/suspendFlag\n[resolve] 当前目录无 etf_theme_rotation_quantstudio.py，改用 quantstudio\\backtest\\strategies\\etf_theme_rotation_quantstudio.py\n✓ index_constituents(399101): 10 只\n✓ 估值市值源: stock_float_share(月度回退) (sdv=0, sfs=10)\n✓ stock_daily 含 preClose/is_st_reliable/is_delisting_risk/suspendFlag\n[resolve] 当前目录无 etf_theme_rotation_quantstudio.py，改用 quantstudio\\backtest\\strategies\\etf_theme_rotation_quantstudio.py\n✓ index_constituents(399101): 10 只\n✓ 估值市值源: stock_float_share(月度回退) (sdv=0, sfs=10)\n✓ stock_daily 含 preClose/is_st_reliable/is_delisting_risk/suspendFlag\n[resolve] 当前目录无 etf_theme_rotation_quantstudio.py，改用 quantstudio\\backtest\\strategies\\etf_theme_rotation_quantstudio.py\n✓ index_constituents(399101): 10 只\n✓ 估值市值源: stock_float_share(月度回退) (sdv=0, sfs=10)\n✓ stock_daily 含 preClose/is_st_reliable/is_delisting_risk/suspendFlag\n[R5.5] overall=FAILED failed_gates=['G1', 'G2', 'G3', 'G5', 'G6'] insufficient=none\n[R5.5] report: C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_rfp_m2_001_step4_diag\\ws\\robustness\\robustness_report_iter0.json schema_ok=True\n  G1:                   FAIL  value=-0.1240 threshold=0.0 dim=absolute\n  G2:                   FAIL  value=-0.3692 threshold=-0.25 dim=absolute\n  G3:                   FAIL  value=-0.2795 threshold=0.5 dim=absolute\n  G4:                   PASS  value=0.4484 threshold=0.4 dim=trade_level round_trips=863\n  G5:                   FAIL  value=0.0000 threshold=0.6 dim=fold_level 0/5 valid folds positive\n  G6:                   FAIL  value=0.9401 threshold=0.01 dim=excess\n",
+  "resolved_engine_params": {
+    "engine_semantics_version": "0.4.0-next_open_basket",
+    "match_price_mode": "next_open",
+    "engine_profile": "daily-bar-v1",
+    "rebalance_mode": "callback_basket",
+    "etf_t0": false,
+    "cost_source": "config_csv",
+    "cost_defaulted_fields": [],
+    "cost_kwargs": {
+      "commission_rate": 0.0003,
+      "min_commission": 0.1,
+      "stamp_tax_rate": 0.0,
+      "transfer_fee_rate": 0.0,
+      "slippage_rate": 0.0,
+      "fixed_slippage": 0.0
+    }
+  },
+  "config_parity_ok": true,
+  "overall": "FAILED",
+  "gates": {
+    "G1": {
+      "result": "FAIL",
+      "value": -0.12402978760117733,
+      "threshold": 0.0,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G2": {
+      "result": "FAIL",
+      "value": -0.36920873866555415,
+      "threshold": -0.25,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G3": {
+      "result": "FAIL",
+      "value": -0.27953833904144515,
+      "threshold": 0.5,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G4": {
+      "result": "PASS",
+      "value": 0.4484356894553882,
+      "threshold": 0.4,
+      "dimension": "trade_level",
+      "detail": "round_trips=863"
+    },
+    "G5": {
+      "result": "FAIL",
+      "value": 0.0,
+      "threshold": 0.6,
+      "dimension": "fold_level",
+      "detail": "0/5 valid folds positive"
+    },
+    "G6": {
+      "result": "FAIL",
+      "value": 0.9400599400599401,
+      "threshold": 0.01,
+      "dimension": "excess",
+      "detail": ""
+    }
+  },
+  "wf_valid_folds": 5,
+  "wf_positive_folds": 0,
+  "fold_output_configs": [
+    {
+      "dir": "20261215_011413_etf_theme_rotation_quantstudio",
+      "start_time": "2024-01-02",
+      "end_time": "2024-05-30",
+      "match_price_mode": "next_open",
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "commission_rate": "0.0003"
+    },
+    {
+      "dir": "20261215_011623_etf_theme_rotation_quantstudio",
+      "start_time": "2024-05-31",
+      "end_time": "2024-10-24",
+      "match_price_mode": "next_open",
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "commission_rate": "0.0003"
+    },
+    {
+      "dir": "20261215_011843_etf_theme_rotation_quantstudio",
+      "start_time": "2024-10-25",
+      "end_time": "2025-03-19",
+      "match_price_mode": "next_open",
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "commission_rate": "0.0003"
+    },
+    {
+      "dir": "20261215_012126_etf_theme_rotation_quantstudio",
+      "start_time": "2025-03-20",
+      "end_time": "2025-08-08",
+      "match_price_mode": "next_open",
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "commission_rate": "0.0003"
+    },
+    {
+      "dir": "20261215_012410_etf_theme_rotation_quantstudio",
+      "start_time": "2025-08-11",
+      "end_time": "2025-12-31",
+      "match_price_mode": "next_open",
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "commission_rate": "0.0003"
+    }
+  ]
+}

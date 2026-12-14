@@ -1,0 +1,918 @@
+diff --git a/skills/quantstudio-strategy-compiler/schemas/robustness_report.schema.json b/skills/quantstudio-strategy-compiler/schemas/robustness_report.schema.json
+index 10c6c6df..a50c94b3 100644
+--- a/skills/quantstudio-strategy-compiler/schemas/robustness_report.schema.json
++++ b/skills/quantstudio-strategy-compiler/schemas/robustness_report.schema.json
+@@ -97,7 +97,44 @@
+         },
+         "valid_folds": {"type": "integer", "minimum": 0, "maximum": 5},
+         "positive_folds": {"type": "integer", "minimum": 0, "maximum": 5},
+-        "positive_ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
++        "positive_ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
++        "resolved_engine_params": {
++          "type": ["object", "null"],
++          "required": [
++            "engine_semantics_version",
++            "match_price_mode",
++            "engine_profile",
++            "rebalance_mode",
++            "etf_t0",
++            "cost_source",
++            "cost_defaulted_fields",
++            "cost_kwargs"
++          ],
++          "properties": {
++            "engine_semantics_version": {"type": "string"},
++            "match_price_mode": {"type": "string"},
++            "engine_profile": {"type": "string"},
++            "rebalance_mode": {"type": "string"},
++            "etf_t0": {"type": "boolean"},
++            "cost_source": {
++              "enum": [
++                "config_csv",
++                "config_csv_plus_DEFAULT_TRADE_COST",
++                "DEFAULT_TRADE_COST"
++              ]
++            },
++            "cost_defaulted_fields": {
++              "type": "array",
++              "items": {"type": "string"}
++            },
++            "cost_kwargs": {
++              "type": "object",
++              "additionalProperties": {"type": "number"}
++            }
++          },
++          "additionalProperties": false
++        },
++        "config_parity_ok": {"type": ["boolean", "null"]}
+       },
+       "additionalProperties": false
+     },
+diff --git a/skills/quantstudio-strategy-compiler/scripts/run_robustness_suite.py b/skills/quantstudio-strategy-compiler/scripts/run_robustness_suite.py
+index 4c29854f..eb6282b5 100644
+--- a/skills/quantstudio-strategy-compiler/scripts/run_robustness_suite.py
++++ b/skills/quantstudio-strategy-compiler/scripts/run_robustness_suite.py
+@@ -29,6 +29,7 @@ from __future__ import annotations
+ import argparse
+ import hashlib
+ import json
++import math
+ import os
+ import sys
+ from datetime import datetime, timezone
+@@ -176,15 +177,150 @@ def derive_folds(trading_dates: list[str]) -> list[dict]:
+ 
+ def derive_fold_config(config_csv: Path, fold: dict, out_dir: Path) -> Path:
+     """Rewrite ONLY start_time/end_time in the verified config.csv (design 3.1)."""
+-    cfg = pd.read_csv(config_csv, dtype=str)
++    cfg = _read_config_dataframe(config_csv)
+     cfg.loc[0, "start_time"] = fold["start"]
+     cfg.loc[0, "end_time"] = fold["end"]
+     out_dir.mkdir(parents=True, exist_ok=True)
+     out = out_dir / "config.csv"
+-    cfg.to_csv(out, index=False)
++    cfg.to_csv(out, index=False, encoding="utf-8", lineterminator="\n")
+     return out
+ 
+ 
++_COST_FIELDS = (
++    "commission_rate",
++    "min_commission",
++    "stamp_tax_rate",
++    "transfer_fee_rate",
++    "slippage_rate",
++    "fixed_slippage",
++)
++
++
++_TRUTHY_BOOLS = frozenset({"true", "1", "yes", "on"})
++_FALSY_BOOLS = frozenset({"false", "0", "no", "off"})
++
++
++def _read_config_dataframe(config_csv: Path) -> pd.DataFrame:
++    """Read config.csv tolerating UTF-8 BOM and CRLF line endings."""
++    df = pd.read_csv(config_csv, dtype=str, encoding="utf-8-sig", keep_default_na=False)
++    df.columns = [str(c).lstrip("\ufeff").strip() for c in df.columns]
++    for col in df.columns:
++        df[col] = df[col].map(lambda v: str(v).replace("\r", "").strip())
++    if len(df) == 0:
++        raise ValueError(f"config.csv has no rows: {config_csv}")
++    return df
++
++
++def _read_config_row(config_csv: Path) -> dict[str, str]:
++    df = _read_config_dataframe(config_csv)
++    return {str(k): str(v) for k, v in df.iloc[0].to_dict().items()}
++
++
++def _resolve_fold_engine_params(cfg: dict[str, str]) -> dict:
++    """Resolve run_backtest params from config.csv deterministically (fail-closed).
++
++    Missing or empty cost columns fall back to ``DEFAULT_TRADE_COST`` in
++    ``quantstudio.backtest.run_ptrade_strategy.run_backtest`` / ``_build_trade_cost``,
++    recorded explicitly via ``cost_source`` and ``cost_defaulted_fields``.
++    """
++    sem = str(cfg.get("engine_semantics_version", "")).strip()
++    mpm = str(cfg.get("match_price_mode", "")).strip()
++    exp_profile = str(cfg.get("engine_profile", "")).strip()
++    exp_rebal = str(cfg.get("rebalance_mode", "")).strip()
++    exp_t0 = str(cfg.get("etf_t0", "")).strip().lower()
++
++    if exp_t0:
++        if exp_t0 in _TRUTHY_BOOLS:
++            raise ValueError(f"minute/etf_t0=True is unsupported in R5.5 WF runner: {exp_t0!r}")
++        if exp_t0 not in _FALSY_BOOLS:
++            raise ValueError(f"invalid boolean value for etf_t0 (fail-closed): {exp_t0!r}")
++
++    if sem == "0.3.0-minute-bar" or exp_profile == "minute-bar-v1":
++        raise ValueError(f"minute-bar semantics is unsupported in R5.5 WF runner: {sem!r}")
++
++    if sem == "0.1.0-legacy":
++        if mpm not in ("close", "open"):
++            raise ValueError(f"0.1.0-legacy requires close/open match_price_mode, got {mpm!r}")
++        engine_profile, rebalance_mode = "daily-bar-v1", "legacy"
++    elif sem == "0.2.0-next_open_pending":
++        if mpm != "next_open":
++            raise ValueError(f"0.2.0-next_open_pending requires next_open, got {mpm!r}")
++        engine_profile, rebalance_mode = "daily-bar-v1", "legacy"
++    elif sem == "0.4.0-next_open_basket":
++        if mpm != "next_open":
++            raise ValueError(f"0.4.0-next_open_basket requires next_open, got {mpm!r}")
++        engine_profile, rebalance_mode = "daily-bar-v1", "callback_basket"
++    elif sem == "0.5.0-daily-open-close-proxy":
++        if mpm not in ("close", "open", "next_open"):
++            raise ValueError(f"0.5.0-daily-open-close-proxy invalid match_price_mode: {mpm!r}")
++        engine_profile, rebalance_mode = "daily-open-close-proxy-v1", "legacy"
++    else:
++        raise ValueError(f"unknown or missing engine_semantics_version (fail-closed): {sem!r}")
++
++    if exp_profile and exp_profile != engine_profile:
++        raise ValueError(f"engine_profile mismatch: config={exp_profile!r} vs resolved={engine_profile!r}")
++    if exp_rebal and exp_rebal != rebalance_mode:
++        raise ValueError(f"rebalance_mode mismatch: config={exp_rebal!r} vs resolved={rebalance_mode!r}")
++
++    cost_kwargs: dict[str, float] = {}
++    cost_defaulted_fields: list[str] = []
++    for field in _COST_FIELDS:
++        raw = str(cfg.get(field, "")).strip()
++        if raw != "":
++            val = float(raw)
++            if not math.isfinite(val):
++                raise ValueError(f"non-finite cost value for {field}: {raw!r}")
++            cost_kwargs[field] = val
++        else:
++            cost_defaulted_fields.append(field)
++
++    if not cost_defaulted_fields:
++        cost_source = "config_csv"
++    elif len(cost_defaulted_fields) == len(_COST_FIELDS):
++        cost_source = "DEFAULT_TRADE_COST"
++    else:
++        cost_source = "config_csv_plus_DEFAULT_TRADE_COST"
++
++    return {
++        "engine_semantics_version": sem,
++        "match_price_mode": mpm,
++        "engine_profile": engine_profile,
++        "rebalance_mode": rebalance_mode,
++        "etf_t0": False,
++        "cost_source": cost_source,
++        "cost_defaulted_fields": cost_defaulted_fields,
++        "cost_kwargs": cost_kwargs,
++    }
++
++
++def _build_trade_cost(cost_kwargs: dict[str, float]):
++    if not cost_kwargs:
++        return None
++    from quantstudio.backtest.backtest_engine import DEFAULT_TRADE_COST
++
++    return DEFAULT_TRADE_COST.__class__(**{**DEFAULT_TRADE_COST.__dict__, **cost_kwargs})
++
++
++def _check_fold_config_parity(expected_cfg: dict[str, str], actual_cfg_csv: Path) -> list[str]:
++    if not actual_cfg_csv.exists():
++        return [f"missing fold output config.csv ({actual_cfg_csv})"]
++    actual = _read_config_row(actual_cfg_csv)
++    diffs: list[str] = []
++    for key in ("engine_semantics_version", "match_price_mode"):
++        exp_v = str(expected_cfg.get(key, "")).strip()
++        act_v = str(actual.get(key, "")).strip()
++        if exp_v != act_v:
++            diffs.append(f"{key}: expected={exp_v!r} actual={act_v!r}")
++    for field in _COST_FIELDS:
++        exp_raw = str(expected_cfg.get(field, "")).strip()
++        if exp_raw == "":
++            continue
++        act_raw = str(actual.get(field, "")).strip()
++        if act_raw == "" or not math.isclose(float(exp_raw), float(act_raw), rel_tol=1e-9, abs_tol=1e-12):
++            diffs.append(f"{field}: expected={exp_raw!r} actual={act_raw!r}")
++    return diffs
++
++
+ # ---------------------------------------------------------------- gate metrics
+ 
+ def annualized_return(nav: np.ndarray) -> float:
+@@ -300,6 +436,8 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
+ 
+     # ---------------- WF folds ----------------
+     folds_out, valid, positive = [], 0, 0
++    config_drift_reasons: list[str] = []
++    resolved_wf_params: dict | None = None
+     wf_skipped = skip_wf or n_days < WF_MIN_WINDOW_DAYS
+     skip_reason = None
+     if skip_wf:
+@@ -307,6 +445,12 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
+     elif n_days < WF_MIN_WINDOW_DAYS:
+         skip_reason = f"window {n_days} < {WF_MIN_WINDOW_DAYS} trading days"
+     if not wf_skipped:
++        try:
++            primary_cfg = _read_config_row(cfg_csv)
++            resolved_wf_params = _resolve_fold_engine_params(primary_cfg)
++        except ValueError as exc:
++            print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
++            return 4
+         folds = derive_folds(dates)
+         run_root = project_root / "output" / "backtest_results"
+         for fold in folds:
+@@ -314,13 +458,21 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
+             fold_dir = run_root / f"{stamp}_r55_fold{fold['fold_index']}"
+             fold_cfg = derive_fold_config(cfg_csv, fold, fold_dir)
+             # R5.5 修复②：真实 output_dir 由 run_backtest 返回（fold_dir 仅落 fold config）
+-            fold_result, real_out = _run_engine(fold_cfg, fold_dir, project_root,
+-                                                workspace=workspace)
++            try:
++                fold_result, real_out = _run_engine(fold_cfg, fold_dir, project_root,
++                                                    workspace=workspace)
++            except ValueError as exc:
++                print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
++                return 4
+             fold_ds = (real_out / "daily_stats.csv") if real_out else (fold_dir / "daily_stats.csv")
+             fold_rt = (real_out / "round_trips.csv") if real_out else (fold_dir / "round_trips.csv")
++            fold_out_cfg = (real_out / "config.csv") if real_out else (fold_dir / "config.csv")
+             if not fold_result or not fold_ds.exists():
+                 folds_out.append(_failed_fold(fold, "engine run failed"))
+                 continue
++            parity_diffs = _check_fold_config_parity(primary_cfg, fold_out_cfg)
++            if parity_diffs:
++                config_drift_reasons.append(f"fold{fold['fold_index']}({'; '.join(parity_diffs)})")
+             fnav = pd.read_csv(fold_ds)["total_asset"].to_numpy(dtype=float)
+             fbench = None
+             if "benchmark" in pd.read_csv(fold_ds).columns:
+@@ -401,7 +553,8 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
+                if rt_total >= G4_MIN_ROUND_TRIPS else
+                _gate("INSUFFICIENT_SAMPLES", wr, 0.4, "trade_level",
+                      f"round_trips={rt_total}<{G4_MIN_ROUND_TRIPS}")),
+-        "G5": _g5_gate(wf_skipped, skip_reason, valid, positive, valid_ratio),
++        "G5": _g5_gate(wf_skipped, skip_reason, valid, positive, valid_ratio,
++                       config_drift_reasons=config_drift_reasons),
+         "G6": (_gate("PASS" if mc["p_value"] is not None and mc["p_value"] < G6_P_THRESHOLD
+                      else "FAIL", mc["p_value"], G6_P_THRESHOLD, "excess")
+                if mc["p_value"] is not None else
+@@ -432,7 +585,9 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
+                    "benchmark_source": "daily_stats_benchmark_column"},
+         "wf": {"folds": folds_out, "valid_folds": valid, "positive_folds": positive,
+                "positive_ratio": valid_ratio, "skipped": wf_skipped,
+-               "skip_reason": skip_reason},
++               "skip_reason": skip_reason,
++               "resolved_engine_params": resolved_wf_params,
++               "config_parity_ok": (None if wf_skipped else len(config_drift_reasons) == 0)},
+         "mc": mc,
+         "gates": gates,
+         "overall": overall,
+@@ -462,7 +617,11 @@ def _gate(result: str, value, threshold, dimension: str, detail: str = "") -> di
+             "dimension": dimension, "detail": detail}
+ 
+ 
+-def _g5_gate(skipped: bool, reason: str, valid: int, positive: int, ratio):
++def _g5_gate(skipped: bool, reason: str, valid: int, positive: int, ratio,
++             config_drift_reasons: list[str] | None = None):
++    if config_drift_reasons:
++        return _gate("FAIL", ratio, 0.6, "fold_level",
++                     f"CONFIG_DRIFT: {'; '.join(config_drift_reasons)}")
+     if skipped:
+         return _gate("INSUFFICIENT_SAMPLES", ratio, 0.6, "fold_level",
+                      f"WF skipped: {reason}")
+@@ -515,8 +674,10 @@ def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
+     返回 (ok, output_dir_or_None)。
+     """
+     sys.path.insert(0, str(project_root))
++    cfg = _read_config_row(fold_cfg)
++    params = _resolve_fold_engine_params(cfg)
++    cost = _build_trade_cost(params["cost_kwargs"])
+     try:
+-        cfg = pd.read_csv(fold_cfg, dtype=str).iloc[0]
+         sf = Path(cfg["strategy_file"])
+         if not sf.is_absolute():
+             for base in (workspace, project_root):
+@@ -530,9 +691,10 @@ def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
+         result, output_dir, engine = run_backtest(
+             str(sf), cfg["start_time"], cfg["end_time"],
+             db_path=None, capital=float(cfg["init_capital"]),
+-            match_price_mode=cfg["match_price_mode"],
+-            engine_profile="daily-bar-v1", etf_t0=False, cost=None,
+-            rebalance_mode="legacy", progress_callback=None)
++            match_price_mode=params["match_price_mode"],
++            engine_profile=params["engine_profile"],
++            etf_t0=params["etf_t0"], cost=cost,
++            rebalance_mode=params["rebalance_mode"], progress_callback=None)
+         return True, Path(output_dir)
+     except Exception as exc:  # noqa: BLE001 - fold failure is a recorded outcome
+         print(f"[R5.5] fold engine run failed: {type(exc).__name__}: {exc}",
+diff --git a/tests/test_r55_fold_config_parity.py b/tests/test_r55_fold_config_parity.py
+new file mode 100644
+index 00000000..7622a816
+--- /dev/null
++++ b/tests/test_r55_fold_config_parity.py
+@@ -0,0 +1,591 @@
++from __future__ import annotations
++
++import hashlib
++import json
++import sys
++from pathlib import Path
++from types import SimpleNamespace
++
++import numpy as np
++import pandas as pd
++import pytest
++
++PROJECT_ROOT = Path(__file__).resolve().parents[1]
++SCRIPTS_DIR = PROJECT_ROOT / "skills" / "quantstudio-strategy-compiler" / "scripts"
++if str(SCRIPTS_DIR) not in sys.path:
++    sys.path.insert(0, str(SCRIPTS_DIR))
++
++import run_robustness_suite as rrs  # noqa: E402
++from quantstudio.backtest.backtest_engine import BacktestEngine, EngineConfig  # noqa: E402
++
++
++def _write_bom_crlf_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
++    lines = [",".join(header)] + [",".join(r) for r in rows]
++    payload = ("\r\n".join(lines) + "\r\n").encode("utf-8")
++    path.write_bytes(b"\xef\xbb\xbf" + payload)
++
++
++def _sha256(path: Path) -> str:
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def _make_workspace(
++    tmp_path: Path,
++    *,
++    semantics_version: str = "0.4.0-next_open_basket",
++    match_price_mode: str = "next_open",
++) -> tuple[Path, Path]:
++    ws = tmp_path / "ws"
++    run_dir = ws / "primary_run"
++    run_dir.mkdir(parents=True, exist_ok=True)
++    dates = pd.bdate_range("2024-01-02", periods=300)
++    nav = np.linspace(100000.0, 120000.0, len(dates))
++    bench = np.linspace(100.0, 105.0, len(dates))
++
++    ds = pd.DataFrame(
++        {
++            "date": dates.strftime("%Y-%m-%d"),
++            "total_asset": nav,
++            "cash": 1000.0,
++            "market_value": nav - 1000.0,
++            "benchmark": bench,
++            "positions": 5,
++            "daily_return": [0.0] + list(nav[1:] / nav[:-1] - 1.0),
++        }
++    )
++    ds.to_csv(run_dir / "daily_stats.csv", index=False)
++
++    _write_bom_crlf_csv(
++        run_dir / "config.csv",
++        [
++            "strategy_file",
++            "strategy",
++            "start_time",
++            "end_time",
++            "init_capital",
++            "commission_rate",
++            "min_commission",
++            "stamp_tax_rate",
++            "transfer_fee_rate",
++            "slippage_rate",
++            "fixed_slippage",
++            "match_price_mode",
++            "engine_semantics_version",
++            "min_rebalance_pct",
++        ],
++        [
++            [
++                "dummy_strategy.py",
++                "dummy_strategy",
++                dates[0].strftime("%Y-%m-%d"),
++                dates[-1].strftime("%Y-%m-%d"),
++                "100000",
++                "0.0003",
++                "0.1",
++                "0.0",
++                "0.0",
++                "0.0005",
++                "0.01",
++                match_price_mode,
++                semantics_version,
++                "0.005",
++            ]
++        ],
++    )
++
++    tr = pd.DataFrame(
++        {
++            "datetime": ["2024-01-05", "2024-02-05"] * 6,
++            "code": ["510300.SH", "510300.SH"] * 6,
++            "action": ["buy", "sell"] * 6,
++            "volume": [100, 100] * 6,
++            "price": [4.0, 4.2] * 6,
++            "commission": [0.1, 0.1] * 6,
++            "tax": [0.0, 0.0] * 6,
++            "pnl": [0.0, 19.8] * 6,
++            "amount": [400.0, 420.0] * 6,
++        }
++    )
++    tr.to_csv(run_dir / "trades.csv", index=False)
++
++    rt = pd.DataFrame({"pnl": [19.8] * 12})
++    rt.to_csv(run_dir / "round_trips.csv", index=False)
++
++    ev_path = ws / "user_backtest_evidence.json"
++    ev_path.write_text(
++        json.dumps(
++            {
++                "evidence_version": "2.1",
++                "strategy_id": "test_parity_strategy",
++                "result_dir": str(run_dir),
++                "artifacts": {
++                    "config_csv": {
++                        "path": str(run_dir / "config.csv"),
++                        "sha256": _sha256(run_dir / "config.csv"),
++                    },
++                    "daily_stats_csv": {
++                        "path": str(run_dir / "daily_stats.csv"),
++                        "sha256": _sha256(run_dir / "daily_stats.csv"),
++                    },
++                    "trades_csv": {
++                        "path": str(run_dir / "trades.csv"),
++                        "sha256": _sha256(run_dir / "trades.csv"),
++                    },
++                    "log_file": {
++                        "path": "primary.log",
++                        "sha256": hashlib.sha256(b"ok").hexdigest(),
++                    },
++                },
++            }
++        ),
++        encoding="utf-8",
++    )
++    return ev_path, ws
++
++
++def test_bom_crlf_config_csv_and_callback_basket_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    strat = tmp_path / "dummy_strategy.py"
++    strat.write_text("def initialize(context):\n    pass\n", encoding="utf-8")
++    fold_cfg = tmp_path / "fold_config.csv"
++    _write_bom_crlf_csv(
++        fold_cfg,
++        [
++            "strategy_file",
++            "strategy",
++            "start_time",
++            "end_time",
++            "init_capital",
++            "commission_rate",
++            "min_commission",
++            "stamp_tax_rate",
++            "transfer_fee_rate",
++            "slippage_rate",
++            "fixed_slippage",
++            "match_price_mode",
++            "engine_semantics_version",
++            "min_rebalance_pct",
++        ],
++        [
++            [
++                str(strat),
++                "dummy_strategy",
++                "2024-01-02",
++                "2024-06-01",
++                "100000",
++                "0.0003",
++                "0.1",
++                "0.0",
++                "0.0",
++                "0.0005",
++                "0.01",
++                "next_open",
++                "0.4.0-next_open_basket",
++                "0.005",
++            ]
++        ],
++    )
++
++    captured: dict = {}
++
++    def fake_run_backtest(strategy_path, start, end, **kwargs):
++        captured["strategy_path"] = strategy_path
++        captured["start"] = start
++        captured["end"] = end
++        captured.update(kwargs)
++        out = tmp_path / "fold_out"
++        out.mkdir(parents=True, exist_ok=True)
++        return SimpleNamespace(), out, SimpleNamespace()
++
++    import quantstudio.backtest.run_ptrade_strategy as rps
++
++    monkeypatch.setattr(rps, "run_backtest", fake_run_backtest)
++    ok, real_out = rrs._run_engine(fold_cfg, tmp_path / "fold_dir", PROJECT_ROOT, workspace=tmp_path)
++    assert ok is True
++    assert real_out == tmp_path / "fold_out"
++    assert captured["match_price_mode"] == "next_open"
++    assert captured["engine_profile"] == "daily-bar-v1"
++    assert captured["rebalance_mode"] == "callback_basket"
++    assert captured["etf_t0"] is False
++    cost = captured["cost"]
++    assert cost is not None
++    assert cost.commission_rate == pytest.approx(0.0003)
++    assert cost.min_commission == pytest.approx(0.1)
++    assert cost.stamp_tax_rate == pytest.approx(0.0)
++    assert cost.transfer_fee_rate == pytest.approx(0.0)
++    assert cost.slippage_rate == pytest.approx(0.0005)
++    assert cost.fixed_slippage == pytest.approx(0.01)
++
++
++@pytest.mark.parametrize(
++    ("semantics_version", "match_price_mode", "expected_profile", "expected_rebalance"),
++    [
++        ("0.1.0-legacy", "close", "daily-bar-v1", "legacy"),
++        ("0.1.0-legacy", "open", "daily-bar-v1", "legacy"),
++        ("0.2.0-next_open_pending", "next_open", "daily-bar-v1", "legacy"),
++        ("0.4.0-next_open_basket", "next_open", "daily-bar-v1", "callback_basket"),
++        ("0.5.0-daily-open-close-proxy", "close", "daily-open-close-proxy-v1", "legacy"),
++    ],
++)
++def test_all_engine_semantics_mappings_match_backtest_engine(
++    tmp_path: Path,
++    semantics_version: str,
++    match_price_mode: str,
++    expected_profile: str,
++    expected_rebalance: str,
++) -> None:
++    resolved = rrs._resolve_fold_engine_params(
++        {
++            "engine_semantics_version": semantics_version,
++            "match_price_mode": match_price_mode,
++        }
++    )
++    assert resolved["engine_profile"] == expected_profile
++    assert resolved["rebalance_mode"] == expected_rebalance
++    assert resolved["etf_t0"] is False
++
++    # Verify parity directly against BacktestEngine.engine_semantics_version
++    cfg = EngineConfig(
++        db_path=tmp_path / "dummy.db",
++        output_dir=tmp_path / "out",
++        research_dir=tmp_path / "res",
++        rebalance_mode=resolved["rebalance_mode"],
++    )
++    eng = BacktestEngine(
++        db_path=str(tmp_path / "dummy.db"),
++        config=cfg,
++        strategy={},
++        start="2024-01-02",
++        end="2024-01-10",
++        match_price_mode=match_price_mode,
++        engine_profile=resolved["engine_profile"],
++        etf_t0=resolved["etf_t0"],
++    )
++    assert eng.engine_semantics_version == semantics_version
++
++
++@pytest.mark.parametrize(
++    ("semantics_version", "match_price_mode"),
++    [
++        ("0.3.0-minute-bar", "close"),
++        ("0.9.9-unknown", "close"),
++        ("", "next_open"),
++        ("0.4.0-next_open_basket", "close"),
++        ("0.1.0-legacy", "next_open"),
++        ("0.2.0-next_open_pending", "open"),
++    ],
++)
++def test_unknown_and_minute_bar_fail_closed(
++    tmp_path: Path,
++    semantics_version: str,
++    match_price_mode: str,
++) -> None:
++    with pytest.raises(ValueError):
++        rrs._resolve_fold_engine_params(
++            {
++                "engine_semantics_version": semantics_version,
++                "match_price_mode": match_price_mode,
++            }
++        )
++
++    if semantics_version in ("0.3.0-minute-bar", "0.9.9-unknown"):
++        ev_path, ws = _make_workspace(
++            tmp_path / "ws_case",
++            semantics_version=semantics_version,
++            match_price_mode=match_price_mode,
++        )
++        rc = rrs.main(
++            [
++                "--evidence",
++                str(ev_path),
++                "--workspace",
++                str(ws),
++                "--project-root",
++                str(PROJECT_ROOT),
++            ]
++        )
++        assert rc == 4
++        assert not (ws / "robustness" / "robustness_report_iter0.json").exists()
++
++
++def test_config_drift_blocks_g5_and_passes_schema(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    ev_path, ws = _make_workspace(
++        tmp_path,
++        semantics_version="0.4.0-next_open_basket",
++        match_price_mode="next_open",
++    )
++
++    fold_counter = {"n": 0}
++
++    def fake_run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path, workspace: Path | None = None):
++        fold_counter["n"] += 1
++        out_dir = tmp_path / f"fake_fold_{fold_counter['n']}"
++        out_dir.mkdir(parents=True, exist_ok=True)
++        dates = pd.bdate_range("2024-01-02", periods=60)
++        ds = pd.DataFrame(
++            {
++                "date": dates.strftime("%Y-%m-%d"),
++                "total_asset": np.linspace(100000.0, 120000.0, len(dates)),
++                "benchmark": np.linspace(100.0, 102.0, len(dates)),
++            }
++        )
++        ds.to_csv(out_dir / "daily_stats.csv", index=False)
++        pd.DataFrame({"pnl": [10.0, 12.0]}).to_csv(out_dir / "round_trips.csv", index=False)
++        # Inject drift: primary is 0.4.0-next_open_basket, fold output pretends 0.2.0-next_open_pending
++        _write_bom_crlf_csv(
++            out_dir / "config.csv",
++            [
++                "strategy_file",
++                "strategy",
++                "start_time",
++                "end_time",
++                "init_capital",
++                "commission_rate",
++                "min_commission",
++                "stamp_tax_rate",
++                "transfer_fee_rate",
++                "slippage_rate",
++                "fixed_slippage",
++                "match_price_mode",
++                "engine_semantics_version",
++                "min_rebalance_pct",
++            ],
++            [
++                [
++                    "dummy_strategy.py",
++                    "dummy_strategy",
++                    dates[0].strftime("%Y-%m-%d"),
++                    dates[-1].strftime("%Y-%m-%d"),
++                    "100000",
++                    "0.0003",
++                    "0.1",
++                    "0.0",
++                    "0.0",
++                    "0.0005",
++                    "0.01",
++                    "next_open",
++                    "0.2.0-next_open_pending",
++                    "0.005",
++                ]
++            ],
++        )
++        return True, out_dir
++
++    monkeypatch.setattr(rrs, "_run_engine", fake_run_engine)
++    rc = rrs.run_suite(ev_path, ws, PROJECT_ROOT, skip_wf=False, iteration_count=0)
++    assert rc == 3
++    rep_path = ws / "robustness" / "robustness_report_iter0.json"
++    assert rep_path.exists()
++    assert rrs._validate_against_schema(rep_path) is True
++    rep = json.loads(rep_path.read_text(encoding="utf-8"))
++    assert rep["gates"]["G5"]["result"] == "FAIL"
++    assert "CONFIG_DRIFT" in rep["gates"]["G5"]["detail"]
++    assert rep["overall"] == "FAILED"
++    assert rep["wf"]["config_parity_ok"] is False
++    assert rep["wf"]["resolved_engine_params"]["engine_semantics_version"] == "0.4.0-next_open_basket"
++    assert rep["wf"]["resolved_engine_params"]["rebalance_mode"] == "callback_basket"
++    assert rep["wf"]["resolved_engine_params"]["cost_source"] == "config_csv"
++    assert rep["wf"]["resolved_engine_params"]["cost_defaulted_fields"] == []
++
++
++def test_derive_fold_config_tolerates_bom_crlf(tmp_path: Path) -> None:
++    primary_cfg = tmp_path / "config.csv"
++    _write_bom_crlf_csv(
++        primary_cfg,
++        [
++            "strategy_file",
++            "strategy",
++            "start_time",
++            "end_time",
++            "init_capital",
++            "commission_rate",
++            "min_commission",
++            "stamp_tax_rate",
++            "transfer_fee_rate",
++            "slippage_rate",
++            "fixed_slippage",
++            "match_price_mode",
++            "engine_semantics_version",
++            "min_rebalance_pct",
++        ],
++        [
++            [
++                "etf_theme_rotation_quantstudio.py",
++                "etf_theme_rotation_quantstudio",
++                "2024-01-02",
++                "2025-12-31",
++                "100000",
++                "0.0003",
++                "0.1",
++                "0.0",
++                "0.0",
++                "0.0",
++                "0.0",
++                "next_open",
++                "0.4.0-next_open_basket",
++                "0.005",
++            ]
++        ],
++    )
++    out = rrs.derive_fold_config(
++        primary_cfg,
++        {"fold_index": 1, "start": "2024-01-02", "end": "2024-05-31", "trade_days": 97},
++        tmp_path / "fold_1",
++    )
++    raw = out.read_bytes()
++    assert not raw.startswith(b"\xef\xbb\xbf")
++    assert b"\r" not in raw
++    row = pd.read_csv(out, dtype=str).iloc[0]
++    assert row["start_time"] == "2024-01-02"
++    assert row["end_time"] == "2024-05-31"
++    assert row["engine_semantics_version"] == "0.4.0-next_open_basket"
++    assert row["min_rebalance_pct"] == "0.005"
++
++
++@pytest.mark.parametrize(
++    ("raw_val", "should_raise"),
++    [
++        ("true", True),
++        ("True", True),
++        ("1", True),
++        ("yes", True),
++        ("on", True),
++        ("maybe", True),
++        ("2", True),
++        ("false", False),
++        ("0", False),
++        ("no", False),
++        ("off", False),
++        ("", False),
++    ],
++)
++def test_etf_t0_bool_parsing_fail_closed(raw_val: str, should_raise: bool) -> None:
++    cfg = {
++        "engine_semantics_version": "0.1.0-legacy",
++        "match_price_mode": "close",
++        "etf_t0": raw_val,
++    }
++    if should_raise:
++        with pytest.raises(ValueError):
++            rrs._resolve_fold_engine_params(cfg)
++    else:
++        resolved = rrs._resolve_fold_engine_params(cfg)
++        assert resolved["etf_t0"] is False
++
++
++def test_cost_defaulted_fields_annotated_as_default_trade_cost() -> None:
++    partial = rrs._resolve_fold_engine_params(
++        {
++            "engine_semantics_version": "0.4.0-next_open_basket",
++            "match_price_mode": "next_open",
++            "commission_rate": "0.0003",
++            "slippage_rate": "0.0",
++        }
++    )
++    assert partial["cost_source"] == "config_csv_plus_DEFAULT_TRADE_COST"
++    assert partial["cost_defaulted_fields"] == [
++        "min_commission",
++        "stamp_tax_rate",
++        "transfer_fee_rate",
++        "fixed_slippage",
++    ]
++    assert partial["cost_kwargs"] == {"commission_rate": 0.0003, "slippage_rate": 0.0}
++
++    none_cfg = rrs._resolve_fold_engine_params(
++        {
++            "engine_semantics_version": "0.1.0-legacy",
++            "match_price_mode": "close",
++        }
++    )
++    assert none_cfg["cost_source"] == "DEFAULT_TRADE_COST"
++    assert len(none_cfg["cost_defaulted_fields"]) == 6
++    assert none_cfg["cost_kwargs"] == {}
++
++
++def test_wf_resolved_params_and_parity_ok_true_passes_schema(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    import jsonschema
++
++    ev_path, ws = _make_workspace(
++        tmp_path / "run_ok",
++        semantics_version="0.4.0-next_open_basket",
++        match_price_mode="next_open",
++    )
++    fold_counter = {"n": 0}
++
++    def fake_run_engine_ok(fold_cfg: Path, fold_dir: Path, project_root: Path, workspace: Path | None = None):
++        fold_counter["n"] += 1
++        out_dir = tmp_path / "run_ok" / f"out_{fold_counter['n']}"
++        out_dir.mkdir(parents=True, exist_ok=True)
++        dates = pd.bdate_range("2024-01-02", periods=60)
++        pd.DataFrame(
++            {
++                "date": dates.strftime("%Y-%m-%d"),
++                "total_asset": np.linspace(100000.0, 120000.0, len(dates)),
++                "benchmark": np.linspace(100.0, 102.0, len(dates)),
++            }
++        ).to_csv(out_dir / "daily_stats.csv", index=False)
++        pd.DataFrame({"pnl": [10.0, 12.0]}).to_csv(out_dir / "round_trips.csv", index=False)
++        _write_bom_crlf_csv(
++            out_dir / "config.csv",
++            [
++                "strategy_file",
++                "strategy",
++                "start_time",
++                "end_time",
++                "init_capital",
++                "commission_rate",
++                "min_commission",
++                "stamp_tax_rate",
++                "transfer_fee_rate",
++                "slippage_rate",
++                "fixed_slippage",
++                "match_price_mode",
++                "engine_semantics_version",
++                "min_rebalance_pct",
++            ],
++            [
++                [
++                    "dummy_strategy.py",
++                    "dummy_strategy",
++                    dates[0].strftime("%Y-%m-%d"),
++                    dates[-1].strftime("%Y-%m-%d"),
++                    "100000",
++                    "0.0003",
++                    "0.1",
++                    "0.0",
++                    "0.0",
++                    "0.0005",
++                    "0.01",
++                    "next_open",
++                    "0.4.0-next_open_basket",
++                    "0.005",
++                ]
++            ],
++        )
++        return True, out_dir
++
++    monkeypatch.setattr(rrs, "_run_engine", fake_run_engine_ok)
++    rc = rrs.run_suite(ev_path, ws, PROJECT_ROOT, skip_wf=False, iteration_count=0)
++    assert rc == 0
++    rep_path = ws / "robustness" / "robustness_report_iter0.json"
++    rep = json.loads(rep_path.read_text(encoding="utf-8"))
++    schema = json.loads((rrs.SKILL_DIR / "schemas" / "robustness_report.schema.json").read_text(encoding="utf-8"))
++    jsonschema.validate(rep, schema)
++    assert rrs._validate_against_schema(rep_path) is True
++    assert rep["wf"]["config_parity_ok"] is True
++    assert rep["wf"]["resolved_engine_params"]["cost_source"] == "config_csv"
++    assert rep["wf"]["resolved_engine_params"]["etf_t0"] is False
++
++    # Also validate --skip-wf path passes schema with null fields
++    ev_skip, ws_skip = _make_workspace(
++        tmp_path / "run_skip",
++        semantics_version="0.4.0-next_open_basket",
++        match_price_mode="next_open",
++    )
++    rrs.run_suite(ev_skip, ws_skip, PROJECT_ROOT, skip_wf=True, iteration_count=0)
++    rep_skip_path = ws_skip / "robustness" / "robustness_report_iter0.json"
++    rep_skip = json.loads(rep_skip_path.read_text(encoding="utf-8"))
++    jsonschema.validate(rep_skip, schema)
++    assert rep_skip["wf"]["resolved_engine_params"] is None
++    assert rep_skip["wf"]["config_parity_ok"] is None

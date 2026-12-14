@@ -1,0 +1,229 @@
+BASELINE=b098ae1e
+EXIT_CODE=1
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-001-step4-wt-20261215
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 28 items
+
+tests/test_r55_fold_config_parity.py::test_bom_crlf_config_csv_and_callback_basket_parity FAILED [  3%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-close-daily-bar-v1-legacy] FAILED [  7%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-open-daily-bar-v1-legacy] FAILED [ 10%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.2.0-next_open_pending-next_open-daily-bar-v1-legacy] FAILED [ 14%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.4.0-next_open_basket-next_open-daily-bar-v1-callback_basket] FAILED [ 17%]
+tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.5.0-daily-open-close-proxy-close-daily-open-close-proxy-v1-legacy] FAILED [ 21%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.3.0-minute-bar-close] FAILED [ 25%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.9.9-unknown-close] FAILED [ 28%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[-next_open] FAILED [ 32%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.4.0-next_open_basket-close] FAILED [ 35%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.1.0-legacy-next_open] FAILED [ 39%]
+tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.2.0-next_open_pending-open] FAILED [ 42%]
+tests/test_r55_fold_config_parity.py::test_config_drift_blocks_g5_and_passes_schema FAILED [ 46%]
+tests/test_r55_fold_config_parity.py::test_derive_fold_config_tolerates_bom_crlf FAILED [ 50%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[true-True] FAILED [ 53%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[True-True] FAILED [ 57%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[1-True] FAILED [ 60%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[yes-True] FAILED [ 64%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[on-True] FAILED [ 67%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[maybe-True] FAILED [ 71%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[2-True] FAILED [ 75%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[false-False] FAILED [ 78%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[0-False] FAILED [ 82%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[no-False] FAILED [ 85%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[off-False] FAILED [ 89%]
+tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[-False] FAILED [ 92%]
+tests/test_r55_fold_config_parity.py::test_cost_defaulted_fields_annotated_as_default_trade_cost FAILED [ 96%]
+tests/test_r55_fold_config_parity.py::test_wf_resolved_params_and_parity_ok_true_passes_schema FAILED [100%]
+
+================================== FAILURES ===================================
+_____________ test_bom_crlf_config_csv_and_callback_basket_parity _____________
+tests\test_r55_fold_config_parity.py:207: in test_bom_crlf_config_csv_and_callback_basket_parity
+    assert captured["rebalance_mode"] == "callback_basket"
+E   AssertionError: assert 'legacy' == 'callback_basket'
+E     
+E     - callback_basket
+E     + legacy
+_ test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-close-daily-bar-v1-legacy] _
+tests\test_r55_fold_config_parity.py:236: in test_all_engine_semantics_mappings_match_backtest_engine
+    resolved = rrs._resolve_fold_engine_params(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_ test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-open-daily-bar-v1-legacy] _
+tests\test_r55_fold_config_parity.py:236: in test_all_engine_semantics_mappings_match_backtest_engine
+    resolved = rrs._resolve_fold_engine_params(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_ test_all_engine_semantics_mappings_match_backtest_engine[0.2.0-next_open_pending-next_open-daily-bar-v1-legacy] _
+tests\test_r55_fold_config_parity.py:236: in test_all_engine_semantics_mappings_match_backtest_engine
+    resolved = rrs._resolve_fold_engine_params(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_ test_all_engine_semantics_mappings_match_backtest_engine[0.4.0-next_open_basket-next_open-daily-bar-v1-callback_basket] _
+tests\test_r55_fold_config_parity.py:236: in test_all_engine_semantics_mappings_match_backtest_engine
+    resolved = rrs._resolve_fold_engine_params(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_ test_all_engine_semantics_mappings_match_backtest_engine[0.5.0-daily-open-close-proxy-close-daily-open-close-proxy-v1-legacy] _
+tests\test_r55_fold_config_parity.py:236: in test_all_engine_semantics_mappings_match_backtest_engine
+    resolved = rrs._resolve_fold_engine_params(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______ test_unknown_and_minute_bar_fail_closed[0.3.0-minute-bar-close] _______
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________ test_unknown_and_minute_bar_fail_closed[0.9.9-unknown-close] _________
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_____________ test_unknown_and_minute_bar_fail_closed[-next_open] _____________
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+____ test_unknown_and_minute_bar_fail_closed[0.4.0-next_open_basket-close] ____
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______ test_unknown_and_minute_bar_fail_closed[0.1.0-legacy-next_open] _______
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+____ test_unknown_and_minute_bar_fail_closed[0.2.0-next_open_pending-open] ____
+tests\test_r55_fold_config_parity.py:283: in test_unknown_and_minute_bar_fail_closed
+    rrs._resolve_fold_engine_params(
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_config_drift_blocks_g5_and_passes_schema ________________
+tests\test_r55_fold_config_parity.py:375: in test_config_drift_blocks_g5_and_passes_schema
+    assert rc == 3
+E   assert 0 == 3
+---------------------------- Captured stdout call -----------------------------
+[R5.5] overall=PASS failed_gates=none insufficient=none
+[R5.5] report: C:\Users\Administrator\AppData\Local\Temp\pytest-of-Administrator\pytest-114\test_config_drift_blocks_g5_an0\ws\robustness\robustness_report_iter0.json schema_ok=True
+  G1:                   PASS  value=0.1655 threshold=0.0 dim=absolute
+  G2:                   PASS  value=0.0000 threshold=-0.25 dim=absolute
+  G3:                   PASS  value=301.3574 threshold=0.5 dim=absolute
+  G4:                   PASS  value=1.0000 threshold=0.4 dim=trade_level round_trips=12
+  G5:                   PASS  value=1.0000 threshold=0.6 dim=fold_level 5/5 valid folds positive
+  G6:                   PASS  value=0.0010 threshold=0.01 dim=excess
+_________________ test_derive_fold_config_tolerates_bom_crlf __________________
+tests\test_r55_fold_config_parity.py:436: in test_derive_fold_config_tolerates_bom_crlf
+    assert b"\r" not in raw
+E   AssertionError: assert b'\r' not in b'strategy_file,strategy,start_time,end_time,init_capital,commission_rate,min_commission,stamp_tax_rate,transfer_fee_rate,slippage_rate,fixed_slippage,match_price_mode,engine_semantics_version,min_rebalance_pct\r\netf_theme_rotation_quantstudio.py,etf_theme_rotation_quantstudio,2024-01-02,2024-05-31,100000,0.0003,0.1,0.0,0.0,0.0,0.0,next_open,0.4.0-next_open_basket,0.005\r\n'
+_______________ test_etf_t0_bool_parsing_fail_closed[true-True] _______________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______________ test_etf_t0_bool_parsing_fail_closed[True-True] _______________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_etf_t0_bool_parsing_fail_closed[1-True] _________________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______________ test_etf_t0_bool_parsing_fail_closed[yes-True] ________________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_etf_t0_bool_parsing_fail_closed[on-True] ________________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+______________ test_etf_t0_bool_parsing_fail_closed[maybe-True] _______________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_etf_t0_bool_parsing_fail_closed[2-True] _________________
+tests\test_r55_fold_config_parity.py:469: in test_etf_t0_bool_parsing_fail_closed
+    rrs._resolve_fold_engine_params(cfg)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+______________ test_etf_t0_bool_parsing_fail_closed[false-False] ______________
+tests\test_r55_fold_config_parity.py:471: in test_etf_t0_bool_parsing_fail_closed
+    resolved = rrs._resolve_fold_engine_params(cfg)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_etf_t0_bool_parsing_fail_closed[0-False] ________________
+tests\test_r55_fold_config_parity.py:471: in test_etf_t0_bool_parsing_fail_closed
+    resolved = rrs._resolve_fold_engine_params(cfg)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______________ test_etf_t0_bool_parsing_fail_closed[no-False] ________________
+tests\test_r55_fold_config_parity.py:471: in test_etf_t0_bool_parsing_fail_closed
+    resolved = rrs._resolve_fold_engine_params(cfg)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_______________ test_etf_t0_bool_parsing_fail_closed[off-False] _______________
+tests\test_r55_fold_config_parity.py:471: in test_etf_t0_bool_parsing_fail_closed
+    resolved = rrs._resolve_fold_engine_params(cfg)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+________________ test_etf_t0_bool_parsing_fail_closed[-False] _________________
+tests\test_r55_fold_config_parity.py:471: in test_etf_t0_bool_parsing_fail_closed
+    resolved = rrs._resolve_fold_engine_params(cfg)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+_________ test_cost_defaulted_fields_annotated_as_default_trade_cost __________
+tests\test_r55_fold_config_parity.py:476: in test_cost_defaulted_fields_annotated_as_default_trade_cost
+    partial = rrs._resolve_fold_engine_params(
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'run_robustness_suite' has no attribute '_resolve_fold_engine_params'
+__________ test_wf_resolved_params_and_parity_ok_true_passes_schema ___________
+tests\test_r55_fold_config_parity.py:576: in test_wf_resolved_params_and_parity_ok_true_passes_schema
+    assert rep["wf"]["config_parity_ok"] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'config_parity_ok'
+---------------------------- Captured stdout call -----------------------------
+[R5.5] overall=PASS failed_gates=none insufficient=none
+[R5.5] report: C:\Users\Administrator\AppData\Local\Temp\pytest-of-Administrator\pytest-114\test_wf_resolved_params_and_pa0\run_ok\ws\robustness\robustness_report_iter0.json schema_ok=True
+  G1:                   PASS  value=0.1655 threshold=0.0 dim=absolute
+  G2:                   PASS  value=0.0000 threshold=-0.25 dim=absolute
+  G3:                   PASS  value=301.3574 threshold=0.5 dim=absolute
+  G4:                   PASS  value=1.0000 threshold=0.4 dim=trade_level round_trips=12
+  G5:                   PASS  value=1.0000 threshold=0.6 dim=fold_level 5/5 valid folds positive
+  G6:                   PASS  value=0.0010 threshold=0.01 dim=excess
+=========================== short test summary info ===========================
+FAILED tests/test_r55_fold_config_parity.py::test_bom_crlf_config_csv_and_callback_basket_parity
+FAILED tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-close-daily-bar-v1-legacy]
+FAILED tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.1.0-legacy-open-daily-bar-v1-legacy]
+FAILED tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.2.0-next_open_pending-next_open-daily-bar-v1-legacy]
+FAILED tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.4.0-next_open_basket-next_open-daily-bar-v1-callback_basket]
+FAILED tests/test_r55_fold_config_parity.py::test_all_engine_semantics_mappings_match_backtest_engine[0.5.0-daily-open-close-proxy-close-daily-open-close-proxy-v1-legacy]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.3.0-minute-bar-close]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.9.9-unknown-close]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[-next_open]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.4.0-next_open_basket-close]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.1.0-legacy-next_open]
+FAILED tests/test_r55_fold_config_parity.py::test_unknown_and_minute_bar_fail_closed[0.2.0-next_open_pending-open]
+FAILED tests/test_r55_fold_config_parity.py::test_config_drift_blocks_g5_and_passes_schema
+FAILED tests/test_r55_fold_config_parity.py::test_derive_fold_config_tolerates_bom_crlf
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[true-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[True-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[1-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[yes-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[on-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[maybe-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[2-True]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[false-False]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[0-False]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[no-False]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[off-False]
+FAILED tests/test_r55_fold_config_parity.py::test_etf_t0_bool_parsing_fail_closed[-False]
+FAILED tests/test_r55_fold_config_parity.py::test_cost_defaulted_fields_annotated_as_default_trade_cost
+FAILED tests/test_r55_fold_config_parity.py::test_wf_resolved_params_and_parity_ok_true_passes_schema
+============================= 28 failed in 2.28s ==============================
+

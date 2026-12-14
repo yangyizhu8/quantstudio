@@ -1,0 +1,6 @@
+EXIT_CODE=0
+[mc-direction] pos_mean p=0.0010 (<0.01: True); zero_mean p=0.5824 (>0.05: True); neg_mean p=1.0000 (>0.9: True)
+[hash-tamper] exit=2 (want 2); evidence_incomplete=True; no_report=True
+[iteration-cap] exit=3 (want 3); terminal_ledger=True
+[selftest] ALL GREEN: {'mc_direction': True, 'hash_tamper': True, 'iteration_cap': True}
+

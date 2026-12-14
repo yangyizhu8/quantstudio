@@ -1,0 +1,215 @@
+{
+  "robustness_report_version": "1.0",
+  "strategy_id": "etf_theme_rotation",
+  "created_at": "2026-12-14T17:24:10.850555+00:00",
+  "input_binding": {
+    "config_csv_sha256": "6463453212fc068be778899d5cce494bda38fac4d14ef83fa577497691f3adfd",
+    "daily_stats_csv_sha256": "173d85812072f8d4861ae2f4966628de8b869a2c7efa363ef29e6241a84efc46",
+    "trades_csv_sha256": "ffbe4048d1a2afcebe0ff6916fcf2c8ef946124ee16c09c6b56ccc03608e9c88",
+    "primary_result_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\qs_rfp_m2_001_step4_diag\\primary"
+  },
+  "window": {
+    "start": "2024-01-02",
+    "end": "2025-12-31",
+    "trading_days": 485,
+    "benchmark_source": "daily_stats_benchmark_column"
+  },
+  "wf": {
+    "folds": [
+      {
+        "fold_index": 1,
+        "fold_window": {
+          "start": "2024-01-02",
+          "end": "2024-05-30"
+        },
+        "trade_days": 97,
+        "round_trips": 160,
+        "no_trade_flag": false,
+        "strategy_return": -0.050965171600000025,
+        "benchmark_return": 0.06141125400504954,
+        "excess_return": -0.11237642560504957,
+        "positive": false,
+        "artifacts": {
+          "config_csv_sha256": "accbb16a174ddf9646e37f9092cbfa3704fdfd663fa44151fb8be279ea3df334",
+          "daily_stats_csv_sha256": "0f9f0095dabf4c39c9f9a09ed650830810608d3610a25d62206dc3117e835674",
+          "trades_csv_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "round_trips_csv_sha256": "08f011d1b45753f5a92a0b6ebaec1e52a7aa6bec71077c270820dbac2400aa6a",
+          "result_dir": "D:\\miniQMT策略实盘\\_rfp-m2-001-step4-wt-20261215\\output\\backtest_results\\20261215_011215_r55_fold1"
+        }
+      },
+      {
+        "fold_index": 2,
+        "fold_window": {
+          "start": "2024-05-31",
+          "end": "2024-10-24"
+        },
+        "trade_days": 97,
+        "round_trips": 156,
+        "no_trade_flag": false,
+        "strategy_return": 0.048905774700001015,
+        "benchmark_return": 0.09746307180048741,
+        "excess_return": -0.048557297100486396,
+        "positive": false,
+        "artifacts": {
+          "config_csv_sha256": "01682e0c6c45a29473eeb1bfafc87ba8bd6c8fb8d443c4f6e85769d9b5889ce5",
+          "daily_stats_csv_sha256": "12a5f6dd2bcf6de2adc9547e7760c946f997e532c6e712dbfa52a29c6a4c5ee7",
+          "trades_csv_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "round_trips_csv_sha256": "af24bb93202ca37b1d425394053f9995f3b592191bbaa03121576a806746d0f5",
+          "result_dir": "D:\\miniQMT策略实盘\\_rfp-m2-001-step4-wt-20261215\\output\\backtest_results\\20261215_011413_r55_fold2"
+        }
+      },
+      {
+        "fold_index": 3,
+        "fold_window": {
+          "start": "2024-10-25",
+          "end": "2025-03-19"
+        },
+        "trade_days": 97,
+        "round_trips": 179,
+        "no_trade_flag": false,
+        "strategy_return": -0.07302443799999903,
+        "benchmark_return": 0.013585514176957858,
+        "excess_return": -0.08660995217695688,
+        "positive": false,
+        "artifacts": {
+          "config_csv_sha256": "5ed88a4a80493505c1de3366786c7db5996a310fb403443dbda1cbd9c9536238",
+          "daily_stats_csv_sha256": "6f4caeffc6cf47b13df10a481fd69c14a31192edaeeea19c5eeb8d39d16f1f8d",
+          "trades_csv_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "round_trips_csv_sha256": "1e0e06882cc97de327a0f1a59e8f41dcbbf8bed966ac3d302948c5bc6714b717",
+          "result_dir": "D:\\miniQMT策略实盘\\_rfp-m2-001-step4-wt-20261215\\output\\backtest_results\\20261215_011623_r55_fold3"
+        }
+      },
+      {
+        "fold_index": 4,
+        "fold_window": {
+          "start": "2025-03-20",
+          "end": "2025-08-08"
+        },
+        "trade_days": 97,
+        "round_trips": 176,
+        "no_trade_flag": false,
+        "strategy_return": -0.1512016292400008,
+        "benchmark_return": 0.032699453331958006,
+        "excess_return": -0.1839010825719588,
+        "positive": false,
+        "artifacts": {
+          "config_csv_sha256": "7f05f3a3fde86bc6c2b3e2b8f05bcf69dfd4465ee85a27a4d5de1e7fb10a1f66",
+          "daily_stats_csv_sha256": "318ada2b0c15ce398622f5ca55e312944b326f77b80ba0e088d132fcc8b7ce50",
+          "trades_csv_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "round_trips_csv_sha256": "64bd1d29332500890b2a3e196c518d1ef9b216dd1a54606f83be415de9065029",
+          "result_dir": "D:\\miniQMT策略实盘\\_rfp-m2-001-step4-wt-20261215\\output\\backtest_results\\20261215_011843_r55_fold4"
+        }
+      },
+      {
+        "fold_index": 5,
+        "fold_window": {
+          "start": "2025-08-11",
+          "end": "2025-12-31"
+        },
+        "trade_days": 97,
+        "round_trips": 172,
+        "no_trade_flag": false,
+        "strategy_return": 0.030327661800000127,
+        "benchmark_return": 0.12308763350483076,
+        "excess_return": -0.09275997170483063,
+        "positive": false,
+        "artifacts": {
+          "config_csv_sha256": "a1427da054787203d77db0888ba134a3c742b4d91a2333548ac9769f317b947a",
+          "daily_stats_csv_sha256": "aa302e34be0fdfced8eeb5125379bf9808ad168c4c5152e89407b1cff358b904",
+          "trades_csv_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "round_trips_csv_sha256": "2158df588565573fbcaa1d9173829149d2994dbc444ba365d81a966b998fa8b7",
+          "result_dir": "D:\\miniQMT策略实盘\\_rfp-m2-001-step4-wt-20261215\\output\\backtest_results\\20261215_012126_r55_fold5"
+        }
+      }
+    ],
+    "valid_folds": 5,
+    "positive_folds": 0,
+    "positive_ratio": 0.0,
+    "skipped": false,
+    "skip_reason": null,
+    "resolved_engine_params": {
+      "engine_semantics_version": "0.4.0-next_open_basket",
+      "match_price_mode": "next_open",
+      "engine_profile": "daily-bar-v1",
+      "rebalance_mode": "callback_basket",
+      "etf_t0": false,
+      "cost_source": "config_csv",
+      "cost_defaulted_fields": [],
+      "cost_kwargs": {
+        "commission_rate": 0.0003,
+        "min_commission": 0.1,
+        "stamp_tax_rate": 0.0,
+        "transfer_fee_rate": 0.0,
+        "slippage_rate": 0.0,
+        "fixed_slippage": 0.0
+      }
+    },
+    "config_parity_ok": true
+  },
+  "mc": {
+    "n": 1000,
+    "block_length": 21,
+    "method": "stationary_block_bootstrap_on_excess_daily_returns",
+    "p_value": 0.9400599400599401,
+    "observed_mean_excess": -0.0010543828621636636,
+    "null_quantiles": {
+      "q05": -0.0022175670851034162,
+      "q50": -0.0010456998126259776,
+      "q95": 5.2552016289095934e-05
+    }
+  },
+  "gates": {
+    "G1": {
+      "result": "FAIL",
+      "value": -0.12402978760117733,
+      "threshold": 0.0,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G2": {
+      "result": "FAIL",
+      "value": -0.36920873866555415,
+      "threshold": -0.25,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G3": {
+      "result": "FAIL",
+      "value": -0.27953833904144515,
+      "threshold": 0.5,
+      "dimension": "absolute",
+      "detail": ""
+    },
+    "G4": {
+      "result": "PASS",
+      "value": 0.4484356894553882,
+      "threshold": 0.4,
+      "dimension": "trade_level",
+      "detail": "round_trips=863"
+    },
+    "G5": {
+      "result": "FAIL",
+      "value": 0.0,
+      "threshold": 0.6,
+      "dimension": "fold_level",
+      "detail": "0/5 valid folds positive"
+    },
+    "G6": {
+      "result": "FAIL",
+      "value": 0.9400599400599401,
+      "threshold": 0.01,
+      "dimension": "excess",
+      "detail": ""
+    }
+  },
+  "overall": "FAILED",
+  "iteration": {
+    "iteration_count": 0,
+    "terminal": false
+  },
+  "seeds": {
+    "mc_seed_source": "sha256(trades_csv+config_csv)[:8]",
+    "mc_seed_hex": "203711fa",
+    "python_hashseed": null
+  }
+}

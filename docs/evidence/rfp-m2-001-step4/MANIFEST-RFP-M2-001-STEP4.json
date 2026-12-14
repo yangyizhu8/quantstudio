@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-001",
+  "step": "Step 4 Acceptance",
+  "generated_at": "2026-12-15T02:00:21+08:00",
+  "branch": "rfp-m2-001-suite-parity",
+  "base_main_sha": "b098ae1ead5ea851851aba1f8b55d3a8cfb97dba",
+  "step3_prior_commit_sha": "716e1930e377b134a6b79ab3802d0e0fc2b1327a",
+  "commit_a_sha": "dedd5a221c00992314b8cacf83d9a9593c5d79fc",
+  "evidence_dir_subdirs": 0,
+  "code_file_count": 3,
+  "evidence_file_count": 14,
+  "markdown_tables_verified": true,
+  "forbidden_phrases_hits": 0,
+  "code_files": [
+    {
+      "path": "skills/quantstudio-strategy-compiler/scripts/run_robustness_suite.py",
+      "size_bytes": 34751,
+      "lines": 797,
+      "sha256": "B5F6E5E9C2ADE04554065B8E33559FD71C52E808EBFC37F276BEC45AEEE9F374"
+    },
+    {
+      "path": "skills/quantstudio-strategy-compiler/schemas/robustness_report.schema.json",
+      "size_bytes": 8296,
+      "lines": 222,
+      "sha256": "D6690447D826067352FC922BCBA83477E4685C53B58191318120A7061778C580"
+    },
+    {
+      "path": "tests/test_r55_fold_config_parity.py",
+      "size_bytes": 19961,
+      "lines": 591,
+      "sha256": "89009CA9EB9536280C6EC1AA3EA84B9E2F01C733B28D0CB7B3BA41FA683DA4BB"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/RFP-M2-001-STEP4-ACCEPTANCE-REPORT.md",
+      "size_bytes": 12478,
+      "lines": 96,
+      "sha256": "2644EEDDE24BB773824FD5E969F2FDCA3B7D789DA79A795E8876540349DE39C6"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/diag-slice-rerun-robustness-report-iter0.json",
+      "size_bytes": 7829,
+      "lines": 215,
+      "sha256": "026095921EF552256546ABB8E1F82FD87C131209FE30F08D9D37C86389135F6F"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/diag-slice-rerun-summary.json",
+      "size_bytes": 5402,
+      "lines": 112,
+      "sha256": "1F09E6E6594D145627C1FC08DAD2C054ED320E49D50E614B86A3D9A3DD98FA36"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/eiso-env-eval.json",
+      "size_bytes": 1754,
+      "lines": 37,
+      "sha256": "A6BE8099AE5672B4E09DEF87E547A0DBFBB5F0C4EB1D9D61854846D3AADD386B"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/eiso-layer1-b098ae1e.json",
+      "size_bytes": 13547,
+      "lines": 157,
+      "sha256": "14665D080E75D34082BDF21005244F619389A366A74B282BA151F05062D6B895"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/eiso-layer1-s54.txt",
+      "size_bytes": 2385,
+      "lines": 38,
+      "sha256": "B887255670A0372CC44B933853266507C9AF7DF60D2165678612740FF52121A2"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/eiso-layer2-dedd5a22.json",
+      "size_bytes": 14220,
+      "lines": 166,
+      "sha256": "293097C3E6FECE6AA61E077F3C7C84F7B98977F71B32F68A73DABF8086F0020A"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/eiso-layer2-s54.txt",
+      "size_bytes": 2447,
+      "lines": 40,
+      "sha256": "6597FFF1524E23CA3FA9C52AB5BA5747DA07617F696A1CFD732113F8771748AF"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/flake-minutes-write-scope-attribution.txt",
+      "size_bytes": 2435,
+      "lines": 32,
+      "sha256": "F348D56922F4CEF11B62DBB5E957537720B617FB31E95A3D6DAEE4BB3D564EEF"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/pip-freeze-l2.txt",
+      "size_bytes": 8416,
+      "lines": 432,
+      "sha256": "0399795BA555DD2CF10D94830F7A51F2EB3ADA3F658225B35280857ABAF12805"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/post-fix-green.txt",
+      "size_bytes": 3756,
+      "lines": 40,
+      "sha256": "7B3B81654FD66E692A779483C9468FD265937A657E5C6E8BD6859CF0DE67412D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/pre-fix-red-b098ae1e.txt",
+      "size_bytes": 18560,
+      "lines": 229,
+      "sha256": "32424504A6060C036E87679978CBE11F5D86DFF01F8D95EA95C091A21AC5890D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/rfp-m2-001-b098ae1e-to-code-commit.diff",
+      "size_bytes": 35955,
+      "lines": 918,
+      "sha256": "B50BB4BBEBF3E2EC7EDFB5599FF2FA3BB268A50D37A7A3722450D7C28295BAA5"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-001-step4/robustness-selftest-all.txt",
+      "size_bytes": 341,
+      "lines": 6,
+      "sha256": "1FB5A53DC928280A705252296AC64CE6EAAEF9092105EF69A6F00D8B771C17D1"
+    }
+  ]
+}
