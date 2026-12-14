@@ -48,7 +48,12 @@
       "graph_node": "Antigravity · Web页面和三端一致专属会话（2026-12-13 用户裁定承接 quantstudio/delivery/ 与 tests/test_delivery_；原交付线结束不再追认，DSH 节点 23 仅负责审核）",
       "paths": [
         "quantstudio/delivery/",
-        "tests/test_delivery_"
+        "tests/test_delivery_",
+        "config/delivery_config.json",
+        "scripts/delivery_pure_gain_audit.py",
+        "scripts/delivery_wave_gate.py",
+        "tests/fixtures/delivery/",
+        "docs/evidence/delivery-"
       ]
     },
     "codex-watermark-sync-core": {
