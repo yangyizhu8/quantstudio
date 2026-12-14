@@ -50,6 +50,14 @@
         "quantstudio/delivery/",
         "tests/test_delivery_"
       ]
+    },
+    "codex-watermark-sync-core": {
+      "graph_node": "Codex 水位线核心研发主会话 · 卡02新建三件（WM02-20261214-W2，写入窗口至2026-12-16 23:59前）",
+      "paths": [
+        "quantstudio/pipeline/full_scope.py",
+        "tests/test_full_scope.py",
+        "tests/test_full_range_integrity.py"
+      ]
     }
   }
 }
