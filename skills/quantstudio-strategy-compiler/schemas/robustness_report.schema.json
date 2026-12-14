@@ -97,7 +97,44 @@
         },
         "valid_folds": {"type": "integer", "minimum": 0, "maximum": 5},
         "positive_folds": {"type": "integer", "minimum": 0, "maximum": 5},
-        "positive_ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+        "positive_ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "resolved_engine_params": {
+          "type": ["object", "null"],
+          "required": [
+            "engine_semantics_version",
+            "match_price_mode",
+            "engine_profile",
+            "rebalance_mode",
+            "etf_t0",
+            "cost_source",
+            "cost_defaulted_fields",
+            "cost_kwargs"
+          ],
+          "properties": {
+            "engine_semantics_version": {"type": "string"},
+            "match_price_mode": {"type": "string"},
+            "engine_profile": {"type": "string"},
+            "rebalance_mode": {"type": "string"},
+            "etf_t0": {"type": "boolean"},
+            "cost_source": {
+              "enum": [
+                "config_csv",
+                "config_csv_plus_DEFAULT_TRADE_COST",
+                "DEFAULT_TRADE_COST"
+              ]
+            },
+            "cost_defaulted_fields": {
+              "type": "array",
+              "items": {"type": "string"}
+            },
+            "cost_kwargs": {
+              "type": "object",
+              "additionalProperties": {"type": "number"}
+            }
+          },
+          "additionalProperties": false
+        },
+        "config_parity_ok": {"type": ["boolean", "null"]}
       },
       "additionalProperties": false
     },

@@ -196,6 +196,10 @@ _COST_FIELDS = (
 )
 
 
+_TRUTHY_BOOLS = frozenset({"true", "1", "yes", "on"})
+_FALSY_BOOLS = frozenset({"false", "0", "no", "off"})
+
+
 def _read_config_dataframe(config_csv: Path) -> pd.DataFrame:
     """Read config.csv tolerating UTF-8 BOM and CRLF line endings."""
     df = pd.read_csv(config_csv, dtype=str, encoding="utf-8-sig", keep_default_na=False)
@@ -213,14 +217,25 @@ def _read_config_row(config_csv: Path) -> dict[str, str]:
 
 
 def _resolve_fold_engine_params(cfg: dict[str, str]) -> dict:
-    """Resolve run_backtest params from config.csv deterministically (fail-closed)."""
+    """Resolve run_backtest params from config.csv deterministically (fail-closed).
+
+    Missing or empty cost columns fall back to ``DEFAULT_TRADE_COST`` in
+    ``quantstudio.backtest.run_ptrade_strategy.run_backtest`` / ``_build_trade_cost``,
+    recorded explicitly via ``cost_source`` and ``cost_defaulted_fields``.
+    """
     sem = str(cfg.get("engine_semantics_version", "")).strip()
     mpm = str(cfg.get("match_price_mode", "")).strip()
     exp_profile = str(cfg.get("engine_profile", "")).strip()
     exp_rebal = str(cfg.get("rebalance_mode", "")).strip()
     exp_t0 = str(cfg.get("etf_t0", "")).strip().lower()
 
-    if sem == "0.3.0-minute-bar" or exp_profile == "minute-bar-v1" or exp_t0 == "true":
+    if exp_t0:
+        if exp_t0 in _TRUTHY_BOOLS:
+            raise ValueError(f"minute/etf_t0=True is unsupported in R5.5 WF runner: {exp_t0!r}")
+        if exp_t0 not in _FALSY_BOOLS:
+            raise ValueError(f"invalid boolean value for etf_t0 (fail-closed): {exp_t0!r}")
+
+    if sem == "0.3.0-minute-bar" or exp_profile == "minute-bar-v1":
         raise ValueError(f"minute-bar semantics is unsupported in R5.5 WF runner: {sem!r}")
 
     if sem == "0.1.0-legacy":
@@ -248,6 +263,7 @@ def _resolve_fold_engine_params(cfg: dict[str, str]) -> dict:
         raise ValueError(f"rebalance_mode mismatch: config={exp_rebal!r} vs resolved={rebalance_mode!r}")
 
     cost_kwargs: dict[str, float] = {}
+    cost_defaulted_fields: list[str] = []
     for field in _COST_FIELDS:
         raw = str(cfg.get(field, "")).strip()
         if raw != "":
@@ -255,12 +271,24 @@ def _resolve_fold_engine_params(cfg: dict[str, str]) -> dict:
             if not math.isfinite(val):
                 raise ValueError(f"non-finite cost value for {field}: {raw!r}")
             cost_kwargs[field] = val
+        else:
+            cost_defaulted_fields.append(field)
+
+    if not cost_defaulted_fields:
+        cost_source = "config_csv"
+    elif len(cost_defaulted_fields) == len(_COST_FIELDS):
+        cost_source = "DEFAULT_TRADE_COST"
+    else:
+        cost_source = "config_csv_plus_DEFAULT_TRADE_COST"
 
     return {
+        "engine_semantics_version": sem,
         "match_price_mode": mpm,
         "engine_profile": engine_profile,
         "rebalance_mode": rebalance_mode,
         "etf_t0": False,
+        "cost_source": cost_source,
+        "cost_defaulted_fields": cost_defaulted_fields,
         "cost_kwargs": cost_kwargs,
     }
 
@@ -409,6 +437,7 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
     # ---------------- WF folds ----------------
     folds_out, valid, positive = [], 0, 0
     config_drift_reasons: list[str] = []
+    resolved_wf_params: dict | None = None
     wf_skipped = skip_wf or n_days < WF_MIN_WINDOW_DAYS
     skip_reason = None
     if skip_wf:
@@ -418,7 +447,7 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
     if not wf_skipped:
         try:
             primary_cfg = _read_config_row(cfg_csv)
-            _resolve_fold_engine_params(primary_cfg)
+            resolved_wf_params = _resolve_fold_engine_params(primary_cfg)
         except ValueError as exc:
             print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
             return 4
@@ -556,7 +585,9 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
                    "benchmark_source": "daily_stats_benchmark_column"},
         "wf": {"folds": folds_out, "valid_folds": valid, "positive_folds": positive,
                "positive_ratio": valid_ratio, "skipped": wf_skipped,
-               "skip_reason": skip_reason},
+               "skip_reason": skip_reason,
+               "resolved_engine_params": resolved_wf_params,
+               "config_parity_ok": (None if wf_skipped else len(config_drift_reasons) == 0)},
         "mc": mc,
         "gates": gates,
         "overall": overall,

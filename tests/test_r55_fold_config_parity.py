@@ -380,6 +380,11 @@ def test_config_drift_blocks_g5_and_passes_schema(tmp_path: Path, monkeypatch: p
     assert rep["gates"]["G5"]["result"] == "FAIL"
     assert "CONFIG_DRIFT" in rep["gates"]["G5"]["detail"]
     assert rep["overall"] == "FAILED"
+    assert rep["wf"]["config_parity_ok"] is False
+    assert rep["wf"]["resolved_engine_params"]["engine_semantics_version"] == "0.4.0-next_open_basket"
+    assert rep["wf"]["resolved_engine_params"]["rebalance_mode"] == "callback_basket"
+    assert rep["wf"]["resolved_engine_params"]["cost_source"] == "config_csv"
+    assert rep["wf"]["resolved_engine_params"]["cost_defaulted_fields"] == []
 
 
 def test_derive_fold_config_tolerates_bom_crlf(tmp_path: Path) -> None:
@@ -434,3 +439,153 @@ def test_derive_fold_config_tolerates_bom_crlf(tmp_path: Path) -> None:
     assert row["end_time"] == "2024-05-31"
     assert row["engine_semantics_version"] == "0.4.0-next_open_basket"
     assert row["min_rebalance_pct"] == "0.005"
+
+
+@pytest.mark.parametrize(
+    ("raw_val", "should_raise"),
+    [
+        ("true", True),
+        ("True", True),
+        ("1", True),
+        ("yes", True),
+        ("on", True),
+        ("maybe", True),
+        ("2", True),
+        ("false", False),
+        ("0", False),
+        ("no", False),
+        ("off", False),
+        ("", False),
+    ],
+)
+def test_etf_t0_bool_parsing_fail_closed(raw_val: str, should_raise: bool) -> None:
+    cfg = {
+        "engine_semantics_version": "0.1.0-legacy",
+        "match_price_mode": "close",
+        "etf_t0": raw_val,
+    }
+    if should_raise:
+        with pytest.raises(ValueError):
+            rrs._resolve_fold_engine_params(cfg)
+    else:
+        resolved = rrs._resolve_fold_engine_params(cfg)
+        assert resolved["etf_t0"] is False
+
+
+def test_cost_defaulted_fields_annotated_as_default_trade_cost() -> None:
+    partial = rrs._resolve_fold_engine_params(
+        {
+            "engine_semantics_version": "0.4.0-next_open_basket",
+            "match_price_mode": "next_open",
+            "commission_rate": "0.0003",
+            "slippage_rate": "0.0",
+        }
+    )
+    assert partial["cost_source"] == "config_csv_plus_DEFAULT_TRADE_COST"
+    assert partial["cost_defaulted_fields"] == [
+        "min_commission",
+        "stamp_tax_rate",
+        "transfer_fee_rate",
+        "fixed_slippage",
+    ]
+    assert partial["cost_kwargs"] == {"commission_rate": 0.0003, "slippage_rate": 0.0}
+
+    none_cfg = rrs._resolve_fold_engine_params(
+        {
+            "engine_semantics_version": "0.1.0-legacy",
+            "match_price_mode": "close",
+        }
+    )
+    assert none_cfg["cost_source"] == "DEFAULT_TRADE_COST"
+    assert len(none_cfg["cost_defaulted_fields"]) == 6
+    assert none_cfg["cost_kwargs"] == {}
+
+
+def test_wf_resolved_params_and_parity_ok_true_passes_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import jsonschema
+
+    ev_path, ws = _make_workspace(
+        tmp_path / "run_ok",
+        semantics_version="0.4.0-next_open_basket",
+        match_price_mode="next_open",
+    )
+    fold_counter = {"n": 0}
+
+    def fake_run_engine_ok(fold_cfg: Path, fold_dir: Path, project_root: Path, workspace: Path | None = None):
+        fold_counter["n"] += 1
+        out_dir = tmp_path / "run_ok" / f"out_{fold_counter['n']}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dates = pd.bdate_range("2024-01-02", periods=60)
+        pd.DataFrame(
+            {
+                "date": dates.strftime("%Y-%m-%d"),
+                "total_asset": np.linspace(100000.0, 120000.0, len(dates)),
+                "benchmark": np.linspace(100.0, 102.0, len(dates)),
+            }
+        ).to_csv(out_dir / "daily_stats.csv", index=False)
+        pd.DataFrame({"pnl": [10.0, 12.0]}).to_csv(out_dir / "round_trips.csv", index=False)
+        _write_bom_crlf_csv(
+            out_dir / "config.csv",
+            [
+                "strategy_file",
+                "strategy",
+                "start_time",
+                "end_time",
+                "init_capital",
+                "commission_rate",
+                "min_commission",
+                "stamp_tax_rate",
+                "transfer_fee_rate",
+                "slippage_rate",
+                "fixed_slippage",
+                "match_price_mode",
+                "engine_semantics_version",
+                "min_rebalance_pct",
+            ],
+            [
+                [
+                    "dummy_strategy.py",
+                    "dummy_strategy",
+                    dates[0].strftime("%Y-%m-%d"),
+                    dates[-1].strftime("%Y-%m-%d"),
+                    "100000",
+                    "0.0003",
+                    "0.1",
+                    "0.0",
+                    "0.0",
+                    "0.0005",
+                    "0.01",
+                    "next_open",
+                    "0.4.0-next_open_basket",
+                    "0.005",
+                ]
+            ],
+        )
+        return True, out_dir
+
+    monkeypatch.setattr(rrs, "_run_engine", fake_run_engine_ok)
+    rc = rrs.run_suite(ev_path, ws, PROJECT_ROOT, skip_wf=False, iteration_count=0)
+    assert rc == 0
+    rep_path = ws / "robustness" / "robustness_report_iter0.json"
+    rep = json.loads(rep_path.read_text(encoding="utf-8"))
+    schema = json.loads((rrs.SKILL_DIR / "schemas" / "robustness_report.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(rep, schema)
+    assert rrs._validate_against_schema(rep_path) is True
+    assert rep["wf"]["config_parity_ok"] is True
+    assert rep["wf"]["resolved_engine_params"]["cost_source"] == "config_csv"
+    assert rep["wf"]["resolved_engine_params"]["etf_t0"] is False
+
+    # Also validate --skip-wf path passes schema with null fields
+    ev_skip, ws_skip = _make_workspace(
+        tmp_path / "run_skip",
+        semantics_version="0.4.0-next_open_basket",
+        match_price_mode="next_open",
+    )
+    rrs.run_suite(ev_skip, ws_skip, PROJECT_ROOT, skip_wf=True, iteration_count=0)
+    rep_skip_path = ws_skip / "robustness" / "robustness_report_iter0.json"
+    rep_skip = json.loads(rep_skip_path.read_text(encoding="utf-8"))
+    jsonschema.validate(rep_skip, schema)
+    assert rep_skip["wf"]["resolved_engine_params"] is None
+    assert rep_skip["wf"]["config_parity_ok"] is None
