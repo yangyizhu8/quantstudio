@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 from datetime import datetime, timezone
@@ -176,13 +177,120 @@ def derive_folds(trading_dates: list[str]) -> list[dict]:
 
 def derive_fold_config(config_csv: Path, fold: dict, out_dir: Path) -> Path:
     """Rewrite ONLY start_time/end_time in the verified config.csv (design 3.1)."""
-    cfg = pd.read_csv(config_csv, dtype=str)
+    cfg = _read_config_dataframe(config_csv)
     cfg.loc[0, "start_time"] = fold["start"]
     cfg.loc[0, "end_time"] = fold["end"]
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "config.csv"
-    cfg.to_csv(out, index=False)
+    cfg.to_csv(out, index=False, encoding="utf-8", lineterminator="\n")
     return out
+
+
+_COST_FIELDS = (
+    "commission_rate",
+    "min_commission",
+    "stamp_tax_rate",
+    "transfer_fee_rate",
+    "slippage_rate",
+    "fixed_slippage",
+)
+
+
+def _read_config_dataframe(config_csv: Path) -> pd.DataFrame:
+    """Read config.csv tolerating UTF-8 BOM and CRLF line endings."""
+    df = pd.read_csv(config_csv, dtype=str, encoding="utf-8-sig", keep_default_na=False)
+    df.columns = [str(c).lstrip("\ufeff").strip() for c in df.columns]
+    for col in df.columns:
+        df[col] = df[col].map(lambda v: str(v).replace("\r", "").strip())
+    if len(df) == 0:
+        raise ValueError(f"config.csv has no rows: {config_csv}")
+    return df
+
+
+def _read_config_row(config_csv: Path) -> dict[str, str]:
+    df = _read_config_dataframe(config_csv)
+    return {str(k): str(v) for k, v in df.iloc[0].to_dict().items()}
+
+
+def _resolve_fold_engine_params(cfg: dict[str, str]) -> dict:
+    """Resolve run_backtest params from config.csv deterministically (fail-closed)."""
+    sem = str(cfg.get("engine_semantics_version", "")).strip()
+    mpm = str(cfg.get("match_price_mode", "")).strip()
+    exp_profile = str(cfg.get("engine_profile", "")).strip()
+    exp_rebal = str(cfg.get("rebalance_mode", "")).strip()
+    exp_t0 = str(cfg.get("etf_t0", "")).strip().lower()
+
+    if sem == "0.3.0-minute-bar" or exp_profile == "minute-bar-v1" or exp_t0 == "true":
+        raise ValueError(f"minute-bar semantics is unsupported in R5.5 WF runner: {sem!r}")
+
+    if sem == "0.1.0-legacy":
+        if mpm not in ("close", "open"):
+            raise ValueError(f"0.1.0-legacy requires close/open match_price_mode, got {mpm!r}")
+        engine_profile, rebalance_mode = "daily-bar-v1", "legacy"
+    elif sem == "0.2.0-next_open_pending":
+        if mpm != "next_open":
+            raise ValueError(f"0.2.0-next_open_pending requires next_open, got {mpm!r}")
+        engine_profile, rebalance_mode = "daily-bar-v1", "legacy"
+    elif sem == "0.4.0-next_open_basket":
+        if mpm != "next_open":
+            raise ValueError(f"0.4.0-next_open_basket requires next_open, got {mpm!r}")
+        engine_profile, rebalance_mode = "daily-bar-v1", "callback_basket"
+    elif sem == "0.5.0-daily-open-close-proxy":
+        if mpm not in ("close", "open", "next_open"):
+            raise ValueError(f"0.5.0-daily-open-close-proxy invalid match_price_mode: {mpm!r}")
+        engine_profile, rebalance_mode = "daily-open-close-proxy-v1", "legacy"
+    else:
+        raise ValueError(f"unknown or missing engine_semantics_version (fail-closed): {sem!r}")
+
+    if exp_profile and exp_profile != engine_profile:
+        raise ValueError(f"engine_profile mismatch: config={exp_profile!r} vs resolved={engine_profile!r}")
+    if exp_rebal and exp_rebal != rebalance_mode:
+        raise ValueError(f"rebalance_mode mismatch: config={exp_rebal!r} vs resolved={rebalance_mode!r}")
+
+    cost_kwargs: dict[str, float] = {}
+    for field in _COST_FIELDS:
+        raw = str(cfg.get(field, "")).strip()
+        if raw != "":
+            val = float(raw)
+            if not math.isfinite(val):
+                raise ValueError(f"non-finite cost value for {field}: {raw!r}")
+            cost_kwargs[field] = val
+
+    return {
+        "match_price_mode": mpm,
+        "engine_profile": engine_profile,
+        "rebalance_mode": rebalance_mode,
+        "etf_t0": False,
+        "cost_kwargs": cost_kwargs,
+    }
+
+
+def _build_trade_cost(cost_kwargs: dict[str, float]):
+    if not cost_kwargs:
+        return None
+    from quantstudio.backtest.backtest_engine import DEFAULT_TRADE_COST
+
+    return DEFAULT_TRADE_COST.__class__(**{**DEFAULT_TRADE_COST.__dict__, **cost_kwargs})
+
+
+def _check_fold_config_parity(expected_cfg: dict[str, str], actual_cfg_csv: Path) -> list[str]:
+    if not actual_cfg_csv.exists():
+        return [f"missing fold output config.csv ({actual_cfg_csv})"]
+    actual = _read_config_row(actual_cfg_csv)
+    diffs: list[str] = []
+    for key in ("engine_semantics_version", "match_price_mode"):
+        exp_v = str(expected_cfg.get(key, "")).strip()
+        act_v = str(actual.get(key, "")).strip()
+        if exp_v != act_v:
+            diffs.append(f"{key}: expected={exp_v!r} actual={act_v!r}")
+    for field in _COST_FIELDS:
+        exp_raw = str(expected_cfg.get(field, "")).strip()
+        if exp_raw == "":
+            continue
+        act_raw = str(actual.get(field, "")).strip()
+        if act_raw == "" or not math.isclose(float(exp_raw), float(act_raw), rel_tol=1e-9, abs_tol=1e-12):
+            diffs.append(f"{field}: expected={exp_raw!r} actual={act_raw!r}")
+    return diffs
 
 
 # ---------------------------------------------------------------- gate metrics
@@ -300,6 +408,7 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
 
     # ---------------- WF folds ----------------
     folds_out, valid, positive = [], 0, 0
+    config_drift_reasons: list[str] = []
     wf_skipped = skip_wf or n_days < WF_MIN_WINDOW_DAYS
     skip_reason = None
     if skip_wf:
@@ -307,6 +416,12 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
     elif n_days < WF_MIN_WINDOW_DAYS:
         skip_reason = f"window {n_days} < {WF_MIN_WINDOW_DAYS} trading days"
     if not wf_skipped:
+        try:
+            primary_cfg = _read_config_row(cfg_csv)
+            _resolve_fold_engine_params(primary_cfg)
+        except ValueError as exc:
+            print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
+            return 4
         folds = derive_folds(dates)
         run_root = project_root / "output" / "backtest_results"
         for fold in folds:
@@ -314,13 +429,21 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
             fold_dir = run_root / f"{stamp}_r55_fold{fold['fold_index']}"
             fold_cfg = derive_fold_config(cfg_csv, fold, fold_dir)
             # R5.5 修复②：真实 output_dir 由 run_backtest 返回（fold_dir 仅落 fold config）
-            fold_result, real_out = _run_engine(fold_cfg, fold_dir, project_root,
-                                                workspace=workspace)
+            try:
+                fold_result, real_out = _run_engine(fold_cfg, fold_dir, project_root,
+                                                    workspace=workspace)
+            except ValueError as exc:
+                print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
+                return 4
             fold_ds = (real_out / "daily_stats.csv") if real_out else (fold_dir / "daily_stats.csv")
             fold_rt = (real_out / "round_trips.csv") if real_out else (fold_dir / "round_trips.csv")
+            fold_out_cfg = (real_out / "config.csv") if real_out else (fold_dir / "config.csv")
             if not fold_result or not fold_ds.exists():
                 folds_out.append(_failed_fold(fold, "engine run failed"))
                 continue
+            parity_diffs = _check_fold_config_parity(primary_cfg, fold_out_cfg)
+            if parity_diffs:
+                config_drift_reasons.append(f"fold{fold['fold_index']}({'; '.join(parity_diffs)})")
             fnav = pd.read_csv(fold_ds)["total_asset"].to_numpy(dtype=float)
             fbench = None
             if "benchmark" in pd.read_csv(fold_ds).columns:
@@ -401,7 +524,8 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
                if rt_total >= G4_MIN_ROUND_TRIPS else
                _gate("INSUFFICIENT_SAMPLES", wr, 0.4, "trade_level",
                      f"round_trips={rt_total}<{G4_MIN_ROUND_TRIPS}")),
-        "G5": _g5_gate(wf_skipped, skip_reason, valid, positive, valid_ratio),
+        "G5": _g5_gate(wf_skipped, skip_reason, valid, positive, valid_ratio,
+                       config_drift_reasons=config_drift_reasons),
         "G6": (_gate("PASS" if mc["p_value"] is not None and mc["p_value"] < G6_P_THRESHOLD
                      else "FAIL", mc["p_value"], G6_P_THRESHOLD, "excess")
                if mc["p_value"] is not None else
@@ -462,7 +586,11 @@ def _gate(result: str, value, threshold, dimension: str, detail: str = "") -> di
             "dimension": dimension, "detail": detail}
 
 
-def _g5_gate(skipped: bool, reason: str, valid: int, positive: int, ratio):
+def _g5_gate(skipped: bool, reason: str, valid: int, positive: int, ratio,
+             config_drift_reasons: list[str] | None = None):
+    if config_drift_reasons:
+        return _gate("FAIL", ratio, 0.6, "fold_level",
+                     f"CONFIG_DRIFT: {'; '.join(config_drift_reasons)}")
     if skipped:
         return _gate("INSUFFICIENT_SAMPLES", ratio, 0.6, "fold_level",
                      f"WF skipped: {reason}")
@@ -515,8 +643,10 @@ def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
     返回 (ok, output_dir_or_None)。
     """
     sys.path.insert(0, str(project_root))
+    cfg = _read_config_row(fold_cfg)
+    params = _resolve_fold_engine_params(cfg)
+    cost = _build_trade_cost(params["cost_kwargs"])
     try:
-        cfg = pd.read_csv(fold_cfg, dtype=str).iloc[0]
         sf = Path(cfg["strategy_file"])
         if not sf.is_absolute():
             for base in (workspace, project_root):
@@ -530,9 +660,10 @@ def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
         result, output_dir, engine = run_backtest(
             str(sf), cfg["start_time"], cfg["end_time"],
             db_path=None, capital=float(cfg["init_capital"]),
-            match_price_mode=cfg["match_price_mode"],
-            engine_profile="daily-bar-v1", etf_t0=False, cost=None,
-            rebalance_mode="legacy", progress_callback=None)
+            match_price_mode=params["match_price_mode"],
+            engine_profile=params["engine_profile"],
+            etf_t0=params["etf_t0"], cost=cost,
+            rebalance_mode=params["rebalance_mode"], progress_callback=None)
         return True, Path(output_dir)
     except Exception as exc:  # noqa: BLE001 - fold failure is a recorded outcome
         print(f"[R5.5] fold engine run failed: {type(exc).__name__}: {exc}",
