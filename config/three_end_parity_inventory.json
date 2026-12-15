@@ -1,0 +1,678 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "spec_ref": "spec §6.1 / §6.2 v1.0",
+    "design_doc": "docs/m2-s2-three-end-parity-inventory-and-tests-design.md",
+    "base_commit": "6aef5713687e376413455138204cf37ead7cb3a3",
+    "proposal_id": "RFP-M2-003",
+    "task_id": "M2-S2",
+    "iron_rule_20_disclaimer": "本清单仅覆盖 Python 侧 CLI / PyQt GUI / Web 后端与前端页面，不含 Python↔Rust 语义对齐或任何 .rs 文件；项目铁律 20 处于保温状态，M2-S2 不承担铁律 20 落地义务。",
+    "tier_definitions": {
+      "A": "强一致核心域：静态抽取全覆盖，并按 spec §6.2 具备 >=3 条防同源行为级 Parity 测试（表 6.1 保护域经 known_gaps 显式登记豁免与触发条件）。",
+      "B": "建账不补域：全量登记 C/P/W 入口与已知差异（如 Web /export 仅 K 线导出、W3 仅只读观测不代写），不强求补齐缺失端或越界改造。",
+      "C": "缺陷建账域：仅如实登记历史失效或幽灵入口（如 quantstudio-run），不越权改动 pyproject.toml。"
+    }
+  },
+  "domains": [
+    {
+      "domain_id": "w1_qmt_convert_deploy",
+      "title": "W1 QMT 策略转换与部署",
+      "tier": "A",
+      "kernel_anchors": [
+        "quantstudio/strategy_compiler/orchestrator.py",
+        "quantstudio/strategy_compiler/validators/qmt_validator.py"
+      ],
+      "cli_scripts": [
+        "qs-compile"
+      ],
+      "cli_subcommands": [
+        "qs-compile:package",
+        "qs-compile:import",
+        "qs-compile:deploy"
+      ],
+      "cli_modules": [],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/qmt_export_tab.py"
+      ],
+      "gui_helpers": [],
+      "web_api_modules": [
+        "quantstudio/web/api/convert.py",
+        "quantstudio/web/api/deploy.py"
+      ],
+      "web_routes": [
+        "GET /api/converts/qmt/strategies",
+        "POST /api/converts/qmt",
+        "GET /api/converts/qmt/{job_id}",
+        "POST /api/converts/qmt/{job_id}/cancel",
+        "GET /api/deploys/qmt/target",
+        "GET /api/deploys/qmt/products",
+        "POST /api/deploys/qmt",
+        "GET /api/deploys/qmt/{job_id}",
+        "POST /api/deploys/qmt/{job_id}/cancel"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/qmt_svc.py",
+        "quantstudio/web/services/qmt_common.py"
+      ],
+      "web_job_modules": [
+        "quantstudio/web/jobs/qmt_convert_child.py",
+        "quantstudio/web/jobs/qmt_deploy_child.py"
+      ],
+      "webapp_pages": [
+        "webapp/src/pages/ConvertPage.vue",
+        "webapp/src/pages/DeployPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "VALID_PROFILES",
+        "_PROFILE_TEMPLATE_MAP"
+      ],
+      "security_gates": [
+        "web_token_auth",
+        "confirm_level_l2_qmt_deploy",
+        "qmt_gbk_fail_closed"
+      ],
+      "behavior_test_refs": [],
+      "known_gaps": [
+        "W1_CONVERT_BEHAVIOR_EXEMPT"
+      ]
+    },
+    {
+      "domain_id": "w5_ptrade_convert",
+      "title": "W5 PTrade 回测策略转换",
+      "tier": "A",
+      "kernel_anchors": [
+        "quantstudio/strategy_compiler/orchestrator.py",
+        "quantstudio/strategy_compiler/source_import.py"
+      ],
+      "cli_scripts": [
+        "qs-compile"
+      ],
+      "cli_subcommands": [
+        "qs-compile:package",
+        "qs-compile:import"
+      ],
+      "cli_modules": [],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/ptrade_export_tab.py"
+      ],
+      "gui_helpers": [],
+      "web_api_modules": [
+        "quantstudio/web/api/ptrade_convert.py"
+      ],
+      "web_routes": [
+        "GET /api/converts/ptrade/strategies",
+        "POST /api/converts/ptrade",
+        "GET /api/converts/ptrade/{job_id}",
+        "POST /api/converts/ptrade/{job_id}/cancel"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/ptrade_convert_svc.py"
+      ],
+      "web_job_modules": [
+        "quantstudio/web/jobs/ptrade_convert_child.py"
+      ],
+      "webapp_pages": [
+        "webapp/src/pages/ConvertPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "VALID_PROFILES",
+        "_PROFILE_TEMPLATE_MAP"
+      ],
+      "security_gates": [
+        "web_token_auth",
+        "production_readonly_guard"
+      ],
+      "behavior_test_refs": [],
+      "known_gaps": [
+        "W5_CONVERT_BEHAVIOR_EXEMPT"
+      ]
+    },
+    {
+      "domain_id": "w2_ptrade_deploy",
+      "title": "W2 PTrade 模拟盘/实盘部署、交接安全门与人工检查解除",
+      "tier": "A",
+      "kernel_anchors": [
+        "quantstudio/ptrade_deploy/runner.py",
+        "quantstudio/ptrade_deploy/handoff_manifest.py",
+        "quantstudio/ptrade_deploy/manual_resolve.py"
+      ],
+      "cli_scripts": [
+        "qs-compile"
+      ],
+      "cli_subcommands": [
+        "qs-compile:deploy"
+      ],
+      "cli_modules": [
+        "quantstudio/ptrade_deploy/resolve_cli.py"
+      ],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/deploy_tab.py"
+      ],
+      "gui_helpers": [],
+      "web_api_modules": [
+        "quantstudio/web/api/ptrade_deploy.py"
+      ],
+      "web_routes": [
+        "GET /api/deploys/ptrade/products",
+        "POST /api/deploys/ptrade",
+        "GET /api/deploys/ptrade/{job_id}",
+        "POST /api/deploys/ptrade/{job_id}/resolve",
+        "POST /api/deploys/ptrade/{job_id}/cancel"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/ptrade_deploy_svc.py"
+      ],
+      "web_job_modules": [
+        "quantstudio/web/jobs/ptrade_deploy_child.py"
+      ],
+      "webapp_pages": [
+        "webapp/src/pages/DeployPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "PROFILES",
+        "ALLOWED_VERDICTS",
+        "BLOCKED_VERDICTS",
+        "ALLOWED_DB_FALLBACK_REASONS",
+        "PathMode",
+        "ConfirmLevel",
+        "JobState",
+        "ERROR_MAP"
+      ],
+      "security_gates": [
+        "runner.default_policy",
+        "x_confirm_and_l2_ack_three_keys",
+        "manual_resolve_snapshot_cas",
+        "handoff_manifest_gate"
+      ],
+      "behavior_test_refs": [
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_valid_artifact_three_end_sha_parity",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_outside_source_root_blocked_three_end",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_invalid_keep_versions_blocked_three_end",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_handoff_unknown_verdict_blocked_three_end",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_valid_snapshot_parity",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_snapshot_mismatch_conflict_parity",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_missing_confirm_or_basis_rejected_parity",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d4_error_map_three_end_status_consistency",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d4_confirm_gate_require_web_and_cli_parity"
+      ],
+      "known_gaps": [
+        "OI-03",
+        "OI-08"
+      ]
+    },
+    {
+      "domain_id": "delivery_verify_and_bundle",
+      "title": "数据交付与只读校验（Web 严格 verify-only，防 R1-2 混淆）",
+      "tier": "A",
+      "kernel_anchors": [
+        "quantstudio/delivery/verify.py",
+        "quantstudio/delivery/export_kernel.py",
+        "quantstudio/delivery/import_kernel.py"
+      ],
+      "cli_scripts": [
+        "qs-deliver"
+      ],
+      "cli_subcommands": [
+        "qs-deliver:cutover-diag",
+        "qs-deliver:cutover-rehost",
+        "qs-deliver:export",
+        "qs-deliver:import",
+        "qs-deliver:recover",
+        "qs-deliver:set",
+        "qs-deliver:status",
+        "qs-deliver:unlock",
+        "qs-deliver:verify"
+      ],
+      "cli_modules": [],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/delivery_tab.py"
+      ],
+      "gui_helpers": [],
+      "web_api_modules": [
+        "quantstudio/web/api/delivery.py"
+      ],
+      "web_routes": [
+        "GET /api/deliveries/info",
+        "POST /api/deliveries/verify",
+        "GET /api/deliveries/{job_id}",
+        "GET /api/deliveries/{job_id}/report",
+        "GET /api/deliveries/{job_id}/report/download",
+        "POST /api/deliveries/{job_id}/cancel"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/delivery_svc.py"
+      ],
+      "web_job_modules": [
+        "quantstudio/web/jobs/delivery_child.py"
+      ],
+      "webapp_pages": [
+        "webapp/src/pages/DeliveryPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "JobState",
+        "ReportStatus",
+        "ERROR_MAP"
+      ],
+      "security_gates": [
+        "delivery_verify_only_web_fence",
+        "sqlite_ro_immutable_uri",
+        "confirm_level_l3_cli_import"
+      ],
+      "behavior_test_refs": [
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_verify_valid_bundle_three_end_pass",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_verify_tampered_hash_three_end_fail",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_web_verify_only_no_side_effect"
+      ],
+      "known_gaps": [
+        "R1-2",
+        "OI-04",
+        "OI-11",
+        "OI-24"
+      ]
+    },
+    {
+      "domain_id": "kline_export_and_ops",
+      "title": "本地回测、K 线数据非交付导出、数据浏览、质量巡检、隔离区与基础运维面",
+      "tier": "B",
+      "kernel_anchors": [
+        "quantstudio/backtest/backtest_engine.py",
+        "quantstudio/pipeline/quality_audit.py",
+        "quantstudio/pipeline/quarantine.py"
+      ],
+      "cli_scripts": [],
+      "cli_subcommands": [],
+      "cli_modules": [],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/backtest_tab.py",
+        "quantstudio/gui/tabs/browser_tab.py",
+        "quantstudio/gui/tabs/config_editor_tab.py",
+        "quantstudio/gui/tabs/export_tab.py",
+        "quantstudio/gui/tabs/quality_tab.py",
+        "quantstudio/gui/tabs/quarantine_tab.py",
+        "quantstudio/gui/tabs/source_tab.py"
+      ],
+      "gui_helpers": [],
+      "web_api_modules": [
+        "quantstudio/web/api/backtest.py",
+        "quantstudio/web/api/browser.py",
+        "quantstudio/web/api/config_edit.py",
+        "quantstudio/web/api/exports.py",
+        "quantstudio/web/api/health.py",
+        "quantstudio/web/api/logs.py",
+        "quantstudio/web/api/quality.py",
+        "quantstudio/web/api/quarantine.py"
+      ],
+      "web_routes": [
+        "GET /api/backtests/strategies",
+        "POST /api/backtests",
+        "GET /api/backtests/{job_id}",
+        "GET /api/backtests/{job_id}/data",
+        "GET /api/backtests/{job_id}/kline",
+        "GET /api/backtests/{job_id}/download/{name:path}",
+        "POST /api/backtests/{job_id}/cancel",
+        "GET /api/browser/tables",
+        "POST /api/browser/query",
+        "GET /api/config/{name}",
+        "POST /api/config/{name}",
+        "POST /api/config/{name}/rollback",
+        "POST /api/exports",
+        "GET /api/exports/{job_id}",
+        "GET /api/exports/{job_id}/download/{name:path}",
+        "POST /api/exports/{job_id}/cancel",
+        "GET /api/healthz",
+        "POST /api/auth/ticket",
+        "GET /api/events",
+        "GET /api/jobs/{job_id}/events",
+        "GET /api/logs/stream",
+        "POST /api/quality/audit",
+        "GET /api/quality/audit/{job_id}",
+        "POST /api/quality/checks",
+        "GET /api/quality/checks/{job_id}",
+        "GET /api/quarantine/stats",
+        "GET /api/quarantine/records",
+        "POST /api/quarantine/status",
+        "POST /api/quarantine/status/rollback"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/backtest_svc.py",
+        "quantstudio/web/services/browser_svc.py",
+        "quantstudio/web/services/export_svc.py",
+        "quantstudio/web/services/quality_checks.py",
+        "quantstudio/web/services/quarantine_svc.py",
+        "quantstudio/web/services/quarantine_write_svc.py"
+      ],
+      "web_job_modules": [
+        "quantstudio/web/jobs/audit_child.py",
+        "quantstudio/web/jobs/backtest_child.py",
+        "quantstudio/web/jobs/checks_child.py",
+        "quantstudio/web/jobs/export_child.py"
+      ],
+      "webapp_pages": [
+        "webapp/src/pages/BacktestPage.vue",
+        "webapp/src/pages/BrowserPage.vue",
+        "webapp/src/pages/ConfigPage.vue",
+        "webapp/src/pages/ExportPage.vue",
+        "webapp/src/pages/KlinePage.vue",
+        "webapp/src/pages/QualityPage.vue",
+        "webapp/src/pages/QuarantinePage.vue",
+        "webapp/src/pages/ResultPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "JobState",
+        "ERROR_MAP"
+      ],
+      "security_gates": [
+        "web_token_auth",
+        "sse_ticket_allowlist",
+        "production_readonly_guard"
+      ],
+      "behavior_test_refs": [],
+      "known_gaps": [
+        "R1-2"
+      ]
+    },
+    {
+      "domain_id": "w3_watermark_and_tasks",
+      "title": "W3 水位线只读接口与任务观测面（严禁代写 W3 逻辑，联验归口卡 08）",
+      "tier": "B",
+      "kernel_anchors": [
+        "quantstudio/delivery/stats.py",
+        "quantstudio/pipeline/daemon.py"
+      ],
+      "cli_scripts": [
+        "quantstudio-daemon"
+      ],
+      "cli_subcommands": [],
+      "cli_modules": [],
+      "pyqt_tabs": [
+        "quantstudio/gui/tabs/task_tab.py"
+      ],
+      "gui_helpers": [
+        "quantstudio/gui/db_helper.py"
+      ],
+      "web_api_modules": [
+        "quantstudio/web/api/daemon.py",
+        "quantstudio/web/api/tasks.py"
+      ],
+      "web_routes": [
+        "GET /api/daemon/status",
+        "POST /api/daemon/start",
+        "POST /api/daemon/stop",
+        "POST /api/daemon/once",
+        "GET /api/tasks",
+        "POST /api/tasks/{name}/run",
+        "GET /api/tasks/jobs/{job_id}",
+        "POST /api/tasks/jobs/{job_id}/cancel",
+        "POST /api/tasks/jobs/{job_id}/confirm"
+      ],
+      "web_service_modules": [
+        "quantstudio/web/services/daemon_svc.py",
+        "quantstudio/web/services/tasks_svc.py"
+      ],
+      "web_job_modules": [],
+      "webapp_pages": [
+        "webapp/src/pages/TasksPage.vue"
+      ],
+      "shared_enums_and_params": [
+        "JobState",
+        "ERROR_MAP"
+      ],
+      "security_gates": [
+        "w3_readonly_diagnose_sync_contract",
+        "web_token_auth"
+      ],
+      "behavior_test_refs": [],
+      "known_gaps": []
+    },
+    {
+      "domain_id": "ghost_v10_entry",
+      "title": "失效/幽灵 CLI 入口登记（V10 / D-04，仅建账不改 pyproject.toml）",
+      "tier": "C",
+      "kernel_anchors": [],
+      "cli_scripts": [
+        "quantstudio-run"
+      ],
+      "cli_subcommands": [],
+      "cli_modules": [],
+      "pyqt_tabs": [],
+      "gui_helpers": [],
+      "web_api_modules": [],
+      "web_routes": [],
+      "web_service_modules": [],
+      "web_job_modules": [],
+      "webapp_pages": [],
+      "shared_enums_and_params": [],
+      "security_gates": [],
+      "behavior_test_refs": [],
+      "known_gaps": [
+        "D-04"
+      ]
+    }
+  ],
+  "scope_exemptions": [
+    {
+      "id": "AGENT_WEB_PAGE",
+      "category": "agent_module",
+      "path": "webapp/src/pages/AgentPage.vue",
+      "repo": "QuantStudio",
+      "reason": "依项目范围裁定，智能体模块明确排除出三端一致性范围，不要求对齐 CLI/PyQt。"
+    },
+    {
+      "id": "AGENT_WEB_DRAWER",
+      "category": "agent_module",
+      "path": "webapp/src/components/AgentDrawer.vue",
+      "repo": "QuantStudio",
+      "reason": "Web 页面内嵌智能体抽屉组件，依智能体模块除外裁定显式豁免。"
+    },
+    {
+      "id": "AGENT_QUANT_TRADING",
+      "category": "agent_module",
+      "path": "agent-quant/**",
+      "repo": "QuantStudio-trading",
+      "reason": "交易线独立智能体项目目录，仅作跨境豁免登记，不计入主仓入口缺失。"
+    },
+    {
+      "id": "W4_CLI_ONLY_SKILL",
+      "category": "cli_only_skill",
+      "path": "skills/quantstudio-strategy-compiler",
+      "repo": "QuantStudio",
+      "reason": "对应 spec §6.1 豁免行：W4 策略研发 CLI 专属 skill（SKILL.md 与配套脚本），按项目边界豁免三端同步。"
+    }
+  ],
+  "known_gaps": [
+    {
+      "gap_id": "W1_CONVERT_BEHAVIOR_EXEMPT",
+      "title": "W1 QMT 转换端本批仅静态机检与公共契约断言，行为级 Parity 测试暂免",
+      "current_coverage": "静态机检全量双向覆盖（cli/qmt_export_tab/api convert+deploy/qmt_svc+qmt_common/qmt_convert_child+qmt_deploy_child）+ 共享契约只读断言",
+      "reason": "quantstudio/gui/tabs/qmt_export_tab.py 在主仓工作树处于表 6.1 M 保护态，且 W1 转换业务逻辑收敛归属 M3。",
+      "owner": "节点 24",
+      "trigger_condition": "1) 表 6.1 对 qmt_export_tab.py 的 M 保护解除并合入 main 清脏，或 2) 启动 M3 阶段 W1 收敛提案；任一命中即须先补齐 >=3 条 C/P/W 行为级 Parity 测试。",
+      "target_milestone": "M3"
+    },
+    {
+      "gap_id": "W5_CONVERT_BEHAVIOR_EXEMPT",
+      "title": "W5 PTrade 转换端本批仅静态机检与公共契约断言，行为级 Parity 测试暂免",
+      "current_coverage": "静态机检全量双向覆盖（cli/ptrade_export_tab/api ptrade_convert/ptrade_convert_svc/ptrade_convert_child）+ 共享契约只读断言",
+      "reason": "quantstudio/gui/tabs/ptrade_export_tab.py 在主仓工作树处于表 6.1 M 保护态，且 W5 转换业务逻辑收敛归属 M3。",
+      "owner": "节点 24",
+      "trigger_condition": "1) 表 6.1 对 ptrade_export_tab.py 的 M 保护解除并合入 main 清脏，或 2) 启动 M3 阶段 W5 收敛提案；任一命中即须先补齐 >=3 条 C/P/W 行为级 Parity 测试。",
+      "target_milestone": "M3"
+    },
+    {
+      "gap_id": "OI-08",
+      "title": "quantstudio.ptrade_deploy.resolve_cli 尚未注册进 pyproject.toml [project.scripts]",
+      "current_coverage": "作为 cli_modules 建账并纳入静态检查与 manual_resolve 行为测试",
+      "reason": "本批禁改 pyproject.toml，保留待后续专门提交注册 qs-resolve。",
+      "owner": "节点 24",
+      "trigger_condition": "独立批件授权修改 pyproject.toml 时同步更新清单。",
+      "target_milestone": "M2-later"
+    },
+    {
+      "gap_id": "D-04",
+      "title": "pyproject.toml:62 quantstudio-run 指向不存在的 quantstudio.engine.cli:main",
+      "current_coverage": "ghost_v10_entry 建账标注",
+      "reason": "已裁定在 M2-S2 只建账不改动 pyproject.toml。",
+      "owner": "节点 24",
+      "trigger_condition": "D-04 清理提案获批后从 pyproject.toml 与清单同步移除。",
+      "target_milestone": "M2-later"
+    },
+    {
+      "gap_id": "R1-2",
+      "title": "Web /export 为 K 线数据导出且 Web /delivery 为 verify-only，刻意不映射 qs-deliver export/import",
+      "current_coverage": "delivery_verify 3 条行为测试显式断言 Web /delivery 不含 export/import",
+      "reason": "遵循 T2 框架稿 §1.2 R1-2 防同名异义误映射及 P4 verify-only 契约。",
+      "owner": "节点 24",
+      "trigger_condition": "若未来另立项开放 Web 交付包导出或导入端点，须同步更新清单与 parity 测试。",
+      "target_milestone": "Future"
+    },
+    {
+      "gap_id": "OI-03",
+      "title": "PTrade deploy 作业级跨进程 L2 锁补充",
+      "current_coverage": "台账在案",
+      "reason": "归口专门提案实施，本批仅登记不改生产锁代码。",
+      "owner": "节点 24",
+      "trigger_condition": "OI-03 专项合入后校验是否新增安全门。",
+      "target_milestone": "M2"
+    },
+    {
+      "gap_id": "OI-04",
+      "title": "delivery J3 安装备份与版本阈值校准",
+      "current_coverage": "台账在案",
+      "reason": "属交付域后续专项，本批不越界修改。",
+      "owner": "节点 24",
+      "trigger_condition": "OI-04 专项实施后按需补充测试。",
+      "target_milestone": "M2-later"
+    },
+    {
+      "gap_id": "OI-11",
+      "title": "fm_export / ondemand_export 仓相对导出路径隔离",
+      "current_coverage": "测试环境经 QS_FM_EXPORT=0 隔离",
+      "reason": "归口专门提案实施，本批不改导出业务模块。",
+      "owner": "节点 24",
+      "trigger_condition": "OI-11 修复后校验行为测试是否受影响。",
+      "target_milestone": "M2-later"
+    },
+    {
+      "gap_id": "OI-24",
+      "title": "交付相关双重 conn.close 收口",
+      "current_coverage": "台账在案",
+      "reason": "归口后续专项，本批不改 delivery 内核。",
+      "owner": "节点 24",
+      "trigger_condition": "OI-24 修复后按需复跑 delivery_verify。",
+      "target_milestone": "M2-later"
+    }
+  ],
+  "shared_contract_registries": {
+    "ptrade_deploy.config.PROFILES": [
+      "daily_eod_1450",
+      "daily_open_0931",
+      "minute_keep"
+    ],
+    "ptrade_deploy.handoff_manifest.ALLOWED_VERDICTS": [
+      "DEGRADED",
+      "FAIL",
+      "PASS",
+      "UNKNOWN"
+    ],
+    "ptrade_deploy.handoff_manifest.BLOCKED_VERDICTS": [
+      "FAIL",
+      "UNKNOWN"
+    ],
+    "ptrade_deploy.handoff_manifest.ALLOWED_DB_FALLBACK_REASONS": [
+      "ISOLATED_SLICE_DB",
+      "PROJECT_DATA_DB_FALLBACK",
+      "READONLY_REPLICA_MIRROR",
+      "TEMP_DATA_ROOT_OVERRIDE"
+    ],
+    "ptrade_deploy.runner.default_policy": {
+      "module": "quantstudio/ptrade_deploy/runner.py",
+      "symbol": "default_policy",
+      "line_hint": 107,
+      "callers": [
+        "quantstudio/strategy_compiler/cli.py",
+        "quantstudio/gui/tabs/deploy_tab.py",
+        "quantstudio/web/jobs/ptrade_deploy_child.py"
+      ]
+    },
+    "core.path_policy.PathMode": [
+      "operator",
+      "web"
+    ],
+    "core.confirm.ConfirmLevel": {
+      "L1": 1,
+      "L2": 2,
+      "L3": 3
+    },
+    "core.job_contract.JobState": [
+      "running",
+      "done",
+      "err",
+      "cancelled",
+      "timeout",
+      "unconfirmed",
+      "recovery_pending"
+    ],
+    "core.job_contract.ReportStatus": [
+      "PASS",
+      "PARTIAL",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "core.job_contract.ERROR_MAP_KEYS": [
+      "ARTIFACT_INTEGRITY_FAILED",
+      "CONFLICT",
+      "DAEMON_RUNNING",
+      "DEPLOY_TARGET_AMBIGUOUS",
+      "DEPLOY_TARGET_FORBIDDEN",
+      "DEPLOY_TARGET_NOT_CONFIGURED",
+      "FORBIDDEN",
+      "IMPORT_JOURNAL_PRESENT",
+      "IMPORT_STALE",
+      "INVALID_JOB",
+      "KERNEL_ERROR",
+      "L2_REQUIRED",
+      "LEGACY_ACK_REQUIRED",
+      "LOCK_HELD",
+      "LOCK_NOT_HELD",
+      "LOCK_ORDER_VIOLATION",
+      "LOCK_RELEASE_ORDER_VIOLATION",
+      "LOCK_TIMEOUT",
+      "MANIFEST_INVALID",
+      "NOT_FOUND",
+      "PATH_ARBITRARY_TARGET",
+      "PATH_NOT_FOUND",
+      "PATH_OUTSIDE_ALLOWED",
+      "PATH_SUFFIX",
+      "PATH_SYMLINK_ESCAPE",
+      "PRODUCTION_READONLY",
+      "PRODUCT_NOT_FOUND",
+      "PRODUCT_STALE",
+      "RECOVERY_PENDING",
+      "ROLLBACK_FAILED",
+      "TIMEOUT",
+      "UNCONFIRMED",
+      "VALIDATION",
+      "X_CONFIRM_REQUIRED"
+    ],
+    "strategy_compiler.design_metadata.VALID_PROFILES": [
+      "daily-bar-v1",
+      "daily-open-close-proxy-v1",
+      "minute-bar-v1"
+    ],
+    "strategy_compiler.render._PROFILE_TEMPLATE_MAP_KEYS": [
+      "ptrade-default",
+      "qmt",
+      "quantstudio"
+    ]
+  },
+  "behavior_parity_targets": {
+    "test_file": "tests/test_m2_s2_three_end_behavior_parity.py",
+    "min_per_domain": 3,
+    "domains": {
+      "deploy_and_handoff": 4,
+      "manual_resolve": 3,
+      "delivery_verify": 3,
+      "shared_gates_and_inventory_guard": 4
+    }
+  }
+}
