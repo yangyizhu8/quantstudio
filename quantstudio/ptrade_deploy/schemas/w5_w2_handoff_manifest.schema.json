@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "W5-to-W2 Handoff Manifest Schema (spec v1.0 §5.1 / RFP-M2-002)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_id",
+    "ptrade_backtest_path",
+    "ptrade_backtest_sha256",
+    "alignment_report_path",
+    "alignment_verdict",
+    "spec_ref",
+    "source_commit_sha",
+    "alignment_basis",
+    "equiv_report_path",
+    "equiv_report_sha256",
+    "contract_table_sha256",
+    "transform_policy",
+    "source_strategy_sha256",
+    "db_path_requested",
+    "db_path_used",
+    "producer_commit",
+    "created_at"
+  ],
+  "properties": {
+    "artifact_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ptrade_backtest_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ptrade_backtest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "alignment_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alignment_verdict": {
+      "type": "string",
+      "enum": ["PASS", "DEGRADED", "FAIL", "UNKNOWN"]
+    },
+    "spec_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "alignment_basis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equiv_report_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equiv_report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "contract_table_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "transform_policy": {
+      "type": "string",
+      "enum": [
+        "ptrade-default",
+        "ptrade-default/daily-bar-v1",
+        "ptrade-default/minute-bar-v1",
+        "ptrade-default/daily-open-close-proxy-v1"
+      ]
+    },
+    "source_strategy_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_strategy_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "db_path_requested": {
+      "type": "string",
+      "minLength": 1
+    },
+    "db_path_used": {
+      "type": "string",
+      "minLength": 1
+    },
+    "db_fallback_reason": {
+      "type": "string",
+      "enum": [
+        "ISOLATED_SLICE_DB",
+        "TEMP_DATA_ROOT_OVERRIDE",
+        "READONLY_REPLICA_MIRROR",
+        "PROJECT_DATA_DB_FALLBACK"
+      ]
+    },
+    "producer_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

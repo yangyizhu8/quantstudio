@@ -29,6 +29,7 @@ from . import config as config_mod
 from . import deliver as deliver_mod
 from . import equiv as equiv_mod
 from . import gates as gates_mod
+from . import handoff_manifest as handoff_mod
 from . import preflight as preflight_mod
 from . import profiler as profiler_mod
 from . import transformer as transformer_mod
@@ -211,7 +212,14 @@ def _enforce_policy_required(fn):
 
 
 @_enforce_policy_required
-def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) -> DeployReport:
+def run_deploy(
+    config_path: str,
+    *,
+    policy: PathPolicy,
+    compat: bool = False,
+    handoff_manifest: Optional[str] = None,
+    require_handoff_manifest: bool = False,
+) -> DeployReport:
     """执行 P0→P6 七段流水线（OI-16 M3 第三刀断奶版：``policy`` 为必填 PathPolicy）。
 
     参数
@@ -292,6 +300,57 @@ def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) ->
                 "P0_preflight", "FAIL", reason="；".join(_fresh),
                 details={"import_freshness": _fresh})
             return _stop("P0_preflight", stages["P0_preflight"].reason)
+        # M2-S1 / RFP-M2-002：W5 -> W2 17 字段交接 manifest 校验
+        _cfg_hm_raw = raw.get("handoff_manifest", "")
+        _cfg_hm = _cfg_hm_raw.strip() if isinstance(_cfg_hm_raw, str) else ""
+        _hm_path, _hm_source = handoff_mod.resolve_manifest_path(
+            cfg_path, _cfg_hm, handoff_manifest, source_path
+        )
+        if _hm_path is None:
+            if require_handoff_manifest:
+                stages["P0_preflight"] = StageResult(
+                    "P0_preflight",
+                    "FAIL",
+                    reason="[HANDOFF_MISSING] 强制交接契约模式缺少 handoff_manifest",
+                    details={"handoff_manifest_status": "FAIL", "handoff_manifest_source": "absent"},
+                )
+                params["handoff_manifest_status"] = "FAIL"
+                return _stop("P0_preflight", stages["P0_preflight"].reason)
+            _hm_status = "ABSENT_COMPAT"
+            _hm_details: Dict[str, object] = {"discovery": "absent"}
+            notes.append(
+                "P0 handoff_manifest 缺席（ABSENT_COMPAT 兼容放行；生产接线须提供 17 字段交接 manifest）"
+            )
+        else:
+            _hm_res = handoff_mod.validate_handoff_manifest(
+                _hm_path,
+                expected_source_path=source_path,
+                policy=policy,
+                strict_gate=strict,
+                repo_root=_REPO_ROOT,
+            )
+            if not _hm_res.passed:
+                stages["P0_preflight"] = StageResult(
+                    "P0_preflight",
+                    "FAIL",
+                    reason="；".join(_hm_res.errors),
+                    details={
+                        "handoff_manifest_status": "FAIL",
+                        "handoff_manifest_source": _hm_source,
+                        "handoff_manifest": {
+                            "manifest_path": _hm_res.manifest_path,
+                            "error_codes": _hm_res.error_codes,
+                            "errors": _hm_res.errors,
+                        },
+                    },
+                )
+                params["handoff_manifest_status"] = "FAIL"
+                return _stop("P0_preflight", stages["P0_preflight"].reason)
+            _hm_status = _hm_res.status
+            _hm_details = dict(_hm_res.details)
+            _hm_details["discovery"] = _hm_source
+            notes.extend(f"P0 handoff_manifest 警告: {w}" for w in _hm_res.warnings)
+        params["handoff_manifest_status"] = _hm_status
         pre = preflight_mod.run_preflight(source_text, contract)
         stages["P0_preflight"] = StageResult(
             "P0_preflight", "PASS" if pre.passed else "FAIL",
@@ -302,7 +361,9 @@ def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) ->
                      "trading_only_calls": pre.trading_only_calls,
                      "vault_entries": len(pre.vault_entries),
                      "vault_degraded": pre.vault_degraded,
-                     "vault_source": pre.vault_source})
+                     "vault_source": pre.vault_source,
+                     "handoff_manifest_status": _hm_status,
+                     "handoff_manifest": _hm_details})
         if pre.vault_degraded:
             notes.append("P0 vault 回哺降级（全部候选落点不可达，不阻塞转换，§14.6）")
         elif pre.vault_source:
