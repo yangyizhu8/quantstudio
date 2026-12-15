@@ -1865,7 +1865,7 @@ class DuckDBWriter(BaseWriter):
         return outcome
 
     def write(self, df: pd.DataFrame, table: str, batch_id: str,
-              passthrough: bool = False) -> int:
+              passthrough: bool = False, *, full_scope=None) -> int:
         """幂等防重复写入：主键冲突时 UPDATE（upsert），重放同一批次不产生重复行。
 
         passthrough=True（类别B 同名 passthrough 表）：
@@ -1885,6 +1885,15 @@ class DuckDBWriter(BaseWriter):
         解自锁环）；否则原样抛出 + poison 有界。`QS_WATERMARK_DECOUPLE=0` ⇒
         本行为逐位回退（冲突耗尽必抛出）。
         """
+        # SPEC-T3-FULL-001: retain both authorized channels and the 3A lock.
+        # Never treat an ambiguous commit as a retryable or decoupled success.
+        if full_scope is not None:
+            full_scope.guard()
+            ensure_write_lock(f"writers:write:{table}:{batch_id}")
+            try:
+                return self._write_locked(df, table, batch_id, passthrough, full_scope=full_scope)
+            finally:
+                release_write_lock()
         _max_retry = _write_retry_max()
         # S1：poison 窗口快速拒绝（有界防无限重拉；数据补齐后校验过即自愈放行）。
         # 开关关 ⇒ 不查（逐位回退）。
@@ -1919,14 +1928,15 @@ class DuckDBWriter(BaseWriter):
         raise RuntimeError("[DuckDBWriter] 写重试循环异常退出（不应到达）")
 
     def _write_locked(self, df: pd.DataFrame, table: str, batch_id: str,
-                      passthrough: bool = False) -> int:
+                      passthrough: bool = False, *, full_scope=None) -> int:
         """write() 的锁内实现（3A 重构：原 write 主体平移，逻辑零改动）。"""
         assert_lock_owner()  # 所有权校验（批一 S3）：锁被他人取得 → WriteLockLost，禁静默双写
         if df is None or len(df) == 0:
             logger.info(f"[DuckDBWriter] {table} batch={batch_id}: 0 rows (skip)")
             return 0
         if passthrough:
-            written = self._write_passthrough(df, table, batch_id)
+            written = self._write_passthrough(df, table, batch_id,
+                                             **({"full_scope": full_scope} if full_scope is not None else {}))
             return written
         # 入库前再去重一次（双保险：validator 已去重，这里再保险）
         cols_in_ddl = self._table_columns(table)
@@ -2019,8 +2029,14 @@ class DuckDBWriter(BaseWriter):
             with self._conn_lock:
                 conn = self._conn()
                 _batch_scope = ""
+                owned = False
                 try:
                     price_write_enter(table, "_write_locked", batch_id, df)
+                    if full_scope is not None:
+                        full_scope.guard()
+                        conn.execute("BEGIN TRANSACTION")
+                        owned = True
+                        full_scope.before_write(conn, table, df, passthrough=False)
                     # M2（方案④第一批·2026-10-30）：分钟表批写补作用域登记（只增观测；
                     # 域限定 _SERIAL_WRITE_TABLES + QS_PRICE_WRITE_SCOPE=0 逐位回退，
                     # 见 _register_batch_write_scope 文档）。
@@ -2072,6 +2088,8 @@ class DuckDBWriter(BaseWriter):
                         try:
                             updated_rows = conn.execute(_pre_count_sql).fetchone()[0]
                         except Exception as e:
+                            if full_scope is not None:
+                                raise  # no second connection inside this transaction
                             _acct_err = e
                             logger.warning(
                                 f"[DuckDBWriter] {table} batch={batch_id}: pre-count 记账探测失败"
@@ -2127,6 +2145,12 @@ class DuckDBWriter(BaseWriter):
                         conn.execute(f"INSERT INTO {table} SELECT * FROM _tmp_write")
                         changed_rows = 0
                     conn.unregister("_tmp_write")
+                    if full_scope is not None:
+                        full_scope.verify_write(conn)
+                        _assert_write_locked(table, "_write_locked")
+                        conn.execute("COMMIT")
+                        owned = False
+                        full_scope.committed()
                     # new/updated 审计：updated = 写前已存在的行数；new = 本批其余
                     # （精度：本批内主键重复已由 validator 去重，故 new + updated = len(df)）
                     # R1：探测失效批记账不可知 → -1 哨兵（WriteResult int 语义仍 len(df)；
@@ -2142,7 +2166,7 @@ class DuckDBWriter(BaseWriter):
                     # 只 UPDATE eps IS NULL 且 income 同 key basic_eps 非空的行——无缺口库零行为；
                     # 幂等；异常 log-error 不阻断 write（失败由 quality_audit EpsBackfillGap 兜底）。
                     # 水位/写锁/batch_audit 语义零变化（回补是 UPDATE 非拉取，不推进 watermark）。
-                    if table == "fin_indicator" and _is_writer_auto_backfill_enabled():
+                    if full_scope is None and table == "fin_indicator" and _is_writer_auto_backfill_enabled():
                         try:
                             backfill_eps_gap(conn)
                         except Exception as exc:
@@ -2153,6 +2177,16 @@ class DuckDBWriter(BaseWriter):
                             "(QS_AUTO_BACKFILL_EPS 未显式开启)"
                         )
                 except BaseException as _wf:
+                    if owned:
+                        try:
+                            conn.execute("ROLLBACK")
+                        except Exception:
+                            logger.warning("Controlled upsert: commit status unknown")
+                        finally:
+                            try:
+                                conn.unregister("_tmp_write")
+                            except Exception:
+                                pass
                     record_write_failure(_wf)
                     raise
                 finally:
@@ -2173,7 +2207,7 @@ class DuckDBWriter(BaseWriter):
     # ------------------------------------------------------------------
     # 类别B passthrough 同名表：TRUNCATE + INSERT 全量覆盖（保留主键，PT-01a 改道）
     # ------------------------------------------------------------------
-    def _write_passthrough(self, df: pd.DataFrame, table: str, batch_id: str) -> int:
+    def _write_passthrough(self, df: pd.DataFrame, table: str, batch_id: str, *, full_scope=None) -> int:
         """passthrough 表全量覆盖写：DuckDB 表名/列名 = QuestDB 原样。
 
         - 表不存在：按 DataFrame dtypes 自动 CREATE TABLE IF NOT EXISTS；
@@ -2212,7 +2246,8 @@ class DuckDBWriter(BaseWriter):
                 try:
                     price_write_enter(table, "_write_passthrough", batch_id, df)
                     _assert_write_locked(table, "_write_passthrough")
-                    conn.execute(create_sql)
+                    if full_scope is None:
+                        conn.execute(create_sql)
                     # 【PT-01a 改道 · spec 002-duckdb-1.5-upgrade FR-021/FR-022】
                     # 旧：建临时表(CTAS，**不继承约束**)→灌数→DROP 原表→RENAME
                     #     ⇒ 原表主键随 DROP 静默消失（1→0，不报错不告警；读数见
@@ -2222,16 +2257,26 @@ class DuckDBWriter(BaseWriter):
                     # 备选（F1，列集不一致）：按 df 列集重建表并**显式重建同构主键**；
                     #     命中指纹校验表 ⇒ 拒绝（加列属契约变更，铁律 24 六件套）
                     tmp = f"_pt_tmp_{table}"
-                    conn.execute(f'DROP TABLE IF EXISTS "{tmp}"')
+                    if full_scope is None:
+                        conn.execute(f'DROP TABLE IF EXISTS "{tmp}"')
                     conn.register("_pt_src", df)
                     try:
-                        if self._pt_columns_match(conn, table, df):
+                        if full_scope is not None or self._pt_columns_match(conn, table, df):
                             began = self._pt_begin(conn)
                             try:
+                                if full_scope is not None:
+                                    if not began:
+                                        raise RuntimeError("Controlled replacement requires its own transaction")
+                                    full_scope.before_write(conn, table, df, passthrough=True)
                                 conn.execute(f'TRUNCATE TABLE "{table}"')
                                 conn.execute(f'INSERT INTO "{table}" SELECT * FROM _pt_src')
+                                if full_scope is not None:
+                                    full_scope.verify_write(conn)
+                                    _assert_write_locked(table, "_write_passthrough")
                                 if began:
                                     conn.execute("COMMIT")
+                                    if full_scope is not None:
+                                        full_scope.committed()
                             except BaseException:
                                 if began:
                                     try:

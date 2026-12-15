@@ -117,10 +117,28 @@ class BatchAudit:
                rows_written: int, status: str, error: Optional[str] = None,
                started_at: str = None, finished_at: str = None,
                rows_new: Optional[int] = 0, rows_updated: Optional[int] = 0,
-               rows_fixed: Optional[int] = None):
+               rows_fixed: Optional[int] = None, *, full_scope=None):
         """rows_new/rows_updated 允许 None（R1 write-integrity 裁定③：记账失效批写
         NULL——列本就允许 NULL，比假 0/假新增诚实；正常批语义不变）。"""
         import sqlite3
+        if full_scope is not None:
+            # SPEC-T3-FULL-001: never implicitly create an audit database.
+            from contextlib import closing
+            with closing(sqlite3.connect(self.db_path.resolve().as_uri() + "?mode=rw",
+                                         timeout=0, uri=True)) as conn:
+                conn.execute(
+                    "INSERT INTO batch_audit (batch_id, task_name, source, table_name, freq, "
+                    "rows_raw, rows_aligned, rows_passed, rows_rejected, rows_written, status, "
+                    "error, started_at, finished_at, rows_new, rows_updated, rows_fixed) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (batch_id, task_name, source, table, freq, rows_raw, rows_aligned, rows_passed,
+                     rows_rejected, rows_written, status, error, started_at, datetime.now().isoformat(),
+                     rows_new, rows_updated, rows_fixed))
+                conn.commit()
+                if conn.execute("SELECT status,error FROM batch_audit WHERE batch_id=?",
+                                (batch_id,)).fetchone() != (status, error):
+                    raise RuntimeError("audit readback mismatch")
+            return
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO batch_audit "
@@ -713,6 +731,118 @@ class ResidentCollector:
         return skip, why
 
     # ---------------- 单任务执行（核心流水线，硬编码顺序不可绕过）----------------
+    class _FullRangeRun(dict):
+        """One task's original configuration and range. Never persist diagnostic data."""
+
+        def __init__(self, task):
+            from datetime import timezone
+
+            super().__init__(task)
+            self.observed = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+            self.configured = (self.get("start_date", "2018-01-01"),
+                               self.get("end_date") or self.observed)
+            self.outer = None
+            self.source_key = None
+            self.last = None
+
+        def calculate(self, collector, source, *, prefetched=None):
+            key = (source, self["table"], self.get("freq", "daily"))
+            if self.source_key != key:
+                self.last = (prefetched[1] if prefetched is not None and prefetched[0] == key
+                             else collector._get_safe_watermark(*key))
+                self.source_key = key
+                if self.get("mode") == "full_range":
+                    self.outer = self.configured
+                else:
+                    self.outer = (collector._bump_date(self.last) or self.get("start_date", "2020-01-01"),
+                                  self.observed)
+            return self.outer
+
+    def _range_run(self, task):
+        # SPEC-T3-FULL-001: ordinary incremental tasks keep the existing local-day path.
+        if not task.get("passthrough") and task.get("mode") != "full_range":
+            return task
+        return self._FullRangeRun(task)
+
+    def _range_mcp_source(self, task):
+        """Only the current single-source case can be decided without touching client."""
+        from .sources.mcp_adapter import _MCP_SUPPORTED, MCPAdapter
+
+        sources = getattr(self, "sources_cfg", {})
+        configs = sources.get("sources", {})
+        if not configs.get("mcp", {}).get("enabled", False):
+            return False
+        if task.get("authoritative_source") and not task.get("allow_fallback", True):
+            names = ["mcp"] if task["authoritative_source"] == "mcp" else []
+        else:
+            names = list(task.get("source_priority") or [])
+            for source in [task.get("source"), *(sources.get("default_source_priority") or [])]:
+                if source and source not in names:
+                    names.append(source)
+        enabled = [n for n in names if configs.get(n, {}).get("enabled", False)]
+        adapter = getattr(self, "_adapters", {}).get("mcp")
+        return (enabled == ["mcp"] and (adapter is None or type(adapter) is MCPAdapter)
+                and (task.get("table"), task.get("freq", "daily")) in _MCP_SUPPORTED)
+
+    def _reject_reversed_full_range(self, task, *, calculated=None, batch_id=None):
+        """Reject a reversed whole-object window before A4, dependencies or a cold handshake."""
+        if not isinstance(task, self._FullRangeRun):
+            if getattr(task, "full_scope", None) is not None:
+                return False
+            task = self._range_run(task)
+            if not isinstance(task, self._FullRangeRun):
+                return False
+        if calculated is None and self._date_range_empty(*task.configured):
+            reason = "configured"
+        else:
+            if calculated is None:
+                if not task.get("passthrough") or task.get("mode") == "full_range":
+                    return False
+                if not self._range_mcp_source(task):
+                    return False
+                # SPEC-T3-FULL-001: this read precedes the ordinary per-source try.
+                # A failed read must not look like an absent cursor or a reversed window.
+                key = ("mcp", task["table"], task.get("freq", "daily"))
+                try:
+                    last = self._get_safe_watermark(*key)
+                except (TaskCancelled, _WriteScopeDeferred):
+                    raise
+                except Exception as exc:
+                    batch = uuid.uuid4().hex
+                    code = "FULL_SCOPE_WATERMARK_READ_FAILED"
+                    logger.error(
+                        "[%s] %s task=%s source=%s table=%s freq=%s observed=%s "
+                        "configured=%s..%s outer=未计算 request=未发出 stage=watermark_read type=%s",
+                        batch, code, task["name"], *key, task.observed, *task.configured,
+                        type(exc).__name__,
+                    )
+                    try:
+                        self.batch_audit.record(batch, task["name"], *key,
+                                                0, 0, 0, 0, 0, "failed", code)
+                    except (TaskCancelled, _WriteScopeDeferred):
+                        raise
+                    except Exception as audit_exc:
+                        logger.error("[%s] AUDIT_UNAVAILABLE task=%s type=%s",
+                                     batch, task["name"], type(audit_exc).__name__)
+                    return True
+                calculated = task.calculate(self, key[0], prefetched=(key, last))
+            if not self._date_range_empty(*calculated):
+                return False
+            reason = "outer"
+        batch_id = batch_id or uuid.uuid4().hex
+        source = task.source_key[0] if task.source_key else task.get("source")
+        error = "FULL_SCOPE_REVERSED_RANGE"
+        logger.warning(
+            "[%s] %s task=%s source=%s mode=%s observed=%s configured=%s..%s "
+            "outer=%s reason=%s request=未发出",
+            batch_id, error, task["name"], source, task.get("mode", "incremental"),
+            task.observed, *task.configured,
+            "%s..%s" % calculated if calculated is not None else "未计算", reason,
+        )
+        self.batch_audit.record(batch_id, task["name"], source, task.get("table"),
+                                task.get("freq", "daily"), 0, 0, 0, 0, 0, "failed", error)
+        return True
+
     def _execute_task(self, task: Dict) -> bool:
         """回退调度器：按 source_priority 依次尝试候选源，首个成功（含空数据）即止。
 
@@ -723,6 +853,11 @@ class ResidentCollector:
         回退链优先级：task.source_priority > task.source > 全局 default_source_priority，
         每个候选再经「已启用 + supports_task(table,freq)」过滤。
         """
+        scope = getattr(task, "full_scope", None)
+        if scope is None and not isinstance(task, self._FullRangeRun):
+            task = self._range_run(task)
+            if self._reject_reversed_full_range(task):
+                return False
         name = task["name"]
         table = task.get("table")
         freq = task.get("freq", "daily")
@@ -732,7 +867,10 @@ class ResidentCollector:
             logger.error(f"[task={name}] QFQ 写入自检阻断（{table} 连续偏离达阈值），"
                          f"本轮跳过，水位不推进。请排查 [QFQ-Invariant] 告警后重启 daemon 解除。")
             return False
-        chain = self._resolve_source_chain(task)
+        if scope is not None:
+            chain = scope.source_chain(self, task)
+        else:
+            chain = self._resolve_source_chain(task)
         if not chain:
             logger.error(f"[task={name}] 无可用数据源（{table}/{freq}）："
                          f"source_priority/source 中无已启用且支持该表+freq 的源")
@@ -740,9 +878,13 @@ class ResidentCollector:
         last_err = None
         for idx, source in enumerate(chain):
             batch_id = f"{name}_{source}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+            if scope is not None:
+                batch_id = scope.result["batch_id"]
             started_at = datetime.now().isoformat()
             try:
                 ok = self._run_with_source(task, source, batch_id, started_at)
+                if scope is not None and not ok:
+                    return False
                 if ok:
                     self._last_task_actual_source = source
                     if source != chain[0]:
@@ -757,6 +899,8 @@ class ResidentCollector:
                 # B4（六步③·2026-10-23）：让行超时 ⇒ 本批 defer（不是源故障，禁止换源重试）
                 raise
             except Exception as e:
+                if scope is not None:
+                    raise
                 last_err = e
                 logger.warning(f"[task={name}] 源={source} 执行异常: {type(e).__name__}: {e}，"
                                f"尝试下一个候选")
@@ -783,7 +927,7 @@ class ResidentCollector:
     def execute_task(self, task: Dict, mode: Optional[str] = None,
                      run_quality_audit: bool = True,
                      cancel_check=None,
-                     progress_cb=None) -> bool:
+                     progress_cb=None, *, full_scope=None) -> bool:
         """Public task entry shared by GUI, CLI and resident scheduling.
 
         The task is copied before the run so mode overrides cannot mutate the
@@ -798,9 +942,14 @@ class ResidentCollector:
         """
         if mode not in (None, "full_range", "incremental"):
             raise ValueError(f"unsupported collection mode: {mode!r}")
+        if full_scope is not None:
+            return self._execute_scoped(task, mode, full_scope, run_quality_audit, cancel_check)
         run_task = dict(task)
         if mode is not None:
             run_task["mode"] = mode
+        run_task = self._range_run(run_task)
+        if self._reject_reversed_full_range(run_task):
+            return False
         task_ok = False
         audit_ok = True
         owns_qfq_cycle = False
@@ -882,6 +1031,49 @@ class ResidentCollector:
                 "不计入任务失败；详见 run_state.quality_audit.incomplete",
                 run_task.get("name"))
         return task_ok
+
+    def _execute_scoped(self, task, mode, scope, audit, cancel_check):
+        """SPEC-T3-FULL-001: the protected path uses the original source and writer channels."""
+        from .full_scope import ScopeError
+        if scope.started:
+            raise ScopeError("REPLAY")
+        try:
+            with scope.exclusive(self):
+                return self._run_scoped_locked(task, mode, scope, audit, cancel_check)
+        except ScopeError as exc:
+            scope.result.update(state="PENDING", reason=str(exc), complete=False)
+            return False
+
+    def _run_scoped_locked(self, task, mode, scope, audit, cancel_check):
+        from .full_scope import ScopeError
+        try:
+            run = scope.prepare(self, task, mode)
+            if not audit and not scope.outer_audit:
+                raise ScopeError("AUDIT_SCOPE")
+            scope.cancel_check = cancel_check
+            scope.check_cancel()
+            if scope.coordinated:
+                if self.qfq_begin_cycle() is None:
+                    raise ScopeError("QFQ_SCOPE")
+            if not self._execute_task(run):
+                raise ScopeError("INCOMPLETE")
+            scope.verify_result(self)
+            scope.finalize(self)
+            if audit:
+                ok = scope.quality(self)
+                if not ok and os.environ.get("QS_AUDIT_STRICT_FAIL", "0").lower() in ("1","true","yes","on"):
+                    return False
+            return True
+        except TaskCancelled:
+            scope.interrupted()
+            raise
+        except _WriteScopeDeferred:
+            scope.interrupted("DEFERRED")
+            raise
+        except Exception as exc:
+            return scope.fail(self, exc)
+        finally:
+            self._sp_probe = None
 
     def execute_task_with_quality(self, task: Dict) -> bool:
         """Backward-compatible alias for the public task entry."""
@@ -1051,6 +1243,7 @@ class ResidentCollector:
 
         由 _execute_task 回退调度器调用；source 为本次实际采用的源。
         """
+        scope = getattr(task, "full_scope", None)
         name = task["name"]
         table = task["table"]
         freq = task.get("freq", "daily")
@@ -1132,16 +1325,20 @@ class ResidentCollector:
         try:
             # 1. 确定拉取时间范围
             mode = task.get("mode", "incremental")
-            last = self._get_safe_watermark(source, table, freq)
+            if isinstance(task, self._FullRangeRun):
+                start, end = task.calculate(self, source)
+                last = task.last
+            else:
+                last = self._get_safe_watermark(source, table, freq) if scope is None else None
+                if mode == "full_range":
+                    start = task.get("start_date", "2018-01-01")
+                    end = task.get("end_date") or datetime.now().strftime("%Y-%m-%d")
+                else:
+                    start = self._bump_date(last) or task.get("start_date", "2020-01-01")
+                    end = datetime.now().strftime("%Y-%m-%d")
             if mode == "full_range":
-                # 全量自定义范围：用 task 配置的 start_date / end_date
-                start = task.get("start_date", "2018-01-01")
-                end = task.get("end_date") or datetime.now().strftime("%Y-%m-%d")
                 logger.info(f"[{batch_id}] FULL_RANGE: {start} → {end} (忽略水位线 {last})")
             else:
-                # 增量（默认）：从水位线+1天开始
-                start = self._bump_date(last) or task.get("start_date", "2020-01-01")
-                end = datetime.now().strftime("%Y-%m-%d")
                 logger.info(f"[{batch_id}] INCREMENTAL: {start} → {end} (last_watermark={last})")
                 if not last:
                     # ── D7（2026-10-13 六步①统一方案·②审裁②）──────────────────────
@@ -1167,6 +1364,8 @@ class ResidentCollector:
                         f"**如需中止请立即停止本任务**。")
 
             if self._date_range_empty(start, end):
+                if self._reject_reversed_full_range(task, calculated=(start, end), batch_id=batch_id):
+                    return False
                 logger.info(f"[{batch_id}] 水位已追平，无需拉取: {start} > {end}")
                 self.batch_audit.record(batch_id, name, source, table, freq,
                                         0, 0, 0, 0, 0, "empty", None, started_at)
@@ -1174,6 +1373,8 @@ class ResidentCollector:
 
             # 2. 拉取
             adapter = self._get_adapter(source, task)
+            if scope is not None:
+                scope.check_adapter(adapter)
 
             # A4 变更检测：增量模式 + MCP 源时，拉取前检测云端更新并局部重拉
             _a4_verdict = 0
@@ -1197,7 +1398,7 @@ class ResidentCollector:
             # stock_daily 任务：自动先拉依赖表 stock_daily_valuation
             # 范围跟随 stock_daily：start 前推 30 自然日（≈20交易日），满足回测/采集期
             # 近20日 circ_mv 回看，避免 stock_daily 最早一段 is_delisting_risk 退化为 close<1 兜底
-            if table == "stock_daily":
+            if table == "stock_daily" and scope is None:
                 sdv_task = next((t for t in self.tasks_cfg.get("tasks", [])
                                  if t.get("table") == "stock_daily_valuation"), None)
                 if sdv_task and sdv_task.get("enabled", True):
@@ -1218,7 +1419,7 @@ class ResidentCollector:
             # 只需首次触发全量拉取（7445 行深市简称变更），后续复用已入库数据。
             # is_st_reliable PIT 依赖 namechange，缺失时留 False 不阻断主流程。
             nc_pull_failed = False   # F-1（D-4）：区分「网络拉取失败」与「依赖表缺失/未准备」
-            if table == "stock_daily":
+            if table == "stock_daily" and scope is None:
                 nc_task = next((t for t in self.tasks_cfg.get("tasks", [])
                                  if t.get("table") == "stock_namechange"), None)
                 if nc_task and nc_task.get("enabled", True):
@@ -1260,6 +1461,11 @@ class ResidentCollector:
 
             raw_df, metadata = adapter.fetch_table(table, start, end, freq=freq, codes=codes)
             rows_raw = len(raw_df)
+            if scope is not None:
+                scope.receive(metadata)
+                scope.raw = rows_raw
+                if not rows_raw:
+                    return True
             if rows_raw == 0:
                 logger.info(f"[{batch_id}] no new data, skip")
                 self.batch_audit.record(batch_id, name, source, table, freq,
@@ -1398,6 +1604,9 @@ class ResidentCollector:
             res = self.validator.validate(std_df, table, batch_id, source, expected_freq=freq)
             rows_passed = len(res.passed_df)
             rows_rejected = len(res.rejected_rows)
+            if scope is not None:
+                scope.rejected = rows_rejected
+                scope.observe_validated(res.passed_df, rows_raw, rows_rejected)
             # 修复（2026-08-03 _run_with_source 拒绝率阈值）：之前没传 is_reject=True 和 source，
             # 导致拒绝率用拉取失败率阈值（0.01%）而非拒绝率阈值（应放宽）。MCP/xtquant
             # 的拒绝率应放宽到 1%（QuestDB/xtquant 数据异常行属正常质量过滤）。
@@ -1426,6 +1635,8 @@ class ResidentCollector:
                 else:
                     write_new = _wr_new
                     write_updated = _wr_updated
+                if scope is not None:
+                    return True
                 # T1：写入成功后提交批级断点（fail-closed；gate 关闭 no-op）
                 self._bc_commit(name, table, freq, batch_id,
                                 self._max_date(res.passed_df, table), wr)
@@ -1471,6 +1682,8 @@ class ResidentCollector:
             # 协作式停止：不记为批次失败、不改水位，向上抛给 execute_task 收口
             raise
         except Exception as e:
+            if scope is not None:
+                scope.classify_error(e)
             logger.error(f"[{batch_id}] ❌ FAILED: {e}", exc_info=True)
             logger.error("[%s] 写失败判别特征: %s",
                  batch_id, _assemble_write_failure_features(table, batch_id, e))
@@ -1536,9 +1749,11 @@ class ResidentCollector:
         - aligner/validator/writer：调用方式不变，只是每片调一次。
         内存收益：fetch_table_streaming 逐片 yield 不 concat，峰值=单分片量级。
         """
+        scope = getattr(task, "full_scope", None)
         name = task.get("name", table)
         # 停止语义 v3.1 R2：续传游标命中则把起点推进到 last_completed+1
-        start = self._open_day_resume(task, source, table, freq, start, end)
+        if scope is None:
+            start = self._open_day_resume(task, source, table, freq, start, end)
         rows_raw = rows_aligned = rows_passed = rows_rejected = rows_written = 0
         write_new = write_updated = 0
         _acct_degraded = 0          # R1 write-integrity：记账失效分片计数（-1 哨兵）
@@ -1589,6 +1804,8 @@ class ResidentCollector:
         try:
             meta, shard_iter = adapter.fetch_table_streaming(
                 table, start, end, freq=freq, codes=codes)
+            if scope is not None:
+                scope.receive(meta)
             # R-03 埋点（2026-11-12 修正）：必须用**显式 next()** 计时。
             # 首版用 `for df_shard in shard_iter:` + 循环内累加 `now - _t_fetch` 是错的——
             # `_t_fetch` 在上一轮**循环体开头**重置，故下一轮累加值 =
@@ -1604,6 +1821,8 @@ class ResidentCollector:
                 except StopIteration:
                     break
                 _sp["fetch"] += _tprobe.perf_counter() - _t_fetch
+                if scope is not None:
+                    scope.check_cancel()
                 if len(df_shard) == 0:
                     continue
                 if (not _snap_refreshed and table in self._QFQ_PRICE_TABLES
@@ -1656,6 +1875,10 @@ class ResidentCollector:
                 rows_passed += len(res.passed_df)
                 rows_rejected += len(res.rejected_rows)
                 fixed_count += getattr(res, "fixed_count", 0) or 0
+                if scope is not None:
+                    scope.raw = rows_raw
+                    scope.rejected = rows_rejected
+                    scope.observe_validated(res.passed_df, len(df_shard), len(res.rejected_rows))
                 if len(res.passed_df) > 0:
                     _tw = _tprobe.perf_counter()
                     wr = self._stamp_and_write(res, table, batch_id, source, task=task,
@@ -1674,11 +1897,13 @@ class ResidentCollector:
                     # 停止语义 v3.1：日批边界（validator PASS + 写入提交之后）
                     # → 同一钩子先推进续传游标，再查取消谓词（命中抛 TaskCancelled）
                     _shard_unit = self._max_date(res.passed_df, table)
-                    if _shard_unit:
+                    if _shard_unit and scope is None:
                         # T1：写入成功后提交批级断点（fail-closed；gate 关闭 no-op）
                         self._bc_commit(name, table, freq, batch_id, _shard_unit, wr)
                         self._task_boundary(UNIT_TRADE_DATE, _shard_unit)
 
+            if scope is not None and rows_raw == 0:
+                return True
             if rows_raw == 0:
                 logger.info(f"[{batch_id}] no new data (streaming), skip")
                 self.batch_audit.record(batch_id, name, source, table, freq,
@@ -1694,6 +1919,8 @@ class ResidentCollector:
                     f"校验拒绝率超限或无可入库数据(streaming): rejected={rows_rejected}/{rows_raw} "
                     f"rate={reject_rate:.6%}, threshold={threshold:.6%}")
 
+            if scope is not None:
+                return True
             # 水位推进（全部片写完后一次）
             new_watermark = None
             if task.get("dataset_kind") == "snapshot":
@@ -1746,6 +1973,8 @@ class ResidentCollector:
             # 协作式停止：流式路径不记失败、不推进水位（水位推进在其后，未到达）
             raise
         except Exception as e:
+            if scope is not None:
+                scope.classify_error(e)
             logger.error(f"[{batch_id}] ❌ FAILED[streaming]: {e}", exc_info=True)
             logger.error("[%s] 写失败判别特征: %s",
                  batch_id, _assemble_write_failure_features(table, batch_id, e))
@@ -1762,13 +1991,13 @@ class ResidentCollector:
         → 不推进 source_watermark（passthrough 表不进入增量水位体系）。
         DuckDB 表名/列名 = QuestDB 原样（ts_code/trade_date 等保留）。
         """
+        scope = getattr(task, "full_scope", None)
         name = task.get("name", task.get("table"))
         table = task["table"]
         freq = task.get("freq", "daily")
-        mode = task.get("mode", "full_range")
-        if mode == "full_range":
-            start = task.get("start_date", "2018-01-01")
-            end = task.get("end_date") or datetime.now().strftime("%Y-%m-%d")
+        # Even an incremental host invocation fetches the original passthrough window.
+        if isinstance(task, self._FullRangeRun):
+            start, end = task.configured
         else:
             start = task.get("start_date", "2018-01-01")
             end = task.get("end_date") or datetime.now().strftime("%Y-%m-%d")
@@ -1778,6 +2007,12 @@ class ResidentCollector:
         try:
             raw_df, metadata = adapter.fetch_table(table, start, end, freq=freq, codes=codes)
             rows_raw = len(raw_df)
+            if scope is not None:
+                scope.receive(metadata)
+                scope.raw = rows_raw
+                if not rows_raw:
+                    return True  # only the outer verifier may classify a proven empty
+                scope.observe(raw_df)
             if rows_raw == 0:
                 logger.info(f"[{batch_id}] passthrough no data, skip")
                 self.batch_audit.record(batch_id, name, source, table, freq,
@@ -1789,7 +2024,10 @@ class ResidentCollector:
             # 独立于 stamp 通道（不走 aligner/validator upsert 与 QFQ 自检——快照类表专用）。
             # 写入通道契约：全管线 writer.write 仅此 passthrough 通道与 _stamp_and_write
             # （stamp 主通道）两处合法——禁止第三条裸 write 路径（tests/test_writer_channel_contract.py 锁定）。
-            written = self.writer.write(raw_df, table, batch_id, passthrough=True)
+            written = self.writer.write(raw_df, table, batch_id, passthrough=True,
+                                        **({"full_scope": scope} if scope is not None else {}))
+            if scope is not None:
+                return True  # data readback and audit precede final success
             rows_written = written if isinstance(written, int) else len(raw_df)
             # passthrough 表：不推进 source_watermark（全量覆盖语义，无增量水位）
             logger.info(f"[{batch_id}] ✅ passthrough raw={rows_raw} written={rows_written} "
@@ -1800,6 +2038,8 @@ class ResidentCollector:
                                     rows_new=rows_written, rows_updated=0)
             return True
         except Exception as e:
+            if scope is not None:
+                scope.classify_error(e)
             logger.error(f"[{batch_id}] ❌ PASSTHROUGH FAILED: {e}", exc_info=True)
             logger.error("[%s] 写失败判别特征: %s",
                  batch_id, _assemble_write_failure_features(table, batch_id, e))
@@ -2587,7 +2827,7 @@ class ResidentCollector:
 
     def run_once(self, task_name: Optional[str] = None,
                  mode: str = "incremental",
-                 quality_audit: str = "full"):
+                 quality_audit: str = "full", *, full_scope=None):
         """Run one task or all enabled tasks with explicit range semantics.
 
         Returns a dict result (W2-0.8 缺陷 D/E 修复):
@@ -2608,6 +2848,10 @@ class ResidentCollector:
               audit is run by staging Phase 6). A not-yet-loaded sibling target
               table must NOT cause a staged task to appear failed.
         """
+
+        if full_scope is not None:
+            # Only an explicit single-task request is admitted. No ambient CHECKPOINT.
+            return full_scope.run_once(self, task_name, mode, quality_audit)
 
         # T2.3（2026-11-08 P0 治本）：入口 CHECKPOINT —— 收敛上一进程遗留 WAL。
         # 逐入口一行（②审条件①）：once 入口必加（强杀遗留 WAL 在此收干净）。
@@ -3900,7 +4144,9 @@ class ResidentCollector:
                 raise                          # defer 必须上抛（不得被吞成普通写失败）
             except Exception:
                 pass                           # 检测自身失败绝不阻断正常写入
-        result = self.writer.write(df, table, batch_id)
+        scope = getattr(task, "full_scope", None)
+        result = self.writer.write(df, table, batch_id,
+                                   **({"full_scope": scope} if scope is not None else {}))
         if _probe is not None:
             _probe["sqlwrite"] = _probe.get("sqlwrite", 0.0) + (_tsp.perf_counter() - _t_seg)
         if table == "index_constituents" and df is not None and len(df) > 0:
