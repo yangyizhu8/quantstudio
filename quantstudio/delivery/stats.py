@@ -370,3 +370,623 @@ def reason_not_incremental(stats: List[Dict]) -> str:
     if missing:
         parts.append(f"MISSING {len(missing)} 张（有数据无水位，增量会退化为全历史重拉）：{missing[:5]}")
     return "；".join(parts)
+
+
+# SPEC-T3-OBS-001 — 只读诊断。旧交付统计和导出/复验口径原样保留。
+_SYNC_UNKNOWN = "UNKNOWN"
+_SYNC_NA = "NOT_APPLICABLE"
+_SYNC_FIELDS = ("profile", "source", "table", "freq", "generation", "cutover_id", "tz")
+
+
+def _sync_key(row):
+    """Do not borrow identities from another source, generation or task."""
+    return tuple(row.get(k) for k in _SYNC_FIELDS)
+
+
+def _sync_scope(tasks, policy):
+    """Reverse check each supplied watermark once, including non-active identities."""
+    from collections import defaultdict
+
+    exact, legacy = defaultdict(list), set()
+    grouped = defaultdict(list)
+    aliases = policy.get("aliases", {})
+    for task in tasks:
+        key = _sync_key(task)
+        exact[key].append(task)
+        legacy.add(key[:4])
+        table = task["table"]
+        grouped[aliases.get(table, table)].append(task)
+
+    inventory = policy.get("inventory") or {}
+    rows = inventory.get("rows") or ()
+    counts = {}
+    for row in rows:
+        key = _sync_key(row)
+        counts[key] = counts.get(key, 0) + 1
+    dispositions = []
+    for row in rows:
+        key = _sync_key(row)
+        matches = exact.get(key, ())
+        if not all(key[:4]) or key[-1] != "Asia/Shanghai":
+            status = "UNRESOLVED"
+        elif counts[key] != 1:
+            status = "CONFLICT"
+        elif not matches:
+            status = "ORPHAN"
+            if key[:4] in legacy:
+                status = (
+                    "OLD_GENERATION"
+                    if key[4] is not None
+                    and any(k[:4] == key[:4] and k[4] is not None and k[4] != key[4] for k in exact)
+                    else "UNRESOLVED"
+                )
+        elif not any(t.get("enabled", True) for t in matches):
+            status = "DISABLED_ONLY"
+        elif all(_sync_exempt(t, policy["tables"].get(t["table"], {})) for t in matches):
+            status = "EXEMPT"
+        else:
+            status = "MATCHED"
+        dispositions.append({"key": key, "status": status})
+    total = inventory.get("total", len(rows) if "rows" in inventory else None)
+    universe = set(policy.get("cloud_tables", ()))
+    by_source = []
+    for source in sorted(universe | grouped.keys()):
+        group = grouped[source]
+        enabled = [t for t in group if t.get("enabled", True)]
+        state = "ENABLED" if enabled else "DISABLED_ONLY" if group else "NO_DIRECT_TASK"
+        by_source.append(
+            {
+                "source_table": source,
+                "state": state,
+                "listed": source in universe if universe else None,
+                "targets": sorted({t["table"] for t in group}),
+                "tasks": [t["name"] for t in group],
+                "temporary_full": [t["name"] for t in group if t.get("mode") == "full_range"],
+            }
+        )
+    return {
+        "by_source": by_source,
+        "watermarks": dispositions,
+        "inventory_total": total,
+        "inventory_status": "ENUMERATED" if total == len(rows) and "rows" in inventory else "UNRESOLVED",
+    }
+
+
+def _sync_exempt(task, rule):
+    return (
+        task.get("passthrough") is True
+        or task.get("dataset_kind") == "snapshot"
+        or rule.get("watermark_applicable") is False
+    )
+
+
+def _sync_time(value, zone, unit=None):
+    """Retain date vs instant precision. Never infer the host timezone or epoch unit."""
+    from datetime import timedelta
+
+    if value is None:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        if len(value) == 10:
+            return date.fromisoformat(value)
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if type(value) is int and unit in ("s", "ms", "us"):
+        value = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            microseconds=value * {"s": 1000000, "ms": 1000, "us": 1}[unit]
+        )
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise ValueError("an observation requires a timezone")
+    return value.astimezone(zone)
+
+
+def _sync_upper(raw, session, is_minute, rule):
+    if not is_minute:
+        return raw, _SYNC_NA
+    if raw is None:
+        return None, _SYNC_UNKNOWN
+
+    def inside(t):
+        if not isinstance(t, datetime):
+            return False
+        hm = t.hour * 60 + t.minute
+        return (571 <= hm <= 690 or 781 <= hm <= 900) and not (t.second or t.microsecond)
+
+    outside = "OUTSIDE_SESSION_REVIEW" if not inside(raw) else "IN_SESSION"
+    if rule.get("regular_session_verified") is not True or not isinstance(raw, datetime):
+        return None, outside
+    if session is None and inside(raw):
+        session = raw
+    if session is not None and (
+        not inside(session)
+        or session.date() != raw.date()
+        or session > raw
+        or (inside(raw) and session != raw)
+    ):
+        return None, "INCONSISTENT_SESSION"
+    return session, outside
+
+
+def _sync_freshness(upper, rule, calendar, now):
+    """The publication map is explicit: day -> approved due instant (includes lag)."""
+    if rule.get("daily_expected") is False:
+        return None, _SYNC_NA, None
+    unknown = (None, _SYNC_UNKNOWN, None)
+    if (
+        not isinstance(calendar, dict)
+        or calendar.get("trusted") is not True
+        or calendar.get("exchange") != "SSE"
+        or not calendar.get("version")
+        or not rule.get("publication_version")
+        or not rule.get("publication")
+    ):
+        return unknown
+    try:
+        start = date.fromisoformat(calendar["start"])
+        end = date.fromisoformat(calendar["end"])
+        days = [date.fromisoformat(x) for x in calendar["open_days"]]
+        if not (
+            start <= now.date() <= end
+            and days
+            and days == sorted(set(days))
+            and start <= days[0] <= days[-1] <= end
+        ):
+            return unknown
+        pairs = [
+            (d, _sync_time(rule["publication"][d.isoformat()], now.tzinfo))
+            for d in days
+            if d <= now.date()
+        ]
+        if any(not isinstance(t, datetime) or t.date() < d for d, t in pairs):
+            return unknown
+        if any(a[1] > b[1] for a, b in zip(pairs, pairs[1:])):
+            return unknown
+        due = max((d for d, t in pairs if t <= now), default=None)
+        if due is None:
+            return unknown
+        local = upper.date() if isinstance(upper, datetime) else upper
+        if local is None or local not in days or local > due:
+            return due.isoformat(), _SYNC_UNKNOWN, None
+        delta = sum(local < d <= due for d in days)
+        return due.isoformat(), ("LATE" if delta else "CURRENT"), delta
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return unknown
+
+
+def _sync_coverage(facts, rule, empty_status, calendar):
+    """Only compare keys that belong to the same independently attested scope."""
+    if facts.get("unresolved_ranges") or facts.get("revision_pending"):
+        return "GAP" if facts.get("unresolved_ranges") else _SYNC_UNKNOWN, None
+    if empty_status in ("EMPTY_UNVERIFIED", "FAILED"):
+        return _SYNC_UNKNOWN, None
+    if rule.get("coverage_applicable") is False:
+        return _SYNC_NA, None
+    if (
+        facts.get("keys_verified") is not True
+        or facts.get("truncated") is not False
+        or not facts.get("scope_id")
+        or facts.get("expected_scope_id") != facts["scope_id"]
+    ):
+        return _SYNC_UNKNOWN, None
+    if rule.get("requires_universe") and not (
+        isinstance(calendar, dict)
+        and calendar.get("trusted") is True
+        and calendar.get("exchange") == "SSE"
+        and calendar.get("version")
+        and facts.get("eligibility_verified") is True
+        and facts.get("suspensions_verified") is True
+    ):
+        return _SYNC_UNKNOWN, None
+    try:
+        expected, observed = facts["expected_keys"], facts["actual_keys"]
+        if empty_status == "VERIFIED_EMPTY":
+            if facts.get("window_proven_empty") is True and expected == [] and observed == []:
+                return "COMPLETE", 0
+            return _SYNC_UNKNOWN, None
+        if not isinstance(expected, (list, tuple)) or not isinstance(observed, (list, tuple)):
+            return _SYNC_UNKNOWN, None
+        if not expected or any(
+            not isinstance(k, (tuple, list)) or not k or None in k
+            for group in (expected, observed)
+            for k in group
+        ):
+            return _SYNC_UNKNOWN, None
+        wanted, got = set(map(tuple, expected)), set(map(tuple, observed))
+        if len(wanted) != len(expected):
+            return _SYNC_UNKNOWN, None
+        missing = len(wanted - got)
+        return ("GAP" if wanted != got or len(got) != len(observed) else "COMPLETE"), missing
+    except (KeyError, TypeError):
+        return _SYNC_UNKNOWN, None
+
+
+def _sync_empty(f):
+    if f.get("result") == "failed":
+        return "FAILED"
+    if f.get("result") != "empty":
+        return _SYNC_NA
+    if (
+        f.get("transport_ok") is True
+        and f.get("independent_empty") is True
+        and f.get("scope_id")
+        and f.get("expected_scope_id") == f["scope_id"]
+        and f.get("truncated") is False
+    ):
+        return "VERIFIED_EMPTY"
+    return "EMPTY_UNVERIFIED"
+
+
+def _sync_record(task):
+    return dict(
+        task=task["name"],
+        key=_sync_key(task),
+        business_basis=_SYNC_UNKNOWN,
+        identity=None,
+        observed_at=None,
+        evidence_age_s=None,
+        evidence_state=_SYNC_UNKNOWN,
+        db_max_raw=None,
+        session_max=None,
+        outside_session=_SYNC_UNKNOWN,
+        committed_watermark=None,
+        comparison=_SYNC_UNKNOWN,
+        cloud_latest=None,
+        cloud_comparison=_SYNC_UNKNOWN,
+        expected_completed_day=None,
+        freshness=_SYNC_UNKNOWN,
+        lag_trading_days=None,
+        quality_gate=_SYNC_UNKNOWN,
+        audit_complete=None,
+        coverage=_SYNC_UNKNOWN,
+        missing_keys=None,
+        empty_status=_SYNC_UNKNOWN,
+        snapshot_success=None,
+        verified_ranges=None,
+        unresolved_ranges=None,
+        health=_SYNC_UNKNOWN,
+        reason_codes=[],
+    )
+
+
+def _sync_diagnose_one(task, f, policy, now):
+    r = _sync_record(task)
+    why = r["reason_codes"]
+    rule = policy["tables"][task["table"]]
+    if (
+        tuple(f.get("key") or ()) != r["key"]
+        or not f.get("evidence_id")
+        or f.get("scope_verified") is not True
+    ):
+        why.append("UNBOUND")
+        return r
+    if not f.get("version_before") or not f.get("version_after"):
+        why.append("UNBOUND_VERSION")
+        return r
+    if (
+        f.get("stable") is not True
+        or f.get("version_before") != f.get("version_after")
+        or (f.get("expected_run_id") is not None and f["expected_run_id"] != f.get("run_id"))
+    ):
+        why.append("DRIFT")
+        return r
+    zone = now.tzinfo
+    try:
+        observed = _sync_time(f.get("observed_at"), zone)
+        age = (now - observed).total_seconds()
+    except (ValueError, TypeError, OverflowError):
+        why.append("UNBOUND_TIME")
+        return r
+    if age < 0:
+        why.append("FUTURE_EVIDENCE")
+        return r
+    r.update(
+        identity=(
+            f.get("run_id"),
+            r["key"],
+            f.get("watermark_updated_at"),
+            f.get("last_run_id"),
+            f["evidence_id"],
+            f.get("evidence_updated_at"),
+            f.get("file_mtime"),
+            f.get("version_before"),
+        ),
+        observed_at=observed.isoformat(),
+        evidence_age_s=age,
+        evidence_state="CURRENT" if age <= policy["max_age_s"] else "STALE",
+    )
+    if r["evidence_state"] != "CURRENT":
+        why.append("STALE_EVIDENCE")
+    for name in (
+        "verified_ranges",
+        "unresolved_ranges",
+        "last_attempt",
+        "batch_id",
+        "cycle_id",
+        "candidate",
+        "source_revision",
+        "report_period",
+        "announced_at",
+        "revised_at",
+        "revision_pending",
+        "event_keys",
+        "stop_reason",
+        "hold_reason",
+        "audit_complete",
+    ):
+        r[name] = f.get(name)
+    # A snapshot's completion date is not the business date of its contents.
+    if task.get("dataset_kind") == "snapshot":
+        r["snapshot_success"] = f.get("snapshot_success")
+    if r["audit_complete"] is not None and (not f.get("run_id") or f.get("audit_run_id") != f["run_id"]):
+        r["audit_complete"] = None
+        why.append("AUDIT_RUN_MISMATCH")
+    if r["audit_complete"] is not True:
+        why.append("AUDIT_INCOMPLETE")
+    basis = rule.get("basis")
+    if basis and ("table_map" in policy or "time_keys" in policy):
+        declared, _ = resolve_basis(
+            task["table"], policy.get("table_map", {}), policy.get("time_keys", {})
+        )
+        if declared != UNKNOWN_BASIS and declared != basis:
+            why.append("BASIS_CONFLICT")
+            basis = None
+    if basis:
+        r["business_basis"] = basis
+    elif rule.get("time_applicable") is False:
+        r["business_basis"] = _SYNC_NA
+    else:
+        why.append("UNKNOWN_BASIS")
+    minute = task["freq"] == "1min"
+    exempt = _sync_exempt(task, rule)
+
+    def parse(name):
+        try:
+            value = _sync_time(f.get(name), zone, rule.get(name + "_unit"))
+            if minute and value is not None and not isinstance(value, datetime):
+                raise ValueError("minute precision required")
+            return value
+        except (TypeError, ValueError, OverflowError):
+            why.append("INVALID_VALUE")
+            return None
+
+    raw = parse("db_max") if basis else None
+    session = parse("session_max") if minute and basis else None
+    upper, outside = _sync_upper(raw, session, minute, rule)
+    r["db_max_raw"] = raw.isoformat() if raw else None
+    r["session_max"] = upper.isoformat() if upper else None
+    r["outside_session"] = outside
+    if minute and not rule.get("regular_session_verified"):
+        why.append("SESSION_UNVERIFIED")
+    if minute and outside != "IN_SESSION":
+        why.append(outside if outside != _SYNC_UNKNOWN else "UNKNOWN_SESSION")
+    r["empty_status"] = _sync_empty(f)
+    r["publication_version"] = rule.get("publication_version")
+    r["calendar_version"] = (policy.get("calendar") or {}).get("version")
+    r["scope_id"] = f.get("scope_id")
+    r["cloud_version"] = f.get("cloud_version")
+    r["evidence_id"] = f["evidence_id"]
+    if r["empty_status"] in ("FAILED", "EMPTY_UNVERIFIED"):
+        why.append(r["empty_status"])
+
+    # Absence must be attested separately from an unavailable or corrupt read.
+    wm = None
+    if exempt:
+        r["comparison"] = _SYNC_NA
+    elif f.get("watermark_error"):
+        why.append("READ_ERROR")
+    elif not basis:
+        # A missing date basis says nothing about whether a progress row is required.
+        pass
+    elif f.get("watermark_count") == 0 and f.get("watermark") is None:
+        if f.get("has_data") is True:
+            r["comparison"] = "MISSING"
+        elif f.get("has_data") is False and raw is None:
+            r["comparison"] = "EMPTY"
+    elif f.get("watermark_count") == 1:
+        wm = parse("watermark")
+        r["committed_watermark"] = wm.isoformat() if wm else None
+        if upper is not None and type(wm) is type(upper):
+            r["comparison"] = "EQUAL" if wm == upper else "AHEAD" if wm > upper else "BEHIND"
+    else:
+        why.append("WATERMARK_UNRESOLVED")
+    if not exempt and r["comparison"] != "EQUAL":
+        why.append("WATERMARK_" + r["comparison"])
+
+    expected, fresh, lag = _sync_freshness(upper, rule, policy.get("calendar"), now)
+    r.update(expected_completed_day=expected, freshness=fresh, lag_trading_days=lag)
+    if fresh not in ("CURRENT", _SYNC_NA):
+        why.append("FRESHNESS_" + fresh)
+    if f.get("cloud_comparable") is True and basis and f.get("cloud_version"):
+        cloud = parse("cloud_latest")
+        r["cloud_latest"] = cloud.isoformat() if cloud else None
+        if upper is not None and type(upper) is type(cloud):
+            r["cloud_comparison"] = "EQUAL" if cloud == upper else "NEWER" if cloud > upper else "OLDER"
+    if r["cloud_comparison"] != "EQUAL" and rule.get("cloud_applicable", True):
+        why.append("CLOUD_" + r["cloud_comparison"])
+    r["coverage"], r["missing_keys"] = _sync_coverage(f, rule, r["empty_status"], policy.get("calendar"))
+    if r["coverage"] not in ("COMPLETE", _SYNC_NA):
+        why.append("COVERAGE_" + r["coverage"])
+    if rule.get("coordinated") or f.get("gate") is not None:
+        if f.get("cycle_id") and f.get("gate_cycle_id") == f["cycle_id"]:
+            if f.get("gate") in ("HELD", "DEFERRED", "PASSED"):
+                r["quality_gate"] = f["gate"]
+        if r["quality_gate"] != "PASSED":
+            why.append("GATE_" + r["quality_gate"])
+    else:
+        r["quality_gate"] = _SYNC_NA
+    if f.get("result") not in ("success", "empty", "failed"):
+        why.append("UNKNOWN_RESULT")
+    if f.get("has_data") is False and raw is not None:
+        why.append("INCONSISTENT_PRESENCE")
+    if r["comparison"] == "EQUAL" and f.get("has_data") is not True:
+        why.append("PRESENCE_UNKNOWN")
+    if task.get("dataset_kind") == "snapshot" and not r["snapshot_success"]:
+        why.append("SNAPSHOT_UNVERIFIED")
+    if r["evidence_state"] == "STALE" or "INVALID_VALUE" in why:
+        # Preserve the dated observations, but don't let them stand as a current verdict.
+        r["health"] = _SYNC_UNKNOWN
+    elif not why:
+        r["health"] = "OK"
+    elif (
+        fresh == "LATE"
+        or r["coverage"] == "GAP"
+        or r["empty_status"] == "FAILED"
+        or r["comparison"] in ("MISSING", "BEHIND", "AHEAD")
+        or r["quality_gate"] in ("HELD", "DEFERRED")
+        or r["cloud_comparison"] in ("NEWER", "OLDER")
+    ):
+        r["health"] = "ATTENTION"
+    return r
+
+
+def diagnose_sync(tasks, *, read_facts, as_of, policy, budget):
+    """SPEC-T3-OBS-001: diagnose a batch without opening data sources or publishing state.
+
+    tasks: named projections with profile/source/table/freq/generation/cutover_id/tz.
+    policy: tables keyed by allowed target name (basis, daily_expected, publication
+    instants, applicability), max_age_s, optional calendar, aliases, cloud_tables,
+    and a pre-fetched inventory (rows, total) for reverse reconciliation.
+
+    read_facts is a mapping keyed by the seven-part tuple above, or a synchronous
+    reader(key, *, deadline_ns, byte_limit) declaring supports_limits=True.
+    Reader budgets are cooperative; the function does not preempt arbitrary Python
+    code or meter construction of pre-fetched task and inventory projections. A
+    reader must enforce both limits, return bytes_read and own cancellation and
+    cross-call in-flight exclusion. TimeoutError.cancel_confirmed defaults false.
+    No worker is created here. Bound facts include key, evidence_id, observed_at,
+    stable, matching version_before/version_after, scope_verified and per-axis
+    observations. Key sets must be independently verified, complete projections
+    of the same business window, excluding separately reported outside-session
+    points; unverified or truncated sets cannot prove completeness. Audit results must be bound to the corresponding run_id. All instants are aware or
+    integer epochs with an explicit <field>_unit; dates have day precision only.
+
+    budget: positive timeout_s, read_timeout_s, max_requests and max_bytes.
+    Returned reads count attempts including failures. Mapping bytes are the
+    encoded injected payload, not physical I/O. No missing fact implies success.
+    """
+    from collections.abc import Mapping
+    from math import isfinite
+    from time import monotonic_ns
+    from zoneinfo import ZoneInfo
+
+    def positive(x):
+        return (type(x) is int and x > 0) or (type(x) is float and x > 0 and isfinite(x))
+
+    def duration_ns(x):
+        n, d = x.as_integer_ratio()
+        return n * 1_000_000_000 // d
+
+    zone = ZoneInfo("Asia/Shanghai")
+    now = _sync_time(as_of, zone)
+    if not isinstance(now, datetime):
+        raise ValueError("as_of requires a timezone-aware timestamp")
+    if (
+        not all(positive(budget.get(k)) for k in ("timeout_s", "read_timeout_s"))
+        or not all(type(budget.get(k)) is int and budget[k] > 0 for k in ("max_bytes", "max_requests"))
+        or not positive(policy.get("max_age_s"))
+    ):
+        raise ValueError("invalid diagnostic budget or evidence age")
+    start = monotonic_ns()
+    deadline = start + duration_ns(budget["timeout_s"])
+    per_read = duration_ns(budget["read_timeout_s"])
+    if per_read == 0 or deadline == start:
+        raise ValueError("timeout below one nanosecond")
+    tasks = list(tasks)
+    scope = _sync_scope(tasks, policy)
+    injected = isinstance(read_facts, Mapping)
+    stats = dict(
+        attempts=0,
+        bytes_read=0,
+        bytes_complete=True,
+        limits=dict(budget),
+        stopped=None,
+        byte_basis="injected_json" if injected else "reader_reported",
+        cancel_confirmed=None,
+        unvisited=0,
+    )
+    result = []
+    for task in tasks:
+        r = _sync_record(task)
+        result.append(r)
+        key = r["key"]
+        if not task.get("enabled", True):
+            r["reason_codes"].append("DISABLED")
+            continue
+        if not all(key[:4]) or key[-1] != "Asia/Shanghai" or task["table"] not in policy["tables"]:
+            r["reason_codes"].append("UNBOUND")
+            continue
+        rule = policy["tables"][task["table"]]
+        if rule.get("generation_required") and (not key[4] or not key[5]):
+            r["reason_codes"].append("UNBOUND_GENERATION")
+            continue
+        left = budget["max_bytes"] - stats["bytes_read"]
+        current = monotonic_ns()
+        if stats["stopped"] is None:
+            if current >= deadline:
+                stats["stopped"] = "TIMEOUT"
+            elif left <= 0 or stats["attempts"] >= budget["max_requests"]:
+                stats["stopped"] = "BUDGET_EXCEEDED"
+            elif not injected:
+                if not callable(read_facts) or getattr(read_facts, "supports_limits", False) is not True:
+                    stats["stopped"] = "UNAVAILABLE"
+                elif getattr(read_facts, "in_flight", False):
+                    stats["stopped"] = "IN_FLIGHT_UNKNOWN"
+        if stats["stopped"]:
+            r["reason_codes"].append(stats["stopped"])
+            stats["unvisited"] += 1
+            continue
+
+        stop_at = min(deadline, current + per_read)
+        stats["attempts"] += 1
+        try:
+            if injected:
+                facts = read_facts.get(key)
+                size = len(json.dumps(facts, ensure_ascii=False, default=str).encode("utf8"))
+            else:
+                facts = read_facts(key, deadline_ns=stop_at, byte_limit=left)
+                size = facts.get("bytes_read") if isinstance(facts, Mapping) else None
+            if type(size) is not int or size < 0:
+                stats["bytes_complete"] = False
+                stats["stopped"] = "UNAVAILABLE"
+            else:
+                stats["bytes_read"] += size
+                if size > left:
+                    stats["stopped"] = "BUDGET_EXCEEDED"
+            if getattr(read_facts, "in_flight", False):
+                stats["stopped"] = "IN_FLIGHT_UNKNOWN"
+                stats["cancel_confirmed"] = False
+            elif monotonic_ns() >= stop_at:
+                stats["stopped"] = "TIMEOUT"
+                stats["cancel_confirmed"] = True
+            if stats["stopped"]:
+                r["reason_codes"].append(stats["stopped"])
+            elif not isinstance(facts, Mapping):
+                r["reason_codes"].append("UNAVAILABLE")
+            else:
+                result[-1] = _sync_diagnose_one(task, facts, policy, now)
+        except TimeoutError as exc:
+            stats["bytes_complete"] = False
+            stats["cancel_confirmed"] = getattr(exc, "cancel_confirmed", False) is True
+            stats["stopped"] = "TIMEOUT"
+            r["reason_codes"].append("TIMEOUT")
+        except (ConnectionError, PermissionError, BlockingIOError):
+            stats["bytes_complete"] = False
+            stats["stopped"] = "UNAVAILABLE"
+            r["reason_codes"].append("UNAVAILABLE")
+        except Exception:
+            # A failed read can have an unknown cost. Stop before charging more.
+            stats["bytes_complete"] = False
+            stats["stopped"] = "READ_ERROR"
+            r["reason_codes"].append("READ_ERROR")
+        if monotonic_ns() >= deadline and not stats["stopped"]:
+            stats["stopped"] = "TIMEOUT"
+            result[-1] = r = _sync_record(task)
+            r["reason_codes"].append("TIMEOUT")
+        if stats["cancel_confirmed"] is False and "IN_FLIGHT_UNKNOWN" not in r["reason_codes"]:
+            r["reason_codes"].append("IN_FLIGHT_UNKNOWN")
+    stats["elapsed_ns"] = monotonic_ns() - start
+    stats["measured_bytes"] = stats["bytes_read"]
+    if not stats["bytes_complete"]:
+        stats["bytes_read"] = None
+    return {"items": result, "scope": scope, "reads": stats}
