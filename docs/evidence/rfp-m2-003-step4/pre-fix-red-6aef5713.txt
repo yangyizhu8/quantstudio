@@ -1,0 +1,10 @@
+BASE_COMMIT=6aef5713687e376413455138204cf37ead7cb3a3
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-003-s4-l1-wt\quantstudio\__init__.py
+EXISTS_INVENTORY=False
+EXISTS_CHECKER=False
+EXISTS_TEST=False
+PYTEST_EXIT_CODE=4
+
+no tests ran in 0.00s
+ERROR: file or directory not found: tests/test_m2_s2_three_end_behavior_parity.py
+

@@ -1,0 +1,2483 @@
+diff --git a/config/three_end_parity_inventory.json b/config/three_end_parity_inventory.json
+new file mode 100644
+index 00000000..db4dac9a
+--- /dev/null
++++ b/config/three_end_parity_inventory.json
+@@ -0,0 +1,678 @@
++{
++  "schema_version": "1.0",
++  "meta": {
++    "spec_ref": "spec §6.1 / §6.2 v1.0",
++    "design_doc": "docs/m2-s2-three-end-parity-inventory-and-tests-design.md",
++    "base_commit": "6aef5713687e376413455138204cf37ead7cb3a3",
++    "proposal_id": "RFP-M2-003",
++    "task_id": "M2-S2",
++    "iron_rule_20_disclaimer": "本清单仅覆盖 Python 侧 CLI / PyQt GUI / Web 后端与前端页面，不含 Python↔Rust 语义对齐或任何 .rs 文件；项目铁律 20 处于保温状态，M2-S2 不承担铁律 20 落地义务。",
++    "tier_definitions": {
++      "A": "强一致核心域：静态抽取全覆盖，并按 spec §6.2 具备 >=3 条防同源行为级 Parity 测试（表 6.1 保护域经 known_gaps 显式登记豁免与触发条件）。",
++      "B": "建账不补域：全量登记 C/P/W 入口与已知差异（如 Web /export 仅 K 线导出、W3 仅只读观测不代写），不强求补齐缺失端或越界改造。",
++      "C": "缺陷建账域：仅如实登记历史失效或幽灵入口（如 quantstudio-run），不越权改动 pyproject.toml。"
++    }
++  },
++  "domains": [
++    {
++      "domain_id": "w1_qmt_convert_deploy",
++      "title": "W1 QMT 策略转换与部署",
++      "tier": "A",
++      "kernel_anchors": [
++        "quantstudio/strategy_compiler/orchestrator.py",
++        "quantstudio/strategy_compiler/validators/qmt_validator.py"
++      ],
++      "cli_scripts": [
++        "qs-compile"
++      ],
++      "cli_subcommands": [
++        "qs-compile:package",
++        "qs-compile:import",
++        "qs-compile:deploy"
++      ],
++      "cli_modules": [],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/qmt_export_tab.py"
++      ],
++      "gui_helpers": [],
++      "web_api_modules": [
++        "quantstudio/web/api/convert.py",
++        "quantstudio/web/api/deploy.py"
++      ],
++      "web_routes": [
++        "GET /api/converts/qmt/strategies",
++        "POST /api/converts/qmt",
++        "GET /api/converts/qmt/{job_id}",
++        "POST /api/converts/qmt/{job_id}/cancel",
++        "GET /api/deploys/qmt/target",
++        "GET /api/deploys/qmt/products",
++        "POST /api/deploys/qmt",
++        "GET /api/deploys/qmt/{job_id}",
++        "POST /api/deploys/qmt/{job_id}/cancel"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/qmt_svc.py",
++        "quantstudio/web/services/qmt_common.py"
++      ],
++      "web_job_modules": [
++        "quantstudio/web/jobs/qmt_convert_child.py",
++        "quantstudio/web/jobs/qmt_deploy_child.py"
++      ],
++      "webapp_pages": [
++        "webapp/src/pages/ConvertPage.vue",
++        "webapp/src/pages/DeployPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "VALID_PROFILES",
++        "_PROFILE_TEMPLATE_MAP"
++      ],
++      "security_gates": [
++        "web_token_auth",
++        "confirm_level_l2_qmt_deploy",
++        "qmt_gbk_fail_closed"
++      ],
++      "behavior_test_refs": [],
++      "known_gaps": [
++        "W1_CONVERT_BEHAVIOR_EXEMPT"
++      ]
++    },
++    {
++      "domain_id": "w5_ptrade_convert",
++      "title": "W5 PTrade 回测策略转换",
++      "tier": "A",
++      "kernel_anchors": [
++        "quantstudio/strategy_compiler/orchestrator.py",
++        "quantstudio/strategy_compiler/source_import.py"
++      ],
++      "cli_scripts": [
++        "qs-compile"
++      ],
++      "cli_subcommands": [
++        "qs-compile:package",
++        "qs-compile:import"
++      ],
++      "cli_modules": [],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/ptrade_export_tab.py"
++      ],
++      "gui_helpers": [],
++      "web_api_modules": [
++        "quantstudio/web/api/ptrade_convert.py"
++      ],
++      "web_routes": [
++        "GET /api/converts/ptrade/strategies",
++        "POST /api/converts/ptrade",
++        "GET /api/converts/ptrade/{job_id}",
++        "POST /api/converts/ptrade/{job_id}/cancel"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/ptrade_convert_svc.py"
++      ],
++      "web_job_modules": [
++        "quantstudio/web/jobs/ptrade_convert_child.py"
++      ],
++      "webapp_pages": [
++        "webapp/src/pages/ConvertPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "VALID_PROFILES",
++        "_PROFILE_TEMPLATE_MAP"
++      ],
++      "security_gates": [
++        "web_token_auth",
++        "production_readonly_guard"
++      ],
++      "behavior_test_refs": [],
++      "known_gaps": [
++        "W5_CONVERT_BEHAVIOR_EXEMPT"
++      ]
++    },
++    {
++      "domain_id": "w2_ptrade_deploy",
++      "title": "W2 PTrade 模拟盘/实盘部署、交接安全门与人工检查解除",
++      "tier": "A",
++      "kernel_anchors": [
++        "quantstudio/ptrade_deploy/runner.py",
++        "quantstudio/ptrade_deploy/handoff_manifest.py",
++        "quantstudio/ptrade_deploy/manual_resolve.py"
++      ],
++      "cli_scripts": [
++        "qs-compile"
++      ],
++      "cli_subcommands": [
++        "qs-compile:deploy"
++      ],
++      "cli_modules": [
++        "quantstudio/ptrade_deploy/resolve_cli.py"
++      ],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/deploy_tab.py"
++      ],
++      "gui_helpers": [],
++      "web_api_modules": [
++        "quantstudio/web/api/ptrade_deploy.py"
++      ],
++      "web_routes": [
++        "GET /api/deploys/ptrade/products",
++        "POST /api/deploys/ptrade",
++        "GET /api/deploys/ptrade/{job_id}",
++        "POST /api/deploys/ptrade/{job_id}/resolve",
++        "POST /api/deploys/ptrade/{job_id}/cancel"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/ptrade_deploy_svc.py"
++      ],
++      "web_job_modules": [
++        "quantstudio/web/jobs/ptrade_deploy_child.py"
++      ],
++      "webapp_pages": [
++        "webapp/src/pages/DeployPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "PROFILES",
++        "ALLOWED_VERDICTS",
++        "BLOCKED_VERDICTS",
++        "ALLOWED_DB_FALLBACK_REASONS",
++        "PathMode",
++        "ConfirmLevel",
++        "JobState",
++        "ERROR_MAP"
++      ],
++      "security_gates": [
++        "runner.default_policy",
++        "x_confirm_and_l2_ack_three_keys",
++        "manual_resolve_snapshot_cas",
++        "handoff_manifest_gate"
++      ],
++      "behavior_test_refs": [
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_valid_artifact_three_end_sha_parity",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_outside_source_root_blocked_three_end",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_invalid_keep_versions_blocked_three_end",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_handoff_unknown_verdict_blocked_three_end",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_valid_snapshot_parity",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_snapshot_mismatch_conflict_parity",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_missing_confirm_or_basis_rejected_parity",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d4_error_map_three_end_status_consistency",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d4_confirm_gate_require_web_and_cli_parity"
++      ],
++      "known_gaps": [
++        "OI-03",
++        "OI-08"
++      ]
++    },
++    {
++      "domain_id": "delivery_verify_and_bundle",
++      "title": "数据交付与只读校验（Web 严格 verify-only，防 R1-2 混淆）",
++      "tier": "A",
++      "kernel_anchors": [
++        "quantstudio/delivery/verify.py",
++        "quantstudio/delivery/export_kernel.py",
++        "quantstudio/delivery/import_kernel.py"
++      ],
++      "cli_scripts": [
++        "qs-deliver"
++      ],
++      "cli_subcommands": [
++        "qs-deliver:cutover-diag",
++        "qs-deliver:cutover-rehost",
++        "qs-deliver:export",
++        "qs-deliver:import",
++        "qs-deliver:recover",
++        "qs-deliver:set",
++        "qs-deliver:status",
++        "qs-deliver:unlock",
++        "qs-deliver:verify"
++      ],
++      "cli_modules": [],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/delivery_tab.py"
++      ],
++      "gui_helpers": [],
++      "web_api_modules": [
++        "quantstudio/web/api/delivery.py"
++      ],
++      "web_routes": [
++        "GET /api/deliveries/info",
++        "POST /api/deliveries/verify",
++        "GET /api/deliveries/{job_id}",
++        "GET /api/deliveries/{job_id}/report",
++        "GET /api/deliveries/{job_id}/report/download",
++        "POST /api/deliveries/{job_id}/cancel"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/delivery_svc.py"
++      ],
++      "web_job_modules": [
++        "quantstudio/web/jobs/delivery_child.py"
++      ],
++      "webapp_pages": [
++        "webapp/src/pages/DeliveryPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "JobState",
++        "ReportStatus",
++        "ERROR_MAP"
++      ],
++      "security_gates": [
++        "delivery_verify_only_web_fence",
++        "sqlite_ro_immutable_uri",
++        "confirm_level_l3_cli_import"
++      ],
++      "behavior_test_refs": [
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_verify_valid_bundle_three_end_pass",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_verify_tampered_hash_three_end_fail",
++        "tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_web_verify_only_no_side_effect"
++      ],
++      "known_gaps": [
++        "R1-2",
++        "OI-04",
++        "OI-11",
++        "OI-24"
++      ]
++    },
++    {
++      "domain_id": "kline_export_and_ops",
++      "title": "本地回测、K 线数据非交付导出、数据浏览、质量巡检、隔离区与基础运维面",
++      "tier": "B",
++      "kernel_anchors": [
++        "quantstudio/backtest/backtest_engine.py",
++        "quantstudio/pipeline/quality_audit.py",
++        "quantstudio/pipeline/quarantine.py"
++      ],
++      "cli_scripts": [],
++      "cli_subcommands": [],
++      "cli_modules": [],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/backtest_tab.py",
++        "quantstudio/gui/tabs/browser_tab.py",
++        "quantstudio/gui/tabs/config_editor_tab.py",
++        "quantstudio/gui/tabs/export_tab.py",
++        "quantstudio/gui/tabs/quality_tab.py",
++        "quantstudio/gui/tabs/quarantine_tab.py",
++        "quantstudio/gui/tabs/source_tab.py"
++      ],
++      "gui_helpers": [],
++      "web_api_modules": [
++        "quantstudio/web/api/backtest.py",
++        "quantstudio/web/api/browser.py",
++        "quantstudio/web/api/config_edit.py",
++        "quantstudio/web/api/exports.py",
++        "quantstudio/web/api/health.py",
++        "quantstudio/web/api/logs.py",
++        "quantstudio/web/api/quality.py",
++        "quantstudio/web/api/quarantine.py"
++      ],
++      "web_routes": [
++        "GET /api/backtests/strategies",
++        "POST /api/backtests",
++        "GET /api/backtests/{job_id}",
++        "GET /api/backtests/{job_id}/data",
++        "GET /api/backtests/{job_id}/kline",
++        "GET /api/backtests/{job_id}/download/{name:path}",
++        "POST /api/backtests/{job_id}/cancel",
++        "GET /api/browser/tables",
++        "POST /api/browser/query",
++        "GET /api/config/{name}",
++        "POST /api/config/{name}",
++        "POST /api/config/{name}/rollback",
++        "POST /api/exports",
++        "GET /api/exports/{job_id}",
++        "GET /api/exports/{job_id}/download/{name:path}",
++        "POST /api/exports/{job_id}/cancel",
++        "GET /api/healthz",
++        "POST /api/auth/ticket",
++        "GET /api/events",
++        "GET /api/jobs/{job_id}/events",
++        "GET /api/logs/stream",
++        "POST /api/quality/audit",
++        "GET /api/quality/audit/{job_id}",
++        "POST /api/quality/checks",
++        "GET /api/quality/checks/{job_id}",
++        "GET /api/quarantine/stats",
++        "GET /api/quarantine/records",
++        "POST /api/quarantine/status",
++        "POST /api/quarantine/status/rollback"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/backtest_svc.py",
++        "quantstudio/web/services/browser_svc.py",
++        "quantstudio/web/services/export_svc.py",
++        "quantstudio/web/services/quality_checks.py",
++        "quantstudio/web/services/quarantine_svc.py",
++        "quantstudio/web/services/quarantine_write_svc.py"
++      ],
++      "web_job_modules": [
++        "quantstudio/web/jobs/audit_child.py",
++        "quantstudio/web/jobs/backtest_child.py",
++        "quantstudio/web/jobs/checks_child.py",
++        "quantstudio/web/jobs/export_child.py"
++      ],
++      "webapp_pages": [
++        "webapp/src/pages/BacktestPage.vue",
++        "webapp/src/pages/BrowserPage.vue",
++        "webapp/src/pages/ConfigPage.vue",
++        "webapp/src/pages/ExportPage.vue",
++        "webapp/src/pages/KlinePage.vue",
++        "webapp/src/pages/QualityPage.vue",
++        "webapp/src/pages/QuarantinePage.vue",
++        "webapp/src/pages/ResultPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "JobState",
++        "ERROR_MAP"
++      ],
++      "security_gates": [
++        "web_token_auth",
++        "sse_ticket_allowlist",
++        "production_readonly_guard"
++      ],
++      "behavior_test_refs": [],
++      "known_gaps": [
++        "R1-2"
++      ]
++    },
++    {
++      "domain_id": "w3_watermark_and_tasks",
++      "title": "W3 水位线只读接口与任务观测面（严禁代写 W3 逻辑，联验归口卡 08）",
++      "tier": "B",
++      "kernel_anchors": [
++        "quantstudio/delivery/stats.py",
++        "quantstudio/pipeline/daemon.py"
++      ],
++      "cli_scripts": [
++        "quantstudio-daemon"
++      ],
++      "cli_subcommands": [],
++      "cli_modules": [],
++      "pyqt_tabs": [
++        "quantstudio/gui/tabs/task_tab.py"
++      ],
++      "gui_helpers": [
++        "quantstudio/gui/db_helper.py"
++      ],
++      "web_api_modules": [
++        "quantstudio/web/api/daemon.py",
++        "quantstudio/web/api/tasks.py"
++      ],
++      "web_routes": [
++        "GET /api/daemon/status",
++        "POST /api/daemon/start",
++        "POST /api/daemon/stop",
++        "POST /api/daemon/once",
++        "GET /api/tasks",
++        "POST /api/tasks/{name}/run",
++        "GET /api/tasks/jobs/{job_id}",
++        "POST /api/tasks/jobs/{job_id}/cancel",
++        "POST /api/tasks/jobs/{job_id}/confirm"
++      ],
++      "web_service_modules": [
++        "quantstudio/web/services/daemon_svc.py",
++        "quantstudio/web/services/tasks_svc.py"
++      ],
++      "web_job_modules": [],
++      "webapp_pages": [
++        "webapp/src/pages/TasksPage.vue"
++      ],
++      "shared_enums_and_params": [
++        "JobState",
++        "ERROR_MAP"
++      ],
++      "security_gates": [
++        "w3_readonly_diagnose_sync_contract",
++        "web_token_auth"
++      ],
++      "behavior_test_refs": [],
++      "known_gaps": []
++    },
++    {
++      "domain_id": "ghost_v10_entry",
++      "title": "失效/幽灵 CLI 入口登记（V10 / D-04，仅建账不改 pyproject.toml）",
++      "tier": "C",
++      "kernel_anchors": [],
++      "cli_scripts": [
++        "quantstudio-run"
++      ],
++      "cli_subcommands": [],
++      "cli_modules": [],
++      "pyqt_tabs": [],
++      "gui_helpers": [],
++      "web_api_modules": [],
++      "web_routes": [],
++      "web_service_modules": [],
++      "web_job_modules": [],
++      "webapp_pages": [],
++      "shared_enums_and_params": [],
++      "security_gates": [],
++      "behavior_test_refs": [],
++      "known_gaps": [
++        "D-04"
++      ]
++    }
++  ],
++  "scope_exemptions": [
++    {
++      "id": "AGENT_WEB_PAGE",
++      "category": "agent_module",
++      "path": "webapp/src/pages/AgentPage.vue",
++      "repo": "QuantStudio",
++      "reason": "依项目范围裁定，智能体模块明确排除出三端一致性范围，不要求对齐 CLI/PyQt。"
++    },
++    {
++      "id": "AGENT_WEB_DRAWER",
++      "category": "agent_module",
++      "path": "webapp/src/components/AgentDrawer.vue",
++      "repo": "QuantStudio",
++      "reason": "Web 页面内嵌智能体抽屉组件，依智能体模块除外裁定显式豁免。"
++    },
++    {
++      "id": "AGENT_QUANT_TRADING",
++      "category": "agent_module",
++      "path": "agent-quant/**",
++      "repo": "QuantStudio-trading",
++      "reason": "交易线独立智能体项目目录，仅作跨境豁免登记，不计入主仓入口缺失。"
++    },
++    {
++      "id": "W4_CLI_ONLY_SKILL",
++      "category": "cli_only_skill",
++      "path": "skills/quantstudio-strategy-compiler",
++      "repo": "QuantStudio",
++      "reason": "对应 spec §6.1 豁免行：W4 策略研发 CLI 专属 skill（SKILL.md 与配套脚本），按项目边界豁免三端同步。"
++    }
++  ],
++  "known_gaps": [
++    {
++      "gap_id": "W1_CONVERT_BEHAVIOR_EXEMPT",
++      "title": "W1 QMT 转换端本批仅静态机检与公共契约断言，行为级 Parity 测试暂免",
++      "current_coverage": "静态机检全量双向覆盖（cli/qmt_export_tab/api convert+deploy/qmt_svc+qmt_common/qmt_convert_child+qmt_deploy_child）+ 共享契约只读断言",
++      "reason": "quantstudio/gui/tabs/qmt_export_tab.py 在主仓工作树处于表 6.1 M 保护态，且 W1 转换业务逻辑收敛归属 M3。",
++      "owner": "节点 24",
++      "trigger_condition": "1) 表 6.1 对 qmt_export_tab.py 的 M 保护解除并合入 main 清脏，或 2) 启动 M3 阶段 W1 收敛提案；任一命中即须先补齐 >=3 条 C/P/W 行为级 Parity 测试。",
++      "target_milestone": "M3"
++    },
++    {
++      "gap_id": "W5_CONVERT_BEHAVIOR_EXEMPT",
++      "title": "W5 PTrade 转换端本批仅静态机检与公共契约断言，行为级 Parity 测试暂免",
++      "current_coverage": "静态机检全量双向覆盖（cli/ptrade_export_tab/api ptrade_convert/ptrade_convert_svc/ptrade_convert_child）+ 共享契约只读断言",
++      "reason": "quantstudio/gui/tabs/ptrade_export_tab.py 在主仓工作树处于表 6.1 M 保护态，且 W5 转换业务逻辑收敛归属 M3。",
++      "owner": "节点 24",
++      "trigger_condition": "1) 表 6.1 对 ptrade_export_tab.py 的 M 保护解除并合入 main 清脏，或 2) 启动 M3 阶段 W5 收敛提案；任一命中即须先补齐 >=3 条 C/P/W 行为级 Parity 测试。",
++      "target_milestone": "M3"
++    },
++    {
++      "gap_id": "OI-08",
++      "title": "quantstudio.ptrade_deploy.resolve_cli 尚未注册进 pyproject.toml [project.scripts]",
++      "current_coverage": "作为 cli_modules 建账并纳入静态检查与 manual_resolve 行为测试",
++      "reason": "本批禁改 pyproject.toml，保留待后续专门提交注册 qs-resolve。",
++      "owner": "节点 24",
++      "trigger_condition": "独立批件授权修改 pyproject.toml 时同步更新清单。",
++      "target_milestone": "M2-later"
++    },
++    {
++      "gap_id": "D-04",
++      "title": "pyproject.toml:62 quantstudio-run 指向不存在的 quantstudio.engine.cli:main",
++      "current_coverage": "ghost_v10_entry 建账标注",
++      "reason": "已裁定在 M2-S2 只建账不改动 pyproject.toml。",
++      "owner": "节点 24",
++      "trigger_condition": "D-04 清理提案获批后从 pyproject.toml 与清单同步移除。",
++      "target_milestone": "M2-later"
++    },
++    {
++      "gap_id": "R1-2",
++      "title": "Web /export 为 K 线数据导出且 Web /delivery 为 verify-only，刻意不映射 qs-deliver export/import",
++      "current_coverage": "delivery_verify 3 条行为测试显式断言 Web /delivery 不含 export/import",
++      "reason": "遵循 T2 框架稿 §1.2 R1-2 防同名异义误映射及 P4 verify-only 契约。",
++      "owner": "节点 24",
++      "trigger_condition": "若未来另立项开放 Web 交付包导出或导入端点，须同步更新清单与 parity 测试。",
++      "target_milestone": "Future"
++    },
++    {
++      "gap_id": "OI-03",
++      "title": "PTrade deploy 作业级跨进程 L2 锁补充",
++      "current_coverage": "台账在案",
++      "reason": "归口专门提案实施，本批仅登记不改生产锁代码。",
++      "owner": "节点 24",
++      "trigger_condition": "OI-03 专项合入后校验是否新增安全门。",
++      "target_milestone": "M2"
++    },
++    {
++      "gap_id": "OI-04",
++      "title": "delivery J3 安装备份与版本阈值校准",
++      "current_coverage": "台账在案",
++      "reason": "属交付域后续专项，本批不越界修改。",
++      "owner": "节点 24",
++      "trigger_condition": "OI-04 专项实施后按需补充测试。",
++      "target_milestone": "M2-later"
++    },
++    {
++      "gap_id": "OI-11",
++      "title": "fm_export / ondemand_export 仓相对导出路径隔离",
++      "current_coverage": "测试环境经 QS_FM_EXPORT=0 隔离",
++      "reason": "归口专门提案实施，本批不改导出业务模块。",
++      "owner": "节点 24",
++      "trigger_condition": "OI-11 修复后校验行为测试是否受影响。",
++      "target_milestone": "M2-later"
++    },
++    {
++      "gap_id": "OI-24",
++      "title": "交付相关双重 conn.close 收口",
++      "current_coverage": "台账在案",
++      "reason": "归口后续专项，本批不改 delivery 内核。",
++      "owner": "节点 24",
++      "trigger_condition": "OI-24 修复后按需复跑 delivery_verify。",
++      "target_milestone": "M2-later"
++    }
++  ],
++  "shared_contract_registries": {
++    "ptrade_deploy.config.PROFILES": [
++      "daily_eod_1450",
++      "daily_open_0931",
++      "minute_keep"
++    ],
++    "ptrade_deploy.handoff_manifest.ALLOWED_VERDICTS": [
++      "DEGRADED",
++      "FAIL",
++      "PASS",
++      "UNKNOWN"
++    ],
++    "ptrade_deploy.handoff_manifest.BLOCKED_VERDICTS": [
++      "FAIL",
++      "UNKNOWN"
++    ],
++    "ptrade_deploy.handoff_manifest.ALLOWED_DB_FALLBACK_REASONS": [
++      "ISOLATED_SLICE_DB",
++      "PROJECT_DATA_DB_FALLBACK",
++      "READONLY_REPLICA_MIRROR",
++      "TEMP_DATA_ROOT_OVERRIDE"
++    ],
++    "ptrade_deploy.runner.default_policy": {
++      "module": "quantstudio/ptrade_deploy/runner.py",
++      "symbol": "default_policy",
++      "line_hint": 107,
++      "callers": [
++        "quantstudio/strategy_compiler/cli.py",
++        "quantstudio/gui/tabs/deploy_tab.py",
++        "quantstudio/web/jobs/ptrade_deploy_child.py"
++      ]
++    },
++    "core.path_policy.PathMode": [
++      "operator",
++      "web"
++    ],
++    "core.confirm.ConfirmLevel": {
++      "L1": 1,
++      "L2": 2,
++      "L3": 3
++    },
++    "core.job_contract.JobState": [
++      "running",
++      "done",
++      "err",
++      "cancelled",
++      "timeout",
++      "unconfirmed",
++      "recovery_pending"
++    ],
++    "core.job_contract.ReportStatus": [
++      "PASS",
++      "PARTIAL",
++      "BLOCKED",
++      "FAILED"
++    ],
++    "core.job_contract.ERROR_MAP_KEYS": [
++      "ARTIFACT_INTEGRITY_FAILED",
++      "CONFLICT",
++      "DAEMON_RUNNING",
++      "DEPLOY_TARGET_AMBIGUOUS",
++      "DEPLOY_TARGET_FORBIDDEN",
++      "DEPLOY_TARGET_NOT_CONFIGURED",
++      "FORBIDDEN",
++      "IMPORT_JOURNAL_PRESENT",
++      "IMPORT_STALE",
++      "INVALID_JOB",
++      "KERNEL_ERROR",
++      "L2_REQUIRED",
++      "LEGACY_ACK_REQUIRED",
++      "LOCK_HELD",
++      "LOCK_NOT_HELD",
++      "LOCK_ORDER_VIOLATION",
++      "LOCK_RELEASE_ORDER_VIOLATION",
++      "LOCK_TIMEOUT",
++      "MANIFEST_INVALID",
++      "NOT_FOUND",
++      "PATH_ARBITRARY_TARGET",
++      "PATH_NOT_FOUND",
++      "PATH_OUTSIDE_ALLOWED",
++      "PATH_SUFFIX",
++      "PATH_SYMLINK_ESCAPE",
++      "PRODUCTION_READONLY",
++      "PRODUCT_NOT_FOUND",
++      "PRODUCT_STALE",
++      "RECOVERY_PENDING",
++      "ROLLBACK_FAILED",
++      "TIMEOUT",
++      "UNCONFIRMED",
++      "VALIDATION",
++      "X_CONFIRM_REQUIRED"
++    ],
++    "strategy_compiler.design_metadata.VALID_PROFILES": [
++      "daily-bar-v1",
++      "daily-open-close-proxy-v1",
++      "minute-bar-v1"
++    ],
++    "strategy_compiler.render._PROFILE_TEMPLATE_MAP_KEYS": [
++      "ptrade-default",
++      "qmt",
++      "quantstudio"
++    ]
++  },
++  "behavior_parity_targets": {
++    "test_file": "tests/test_m2_s2_three_end_behavior_parity.py",
++    "min_per_domain": 3,
++    "domains": {
++      "deploy_and_handoff": 4,
++      "manual_resolve": 3,
++      "delivery_verify": 3,
++      "shared_gates_and_inventory_guard": 4
++    }
++  }
++}
+diff --git a/docs/m2-s2-three-end-parity-inventory-and-tests-design.md b/docs/m2-s2-three-end-parity-inventory-and-tests-design.md
+new file mode 100644
+index 00000000..87dd07ad
+--- /dev/null
++++ b/docs/m2-s2-three-end-parity-inventory-and-tests-design.md
+@@ -0,0 +1,166 @@
++# `RFP-M2-003`（`M2-S2` / `OI-07` / `T2`）：CLI / PyQt / Web 三端一致性对照清单、静态抽取机检与行为级 Parity 测试技术方案
++
++| 属性 | 值 |
++|---|---|
++| 文档版本 | `v1.2`（响应 Step ③ 审核 `C1`、`C2` 与观察项，与隔离树实现逐项对齐） |
++| 提案编号 | `RFP-M2-003`（对应结构性任务 `M2-S2` / 台账 `OI-07` / 移交任务 `T2`） |
++| 流程阶段 | **Step ③ 实现已过审，进入 Step ④ 验收（`v1.2` 同步实物，待 Step ④ 送审与 Step ⑤ 合并）** |
++| 上位基线 | `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v1.0 ACTIVE`（`§2.2`、`§5.2`、`§6.1`、`§6.2`、`§8 M2`）与 `T2-THREE-END-PARITY-FRAMEWORK-AND-RESERVATIONS-20261209.md` |
++| 主仓基点 | `6aef5713687e376413455138204cf37ead7cb3a3`（`RFP-M2-002` Step ⑤ 本地合入后 `main`） |
++| 归属与修订日期 | 节点 24（Web 页面和三端一致专属会话） / `2026-12-15`（北京时间） |
++
++> **铁律 20 保温态强制声明（必须保留）**：本方案及后续 `M2-S2` 交付所称「三端（C/P/W）」，**仅指 Python 侧的 CLI / PyQt GUI / Web 后端与前端页面**，不含 Python↔Rust 语义对齐或任何 `.rs` 文件改动。项目铁律 20 当前处于保温状态（仅部分落地），**`M2-S2` 不承担铁律 20 落地义务，任何后续报告亦严禁宣称已满足铁律 20**。
++
++---
++
++## 修订记录（`v1.0 → v1.1 → v1.2`）
++
++| 审核项 | 问题摘要 | 闭合落点 |
++|---|---|---|
++| `G1`（`v1.1`） | `§6.1` 映射漏 `web/services/*.py`（14）、`web/jobs/*_child.py`、`gui/db_helper.py`、`W3` 行（`quantstudio-daemon` / `task_tab` / `db_helper`）、豁免 `skills/quantstudio-strategy-compiler` | 见 `§2.1` 全量入口清点表、`§2.2` 对齐 `spec §6.1` 域映射表与豁免项、`§3.1` 清单 Schema 与机检 `检查 1` |
++| `G2`（`v1.1`） | `§6.2` 要求每个共享能力域 `>= 3` 条行为测试，原稿仅写「`>= 4` 组场景」；`W1`/`W5` 转换端只走机检却未在 `known_gaps` 登记豁免与补测触发条件 | 见 `§3.2` 逐域 `>= 3` 行为测试数量表（4 域合计 `14` 条，每域 `>= 3`）及 `known_gaps` `W1_CONVERT_BEHAVIOR_EXEMPT` / `W5_CONVERT_BEHAVIOR_EXEMPT` 登记与触发条件 |
++| `G3` + 细则 ①–③（`v1.1`） | 细则未定 CI 默认与 `config/` 跨仓同步口径；不做清单漏「不代写 `W3`」「不改交易仓」 | 见 `§4.1` 明确不做清单补齐两条红线，以及 `§4.3` 已固化细则裁定 ①–③（`config/` 进 Step ⑤ 铁律 14 同步门；CI 与验收默认 `--source worktree`） |
++| Step ③ 遗留勘误 + `C1`/`C2`/观察项（`v1.2`） | ① `default_policy()` 归属勘误至 `ptrade_deploy.runner:107`；② `C1`：实物清单拆分 `delivery_verify_and_bundle` 与 `kline_export_and_ops`、具体键名（`cli_scripts`/`cli_subcommands`/`cli_modules`/`pyqt_tabs`/`gui_helpers`/`web_api_modules`/`web_routes`/`web_service_modules`/`web_job_modules`/`webapp_pages` 等）及 4 条 `scope_exemptions`；③ `C2`：`behavior_parity_targets.domains` 须非空且强制校验必需 4 域 `>= 3`；④ `--source head` 入库后 `HEAD` 优先读清单 | 已逐项同步至 `§2.2`（7 域 + 4 豁免）、`§3.1`（清单精确字段、`C2` 断言与 `inventory_source` 优先规则）与 `scripts/check_three_end_parity_inventory.py` |
++
++---
++
++## 一、铁律 18 纯增益判型与铁律 21/22 知识反哺检索留痕（`R1`）
++
++### 1.1 铁律 18 判型声明
++
++- 本提案属于**纯新增三端盘点清单元数据、只读静态抽取机检脚本与防同源行为级 Parity 测试**：
++  - 零修改生产业务内核与三端壳层源码（不改 `quantstudio/strategy_compiler/`、`quantstudio/ptrade_deploy/`、`quantstudio/delivery/`、`quantstudio/pipeline/`、`quantstudio/gui/`、`quantstudio/web/` 或 `webapp/`）；
++  - 不涉及性能优化，不修改或放宽任何安全门（`PathPolicy`、`ConfirmLevel`、`job_contract.ERROR_MAP`、`lock_scope`、`handoff_manifest`）；
++  - 不修改任何具体策略源码，不修改 `pyproject.toml`（`OI-08` 与 `D-04` 仅做只读建账登记，不越权改动），不修改 `v1.0` 冻结目录与 Rust 代码，不改动 `QuantStudio-trading`（Step ①–④）。
++
++### 1.2 知识反哺检索留痕（`R1`）
++
++- 检索范围：结构化条目库 `QuantStudio/knowledge/{contracts,db,iron-rules,ops,platform,playbooks,probes,ptrade-deploy,qmt}`、交接基线 `T2-THREE-END-PARITY-FRAMEWORK-AND-RESERVATIONS-20261209.md`、`spec.md v1.0 ACTIVE` 与通用库 `knowleage_base/11-方法论与工程体系/MOC-方法论与工程体系.md`（检索日期：`2026-12-15`）。
++
++```text
++知识反哺：[命中] OPS-2026-0003（ops/D5/OPS-2026-0003.md，2026-12-15）
++知识反哺：[命中] PD-2026-0007（ptrade-deploy/D2/PD-2026-0007.md，2026-12-15）
++知识反哺：[命中] HANDOVER R1-2 与 R1-3 口径边界（T2-THREE-END-PARITY-FRAMEWORK-AND-RESERVATIONS-20261209.md，2026-12-15）
++知识反哺：[命中] 比较器优先与门禁前移规范（knowleage_base/11-方法论与工程体系/MOC-方法论与工程体系.md，2026-12-15）
++```
++
++- **被采纳要点（依据 / 参考）**：
++  1. **覆盖范围核对与反占位机制**（`OPS-2026-0003`）：机检报 `PASS` 绝不能仅查“已登记项字段非空”，必须同时输出「源码全量入口数、已建账数、豁免数、**剩余未覆盖数 == 0**」以及反占位扫描（严禁 `待补充`/`TBD`/`TODO` 占位骗过机检）。
++  2. **三路行为级与确定性对等范式**（`PD-2026-0007`、`spec §6.2`、`test_three_end_policy_contract.py`）：预期规格（参数、枚举值、错误码、产物哈希）必须在测试内独立构造，严禁从被测三端壳层导入同一对象作自我比较（「防同源硬约束」）。
++  3. **同名异义与非数量映射防线**（`T2` 框架稿 `§1.2 R1-2 / R1-3`）：严禁将 Web `/export`（`ExportPage.vue` + `api/exports.py`，K 线数据导出）误映射为 `qs-deliver export`（交付包导出）；严禁将 Web `/delivery`（`DeliveryPage.vue` + `api/delivery.py` 只读 `verify-only` 操作面，见 `delivery.py:1-9`）误映射为 `qs-deliver export` 或 `import`；严禁按页签/路由文件数量机械要求 1:1 相等。
++
++---
++
++## 二、主仓三端实测盘点、域映射对齐与碰撞保护边界（基于 `6aef5713`）
++
++### 2.1 实测三端入口全量清点（AST / 目录枚举 / `HEAD` 对照实测）
++
++| 端别与层级 | 实测入口来源文件与对象 | 实测数量与精确清单 | 特殊边界与建账口径 |
++|---|---|---|---|
++| **CLI `[project.scripts]`** | `pyproject.toml`（`HEAD:57-61` / 工作树 `:60-64`） | `4` 个已声明脚本：`quantstudio-daemon`（`quantstudio.pipeline.daemon:main`）、`quantstudio-run`（`quantstudio.engine.cli:main`）、`qs-compile`（`quantstudio.strategy_compiler.cli:main`）、`qs-deliver`（`quantstudio.delivery.cli:main`） | `quantstudio-daemon` 归口 `W3` 只读状态契约面；`quantstudio-run` 为 `V10`/`D-04` 失效幽灵入口（`quantstudio/engine` 不存在，只建账不改 `pyproject.toml`） |
++| **CLI 子命令与模块** | `quantstudio/strategy_compiler/cli.py` + `quantstudio/delivery/cli.py` + `quantstudio/ptrade_deploy/resolve_cli.py` | `qs-compile` `3` 子命令（`deploy`/`import`/`package`）；`qs-deliver` `9` 子命令（`cutover-diag`/`cutover-rehost`/`export`/`import`/`recover`/`set`/`status`/`unlock`/`verify`）；`resolve_cli.py` 模块入口 | `resolve_cli.py` 登记 `OI-08`（未注册 `[project.scripts]`，本批不改 `pyproject.toml`） |
++| **CLI 专属豁免技能** | `skills/quantstudio-strategy-compiler/` | `SKILL.md` + `agents/`、`references/`、`schemas/`、`scripts/`、`templates/` | 对应 `spec §6.1` 豁免行（`W4` 仅 CLI），在 SSOT 显式登记豁免原因，不强求 PyQt/Web 对齐 |
++| **PyQt GUI 页签与助手** | `quantstudio/gui/tabs/*.py` + `quantstudio/gui/db_helper.py` | `12` 个功能页签（排除 `__init__.py`）：`backtest_tab.py`、`browser_tab.py`、`config_editor_tab.py`、`delivery_tab.py`、`deploy_tab.py`、`export_tab.py`、`ptrade_export_tab.py`、`qmt_export_tab.py`、`quality_tab.py`、`quarantine_tab.py`、`source_tab.py`、`task_tab.py`；外加 `quantstudio/gui/db_helper.py`（`31,230 B`） | `ptrade_export_tab.py` 与 `qmt_export_tab.py` 在主仓工作树为 **` M` 表 6.1 保护态**（`M2-S2` 严禁修改）；`task_tab.py` + `db_helper.py` 协同承担 `W3` 只读观测 |
++| **Web API 路由层** | `quantstudio/web/app.py:167-181` + `quantstudio/web/api/*.py` | `15` 个路由模块（排除 `__init__.py`）：`backtest.py`、`browser.py`、`config_edit.py`、`convert.py`、`daemon.py`、`delivery.py`、`deploy.py`、`exports.py`、`health.py`、`logs.py`、`ptrade_convert.py`、`ptrade_deploy.py`、`quality.py`、`quarantine.py`、`tasks.py` | 路由模块内 `@router.get` / `post` / `put` / `delete` 均须纳管；`/api/*` 统一经 `X-Web-Token` 或 ticket 鉴权（`app.py:150-158`） |
++| **Web 服务编排层** | `quantstudio/web/services/*.py` | 共 `14` 个文件 = **`13` 个服务模块**（`backtest_svc.py`、`browser_svc.py`、`daemon_svc.py`、`delivery_svc.py`、`export_svc.py`、`ptrade_convert_svc.py`、`ptrade_deploy_svc.py`、`qmt_common.py`、`qmt_svc.py`、`quality_checks.py`、`quarantine_svc.py`、`quarantine_write_svc.py`、`tasks_svc.py`）+ `__init__.py` | 必须全部纳入清单 `web_service_modules` 与机检双向零差集抽取；`daemon_svc.py` 为 `W3` Web 只读接口桥接点 |
++| **Web 子进程执行核** | `quantstudio/web/jobs/*_child.py`（目录共 `11` 文件） | **`9` 个 `*_child.py` 执行核**：`audit_child.py`、`backtest_child.py`、`checks_child.py`、`delivery_child.py`、`export_child.py`、`ptrade_convert_child.py`、`ptrade_deploy_child.py`、`qmt_convert_child.py`、`qmt_deploy_child.py`（另含 `verify.py` 通用作业校验辅助与 `__init__.py`） | 必须全部纳入清单 `web_job_modules` 与安全门接线检查（如 `ptrade_deploy_child.py` 接入 `runner.default_policy()`） |
++| **Web 前端页面** | `webapp/src/pages/*.vue`（含辅助脚本） | `13` 个页面：`AgentPage.vue`、`BacktestPage.vue`、`BrowserPage.vue`、`ConfigPage.vue`、`ConvertPage.vue`、`DeliveryPage.vue`、`DeployPage.vue`、`ExportPage.vue`、`KlinePage.vue`、`QualityPage.vue`、`QuarantinePage.vue`、`ResultPage.vue`、`TasksPage.vue`（另附辅助模块 `pages/delivery/verdict.ts`、`pages/deployFollow.ts`） | `AgentPage.vue` 与 `webapp/src/components/AgentDrawer.vue` 按「智能体模块除外」逐项豁免建账；`ResultPage.vue` / `KlinePage.vue` 属 B 档纯展示 |
++
++### 2.2 与 `spec §6.1` 全量对齐的功能域（`7` 域）与豁免（`4` 条）映射总览
++
++| 域 ID / 分类 | 级别 | CLI 入口 | PyQt GUI 入口 | Web 后端（`api` / `services` / `jobs`）与前端页 | 状态与本批建账边界 |
++|---|---|---|---|---|---|
++| `w1_qmt_convert_deploy`（`W1`） | `A` | `qs-compile`（`package`/`import`/`deploy`） | `qmt_export_tab.py` | `api/{convert,deploy}.py`（9 路由）+ `services/{qmt_svc,qmt_common}.py` + `jobs/{qmt_convert_child,qmt_deploy_child}.py` + `{ConvertPage,DeployPage}.vue` | 静态全覆盖；行为测试依 `W1_CONVERT_BEHAVIOR_EXEMPT` 豁免登记（保护态） |
++| `w5_ptrade_convert`（`W5`） | `A` | `qs-compile`（`package`/`import`） | `ptrade_export_tab.py` | `api/ptrade_convert.py`（4 路由）+ `services/ptrade_convert_svc.py` + `jobs/ptrade_convert_child.py` + `ConvertPage.vue` | 静态全覆盖；行为测试依 `W5_CONVERT_BEHAVIOR_EXEMPT` 豁免登记（保护态） |
++| `w2_ptrade_deploy`（`W2`） | `A` | `qs-compile`（`deploy`）、`quantstudio/ptrade_deploy/resolve_cli.py` | `deploy_tab.py` | `api/ptrade_deploy.py`（5 路由）+ `services/ptrade_deploy_svc.py` + `jobs/ptrade_deploy_child.py` + `DeployPage.vue` | 本批核心行为 Parity 域（`deploy_and_handoff` 4 条 + `manual_resolve` 3 条）；登记 `OI-03`/`OI-08` |
++| `delivery_verify_and_bundle`（交付与只读校验） | `A` | `qs-deliver`（9 子命令：`cutover-diag`/`cutover-rehost`/`export`/`import`/`recover`/`set`/`status`/`unlock`/`verify`） | `delivery_tab.py` | `api/delivery.py`（6 路由）+ `services/delivery_svc.py` + `jobs/delivery_child.py` + `DeliveryPage.vue` | `delivery_verify` 本批实跑 3 条行为测试（严守 `verify-only` 与 `R1-2`）；登记 `OI-04`/`OI-11`/`OI-24` |
++| `kline_export_and_ops`（本地回测/K线导出/运维） | `B` | — | `backtest_tab.py`、`browser_tab.py`、`config_editor_tab.py`、`export_tab.py`、`quality_tab.py`、`quarantine_tab.py`、`source_tab.py` | `api/{backtest,browser,config_edit,exports,health,logs,quality,quarantine}.py`（29 路由）+ 对应 `services/*.py`（6）+ `jobs/{audit,backtest,checks,export}_child.py`（4）+ `{Backtest,Browser,Config,Export,Kline,Quality,Quarantine,Result}Page.vue`（8） | 建账不补端；显式标注 Web `/export` 为 K 线数据导出，严防误映射 `qs-deliver export`（`R1-2`） |
++| `w3_watermark_and_tasks`（`W3` 水位/任务观测） | `B`（只读契约面） | `quantstudio-daemon`（只读状态） | `task_tab.py`、`db_helper.py` | `api/{daemon,tasks}.py`（9 路由）+ `services/{daemon_svc,tasks_svc}.py` + `TasksPage.vue` | 仅按 `spec §5.2` 只读对齐入账；**严禁代写 `W3` 逻辑**；联验归口卡 08 |
++| `ghost_v10_entry`（失效/幽灵入口） | `C`（缺陷建账） | `quantstudio-run`（`pyproject.toml:62` → `quantstudio.engine.cli:main`） | — | — | `quantstudio/engine` 不存在，按 `V10` / `D-04` 建账标注，本批不改 `pyproject.toml` |
++| `scope_exemptions`（`4` 条显式豁免） | `豁免` | `W4_CLI_ONLY_SKILL`：`skills/quantstudio-strategy-compiler` | 各端智能体面板（无独立 PyQt 页签） | `AGENT_WEB_PAGE`：`AgentPage.vue`；`AGENT_WEB_DRAWER`：`AgentDrawer.vue`；`AGENT_QUANT_TRADING`：`agent-quant/**`（`repo: "QuantStudio-trading"`） | 按项目范围（`W4` 与智能体模块除外）逐项带非空理由豁免并入机检白名单 |
++
++### 2.3 表 6.1 保护文件零触碰约束
++
++- `quantstudio/gui/tabs/ptrade_export_tab.py`（` M`）、`quantstudio/gui/tabs/qmt_export_tab.py`（` M`）、`pyproject.toml`（` M`）、`quantstudio/strategy_compiler/orchestrator.py`（` M`）、`quantstudio/backtest/backtest_engine.py`（` M`）、`quantstudio/backtest/run_ptrade_strategy.py`（` M`）在本提案 Step ①–④ **全程零写入、零格式化、零暂存**。
++- 新建的清单、机检脚本与测试文件均独立落位，**在主仓 `git status` 中 0 碰撞**。
++
++---
++
++## 三、核心交付设计
++
++### 3.1 交付 1：结构化三端对照清单 SSOT + 静态抽取机检脚本
++
++1. **结构化清单 SSOT**：`config/three_end_parity_inventory.json`（含结构自检规则，随代码与测试一起进库）：
++   - **`meta`**：`spec_ref`（`spec §6.1 / §6.2 v1.0`）、`design_doc`、`base_commit`、`proposal_id`、`task_id`、`iron_rule_20_disclaimer`、`tier_definitions`（A 档强一致 / B 档建账不补 / C 档建账豁免）；
++   - **`domains`**（7 域）：每条记录 `domain_id`、`title`、`tier`（`A`/`B`/`C`）、`kernel_anchors`、`cli_scripts`、`cli_subcommands`、`cli_modules`、`pyqt_tabs`、`gui_helpers`、`web_api_modules`、`web_routes`、`web_service_modules`、`web_job_modules`、`webapp_pages`、`shared_enums_and_params`、`security_gates`、`behavior_test_refs`、`known_gaps`；
++   - **`scope_exemptions`**（4 条，均含 `id`、`category`、`path`、`repo` 与非空 `reason`）：
++     - `AGENT_WEB_PAGE`：`webapp/src/pages/AgentPage.vue`（`agent_module`、`QuantStudio`）；
++     - `AGENT_WEB_DRAWER`：`webapp/src/components/AgentDrawer.vue`（`agent_module`、`QuantStudio`）；
++     - `AGENT_QUANT_TRADING`：`agent-quant/**`（`agent_module`、`QuantStudio-trading`）；
++     - `W4_CLI_ONLY_SKILL`：`skills/quantstudio-strategy-compiler`（`cli_only_skill`、`QuantStudio`，依 `spec §6.1` L289 豁免）；
++   - **`known_gaps`**：包含 `W1_CONVERT_BEHAVIOR_EXEMPT`、`W5_CONVERT_BEHAVIOR_EXEMPT`、`OI-08`、`D-04`、`R1-2`、`OI-03`、`OI-04`、`OI-11`、`OI-24`；
++   - **`behavior_parity_targets`**：显式登记 `test_file`、`min_per_domain`（`>= 3`）及 `domains`（必需 4 域 `deploy_and_handoff` / `manual_resolve` / `delivery_verify` / `shared_gates_and_inventory_guard`）；
++   - **`shared_contract_registries`**：记录三端共享的关键枚举与安全门单一事实源，包括：
++     - `ptrade_deploy.config.PROFILES`（`("daily_eod_1450", "daily_open_0931", "minute_keep")`）
++     - `ptrade_deploy.handoff_manifest.ALLOWED_VERDICTS` / `BLOCKED_VERDICTS` / `ALLOWED_DB_FALLBACK_REASONS`
++     - `core.path_policy.PathMode` / `web_policy()` / `operator_policy()`；`ptrade_deploy.runner.default_policy()`（`runner.py:107`，三端生产壳统一从 `runner` 导入）
++     - `core.confirm.ConfirmLevel`（`L1`/`L2`/`L3`）
++     - `core.job_contract.JobState` / `ReportStatus` / `ERROR_MAP_KEYS`（HTTP / CLI exit / GUI label）
++     - `strategy_compiler.design_metadata.VALID_PROFILES` / `render._PROFILE_TEMPLATE_MAP_KEYS`
++
++2. **静态抽取机检脚本**：`scripts/check_three_end_parity_inventory.py`（纯 Python 标准库 `ast` + `tomllib` 只读静态解析，支持 `--source {worktree,head}`、`--inventory`、`--json`、`--strict`，**本地验收与 CI 默认 `--source worktree`**，退出码 `0` 仅当全部检查 `PASS`；未显式传 `--inventory` 且 `--source head` 时，若清单已入库则优先从 `HEAD` 读取，尚未入库时回落工作树并在输出 JSON 标注 `inventory_source`）：
++   - **检查 1（全量入口双向零差集）**：
++     - CLI：解析 `pyproject.toml` `[project.scripts]` 全部 4 个入口（校验 `quantstudio-daemon` 归属 `w3_watermark_and_tasks`、`quantstudio-run` 记入 `known_gaps` `D-04`），抽取 `strategy_compiler/cli.py`（`3` 子命令）与 `delivery/cli.py`（`9` 子命令）全部 `add_parser` 名 + `resolve_cli.py` + `skills/quantstudio-strategy-compiler`（归 `scope_exemptions`）；
++     - PyQt：枚举 `quantstudio/gui/tabs/*.py`（12 页签，不含 `__init__.py`）+ `quantstudio/gui/db_helper.py`；
++     - Web：枚举 `quantstudio/web/app.py` 注册的 `api/*.py`（15 模块及全部 62 条 `@router.get/post/put/delete` 路由）、`quantstudio/web/services/*.py`（14 文件中 13 个服务模块，不含 `__init__.py`）、`quantstudio/web/jobs/*_child.py`（9 个子进程核）与 `webapp/src/pages/*.vue`（13 页面）+ `AgentDrawer.vue`；
++     - 计算对称差集：**`源码抽取 − 清单覆盖 == ∅` 且 `清单声明 − 源码实际存在 == ∅`**（允许为交易线 `agent-quant/**` 标记 `repo: "QuantStudio-trading"` 作跨境豁免登记而不判主仓缺失）；
++   - **检查 2（参数/枚举一致性）**：只读抽取 `shared_contract_registries` 枚举常量与错误码键集合，校验清单声明与 Web/CLI/PyQt 消费入口字面量集合无漂移、无遗漏；
++   - **检查 3（安全门接线检查）**：核验三端 A 档受管入口均接入对应安全门——CLI `deploy` / PyQt `deploy_tab` / Web `ptrade_deploy_child` 均接入 `runner.default_policy()`；Web `api/ptrade_deploy.py` 写入端点调用 `_guard(..., confirm=True)` + `ack` 三键；`api/delivery.py` 严守 `verify-only`；`web/app.py` 挂载全部 15 个 `api/*.py` 并校验 `X-Web-Token`；
++   - **检查 4（`OPS-2026-0003` 反占位与覆盖度强断言）**：输出 `total_discovered`、`covered_count`、`exempt_count`、`uncovered_count`（必须 `== 0`）；严禁清单中出现 `"待补充"`、`"TBD"`、`"TODO"`、`"FIXME"`、空豁免理由或空 `security_gates`（A 档禁止）；强制校验 `behavior_parity_targets.domains` 为非空字典且必需 4 域（`deploy_and_handoff`、`manual_resolve`、`delivery_verify`、`shared_gates_and_inventory_guard`）全部存在且每域 `>= 3`。
++
++### 3.2 交付 2：防同源行为级 Parity 测试（对齐 `spec §6.2` 逐域 `>= 3` 条）与转换端豁免机制
++
++> **防同源硬约束（`spec §6.2`）**：测试中全部预期值（`PROFILES`、错误码、L2/L3 确认项、`keep_versions` 白名单、预期 `_trade.py` SHA 口径）均在测试文件内按《`spec` / 契约规格》独立构造字面量，**严禁从被测模块导入同源常量用于断言自身**。同时仅通过 `tmp_path`、隔离环境变量与 `monkeypatch` 运行，不触发真实 DuckDB / daemon / Web 进程驻留。
++
++#### 3.2.1 逐共享能力域行为级 Parity 测试数量表（`tests/test_m2_s2_three_end_behavior_parity.py`，4 域合计 `14` 条，每域均 `>= 3` 条）
++
++| 能力域（`domain_id`） | 级别 | 拟实现用例数 | 与 `§6.2` 门槛比较 | 覆盖端点（C/P/W）与独立断言内容 |
++|---|---|---|---|---|
++| `deploy_and_handoff`（`W2` PTrade 部署与交接安全门） | `A` | **`4`** 条 | `4 >= 3`（达标） | ① 合法第一跳产物 + `.gen.json` + `.handoff.json` 经 CLI `deploy`、PyQt `deploy_tab` 内核、Web `ptrade_deploy_child` 执行，产出 `_trade.py`/`report.md`/`runbook.md` **SHA-256 逐位一致**且传入规格 `PathPolicy`；② 越界 `source` 路径三端一致阻断；③ 非法 `keep_versions`（`0` / `bool` / `float`）三端一致阻断；④ 交接 manifest `alignment_verdict="UNKNOWN"`/`"FAIL"` 三端一致阻断 |
++| `manual_resolve`（`W2` 人工检查解除） | `A` | **`3`** 条 | `3 >= 3`（达标） | ① 独立构造合法 `job.json` + `before_snapshot_sha256` + `confirm=True` + 非空 `basis`，对比 CLI `resolve_cli`、PyQt `deploy_tab` 解除核与 Web `POST /api/deploys/ptrade/{job_id}/resolve` 结果态一致；② `before_snapshot_sha256` 错配三端一致返 `CONFLICT`（HTTP 409/非 0/冲突态）；③ `confirm=False` 或 `basis=""` 三端一致拒绝（`X_CONFIRM_REQUIRED` 403 / `VALIDATION` 422） |
++| `delivery_verify`（交付包只读校验，防 `R1-2`） | `A` | **`3`** 条 | `3 >= 3`（达标） | ① `tmp_path` 沙盒最小合法交付包经 CLI `qs-deliver verify`、PyQt `delivery_tab` 校验核与 Web `delivery.py`/`DeliveryService` 均返 `PASS`；② 篡改交付包文件哈希后三端均识别完整性失败；③ 显式断言 Web `/delivery` 严守 `verify-only`（无写入/导出目录创建，且不与 `/export` K 线导出混淆） |
++| `shared_gates_and_inventory_guard`（共享安全门与机检自证） | `A` 公共契约 | **`4`** 条 | `4 >= 3`（达标） | ① 独立规格矩阵验证 `core.job_contract.ERROR_MAP`（HTTP / CLI exit / GUI label）映射无越界；② `core.confirm.require_web` vs `require_cli` 在缺 `X-Confirm` 与 `L1`/`L2`/`L3` 缺失时一致阻断；③ 机检脚本 `--source worktree --strict` 对真实仓库返回 `exit == 0`、`uncovered_count == 0`；④ 故意删去清单入口或写入 `"TBD"` 的副本清单运行机检 **反证必红（`exit != 0`）** |
++
++> 注：`W3` 水位观测域（`w3_watermark_and_tasks`）跨端只读消费接口联验归口卡 08，本批仅在清单与机检中建账对齐 `spec §5.2`，**不代写 `W3` 代码或越权测试**。
++
++#### 3.2.2 `W1` / `W5` 转换端行为级 Parity 豁免与补测触发条件（必须写入清单 `known_gaps`）
++
++| `known_gaps` 条目 ID | 覆盖模块范围 | 当前覆盖口径 | 豁免理由 | `owner` | 补测触发条件（任一命中即强制补 `>= 3` 条行为 Parity 测试） |
++|---|---|---|---|---|---|
++| `W1_CONVERT_BEHAVIOR_EXEMPT` | `qmt_export_tab.py`、`services/qmt_svc.py`、`jobs/qmt_convert_child.py`、`jobs/qmt_deploy_child.py`、`qs-compile ... --target qmt` | 静态机检全量双向覆盖 + 公共契约只读断言；**本批豁免行为级三端实跑** | `qmt_export_tab.py` 在主仓工作树处于表 6.1 ` M` 保护态（本批禁改/禁拆），且 `W1` 转换业务逻辑收敛归属 `M3` | 节点 24 | ① 表 6.1 对 `qmt_export_tab.py` 的 ` M` 保护解除并合入 `main` 清脏，**或** ② 启动 `M3` 阶段 `W1` 收敛提案（须先补齐 `>= 3` 条 C/P/W 行为 Parity 测试后方可通过验收） |
++| `W5_CONVERT_BEHAVIOR_EXEMPT` | `ptrade_export_tab.py`、`services/ptrade_convert_svc.py`、`jobs/ptrade_convert_child.py`、`qs-compile ... --target dual` | 静态机检全量双向覆盖 + 公共契约只读断言；**本批豁免行为级三端实跑** | `ptrade_export_tab.py` 在主仓工作树处于表 6.1 ` M` 保护态（本批禁改/禁拆），且 `W5` 转换业务逻辑收敛归属 `M3` | 节点 24 | ① 表 6.1 对 `ptrade_export_tab.py` 的 ` M` 保护解除并合入 `main` 清脏，**或** ② 启动 `M3` 阶段 `W5` 收敛提案（须先补齐 `>= 3` 条 C/P/W 行为 Parity 测试后方可通过验收） |
++
++---
++
++## 四、明确不做清单、验收门与已固化的三项细则裁定
++
++### 4.1 明确不做清单（硬红线）
++
++- **不代写 `W3`**：不代写或修改任何 `W3` 水位线采集、QFQ 重锚、DuckDB 写入锁、`quantstudio/pipeline/**` 或 `quantstudio/delivery/stats.py` 业务逻辑；
++- **不改交易仓（Step ①–④）**：在 Step ①–④ 阶段严禁修改、合并或提交 `QuantStudio-trading` 内任何文件（跨仓同步仅在 Step ⑤ 用户批准合入 `main` 后按铁律 14 执行）；
++- **不修复或补齐 B/C 档缺失端**（不为 Web 补开发 `qs-deliver export` / `import`，仅在 `known_gaps` 如实建账）；
++- **不改 `pyproject.toml`（不提前注册 `OI-08` `qs-resolve` 或处置 `D-04` `quantstudio-run`）**；
++- **不碰表 6.1 ` M` 保护文件**（`ptrade_export_tab.py`、`qmt_export_tab.py`、`orchestrator.py`、`backtest_engine.py`、`run_ptrade_strategy.py`）、`deliver.py`、策略源码、`v1.0` 冻结目录与任何 `.rs` 文件；
++- **不将本方案或后续 `M2-S2` 报告写成已满足铁律 20**。
++
++### 4.2 Step ③/④ 硬验收门与回退方案
++
++1. **反证必红 + 修后全绿**：机检脚本在故意篡改清单/删入口/加占位时退出非 `0`；真实清单下双向差集 `== 0`、`uncovered_count == 0`；`tests/test_m2_s2_three_end_behavior_parity.py` 4 域 `14` 条用例全部 `PASSED`。
++2. **既有套件与双层 `E_iso` 回归**：隔离 LF 树（基点 `6aef5713`）跑通全部 parity 测试 + `S54` 核心子集 + 全量双层回归 `Fail(L2) \ Fail(L1) == ∅`（若 `46722b6b` 基线既有 `test_delivery_stats.py` 单条依赖脏配置项仍在，按双层差集如实归因单列，绝不刷绿）。
++3. **回退方案**：在基于最新 `main`（`6aef5713`）的干净 LF 隔离分支实施，全部为新增文件（清单 + 机检脚本 + 行为测试 + 方案与证据文档），零改动既有生产源码，可随时整批回退。
++
++### 4.3 Step ② 审核已裁定细则（已固化，供 Step ③/⑤ 直接执行）
++
++1. **细则 ①（SSOT 路径与 `config/` 跨仓同步口径）**：三端对照清单 SSOT 固定存放于 **`config/three_end_parity_inventory.json`**。鉴于 `QuantStudio-trading/trading-runtime/scripts/check-drift.ps1:103` 的 `$twoPaths` 已追踪 `config/` 目录，本提案在 Step ⑤ 经用户确认合并主仓 `main` 后**必须触发铁律 14 同步门**：随主仓同步合入 `QuantStudio-trading`、核验 `check-drift`（`pull=0`、`push` 两点 8 路径 `PASS`）并登记交易线 `docs/sync-ledger.md`；Step ①–④ 阶段严禁写入交易仓。
++2. **细则 ②（`--source worktree|head` 与 CI 默认口径）**：`scripts/check_three_end_parity_inventory.py` 支持 `--source {worktree,head}` 双只读模式——**本地验收与 CI 默认值为 `--source worktree`**（实时捕获工作树入口变化），**`--source head` 仅作基线对照/回溯模式**；两模式均执行只读静态解析，绝不写入源文件。
++3. **细则 ③（4 域行为实跑 + `W1`/`W5` 豁免与逐域 `>= 3` 数量表）**：按 `§3.2.1` 逐域数量表（4 域合计 `14` 条，每域 `4/3/3/4 >= 3`）执行行为级 Parity 测试，并按 `§3.2.2` 在清单 `known_gaps` 显式登记 `W1_CONVERT_BEHAVIOR_EXEMPT` 与 `W5_CONVERT_BEHAVIOR_EXEMPT` 的豁免理由、`owner` 及补测触发条件。
+diff --git a/scripts/check_three_end_parity_inventory.py b/scripts/check_three_end_parity_inventory.py
+new file mode 100644
+index 00000000..2ac65581
+--- /dev/null
++++ b/scripts/check_three_end_parity_inventory.py
+@@ -0,0 +1,654 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-003 (M2-S2 / OI-07 / T2): CLI / PyQt / Web 三端一致性清单静态抽取机检脚本。
++
++特点：
++1. 纯 Python 标准库只读静态抽取（AST / tomllib / 目录或 git tree 枚举），零运行时导入 quantstudio.*；
++2. 支持 `--source worktree|head`（默认 worktree，CI 与本地验收一致；head 作基线对照）；
++3. 执行四项硬门禁：
++   - 检查 1：全量三端入口（scripts/子命令/resolve_cli/skill/PyQt tabs/db_helper/Web api+routes+services+jobs_child/Vue pages+AgentDrawer）与清单双向零差集；
++   - 检查 2：shared_contract_registries 与源码枚举/常量/字面量一致，且校验 OI-08 / D-04 边界状态；
++   - 检查 3：A 档安全门接线检查（runner.default_policy 三端调用、Web _guard + ack 三键、delivery verify-only、app.py 全路由与 X-Web-Token）；
++   - 检查 4：OPS-2026-0003 覆盖度统计（uncovered_count == 0）、反占位扫描（禁 TBD/TODO/待补充）、A 档安全门非空、W1/W5 豁免与逐域 >=3 门槛核验。
++"""
++from __future__ import annotations
++
++import argparse
++import ast
++import json
++import subprocess
++import sys
++import tomllib
++from pathlib import Path
++from typing import Any
++
++PLACEHOLDER_TOKENS = ("待补充", "TBD", "TODO", "FIXME")
++REQUIRED_W1_W5_GAP_IDS = ("W1_CONVERT_BEHAVIOR_EXEMPT", "W5_CONVERT_BEHAVIOR_EXEMPT")
++REQUIRED_GAP_FIELDS = ("reason", "owner", "trigger_condition", "target_milestone")
++REQUIRED_BEHAVIOR_DOMAINS = (
++    "deploy_and_handoff",
++    "manual_resolve",
++    "delivery_verify",
++    "shared_gates_and_inventory_guard",
++)
++
++
++class SourceReader:
++    """只读双源读取器：支持 worktree 磁盘或 git HEAD 树。"""
++
++    def __init__(self, repo: Path, source_mode: str):
++        self.repo = repo.resolve()
++        self.mode = source_mode
++        self._head_files: set[str] | None = None
++
++    def _load_head_files(self) -> set[str]:
++        if self._head_files is None:
++            out = subprocess.check_output(
++                ["git", "-C", str(self.repo), "ls-tree", "-r", "--name-only", "HEAD"],
++                text=True,
++                encoding="utf-8",
++            )
++            self._head_files = {line.strip() for line in out.splitlines() if line.strip()}
++        return self._head_files
++
++    def exists_file(self, rel_path: str) -> bool:
++        rel = rel_path.replace("\\", "/").lstrip("/")
++        if self.mode == "worktree":
++            return (self.repo / rel).is_file()
++        return rel in self._load_head_files()
++
++    def exists_dir(self, rel_path: str) -> bool:
++        rel = rel_path.replace("\\", "/").strip("/")
++        if self.mode == "worktree":
++            return (self.repo / rel).is_dir()
++        prefix = rel + "/"
++        return any(f.startswith(prefix) for f in self._load_head_files())
++
++    def read_text(self, rel_path: str) -> str:
++        rel = rel_path.replace("\\", "/").lstrip("/")
++        if self.mode == "worktree":
++            return (self.repo / rel).read_text(encoding="utf-8")
++        return subprocess.check_output(
++            ["git", "-C", str(self.repo), "show", f"HEAD:{rel}"],
++            text=True,
++            encoding="utf-8",
++        )
++
++    def list_direct_files(self, rel_dir: str, suffix: str) -> list[str]:
++        prefix = rel_dir.replace("\\", "/").strip("/")
++        if self.mode == "worktree":
++            d = self.repo / prefix
++            if not d.is_dir():
++                return []
++            return sorted(
++                f"{prefix}/{p.name}"
++                for p in d.iterdir()
++                if p.is_file() and p.name.endswith(suffix)
++            )
++        head_files = self._load_head_files()
++        out = []
++        p_prefix = prefix + "/"
++        for f in head_files:
++            if f.startswith(p_prefix):
++                rest = f[len(p_prefix) :]
++                if "/" not in rest and rest.endswith(suffix):
++                    out.append(f)
++        return sorted(out)
++
++
++def _eval_string_consts(tree: ast.Module) -> dict[str, str]:
++    consts: dict[str, str] = {}
++    for node in tree.body:
++        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
++            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
++                consts[node.targets[0].id] = node.value.value
++        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
++            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
++                consts[node.target.id] = node.value.value
++    return consts
++
++
++def _extract_assign_node(tree: ast.Module, target_name: str) -> ast.AST | None:
++    for node in tree.body:
++        if isinstance(node, ast.Assign):
++            for t in node.targets:
++                if isinstance(t, ast.Name) and t.id == target_name:
++                    return node.value
++        elif isinstance(node, ast.AnnAssign):
++            if isinstance(node.target, ast.Name) and node.target.id == target_name:
++                return node.value
++    return None
++
++
++def _eval_literal_sequence(node: ast.AST | None) -> list[Any]:
++    if node is None:
++        raise ValueError("Missing AST node")
++    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("frozenset", "set"):
++        if len(node.args) == 1:
++            return sorted(ast.literal_eval(node.args[0]))
++    val = ast.literal_eval(node)
++    if isinstance(val, (tuple, list)):
++        return list(val)
++    if isinstance(val, (set, frozenset)):
++        return sorted(val)
++    raise ValueError(f"Unsupported sequence AST: {ast.dump(node)}")
++
++
++def _extract_enum_members(tree: ast.Module, class_name: str) -> dict[str, Any]:
++    for node in tree.body:
++        if isinstance(node, ast.ClassDef) and node.name == class_name:
++            members: dict[str, Any] = {}
++            for stmt in node.body:
++                if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
++                    members[stmt.targets[0].id] = ast.literal_eval(stmt.value)
++            return members
++    raise ValueError(f"Enum class not found: {class_name}")
++
++
++def _extract_add_parsers(reader: SourceReader, rel_path: str, prefix: str) -> list[str]:
++    tree = ast.parse(reader.read_text(rel_path))
++    found: set[str] = set()
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add_parser":
++            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
++                found.add(f"{prefix}:{node.args[0].value}")
++    return sorted(found)
++
++
++def _discover_source_inventory(reader: SourceReader) -> dict[str, Any]:
++    pyproj = tomllib.loads(reader.read_text("pyproject.toml"))
++    scripts = pyproj.get("project", {}).get("scripts", {})
++    cli_scripts = sorted(scripts.keys())
++
++    cli_subcommands = sorted(
++        _extract_add_parsers(reader, "quantstudio/strategy_compiler/cli.py", "qs-compile")
++        + _extract_add_parsers(reader, "quantstudio/delivery/cli.py", "qs-deliver")
++    )
++    cli_modules = (
++        ["quantstudio/ptrade_deploy/resolve_cli.py"]
++        if reader.exists_file("quantstudio/ptrade_deploy/resolve_cli.py")
++        else []
++    )
++    cli_only_skills = (
++        ["skills/quantstudio-strategy-compiler"]
++        if reader.exists_dir("skills/quantstudio-strategy-compiler")
++        else []
++    )
++
++    pyqt_tabs = [
++        p for p in reader.list_direct_files("quantstudio/gui/tabs", ".py") if not p.endswith("/__init__.py")
++    ]
++    gui_helpers = (
++        ["quantstudio/gui/db_helper.py"] if reader.exists_file("quantstudio/gui/db_helper.py") else []
++    )
++
++    web_api_modules = [
++        p for p in reader.list_direct_files("quantstudio/web/api", ".py") if not p.endswith("/__init__.py")
++    ]
++    web_service_modules = [
++        p for p in reader.list_direct_files("quantstudio/web/services", ".py") if not p.endswith("/__init__.py")
++    ]
++    web_job_modules = [
++        p
++        for p in reader.list_direct_files("quantstudio/web/jobs", ".py")
++        if p.endswith("_child.py")
++    ]
++
++    logbus_consts = _eval_string_consts(ast.parse(reader.read_text("quantstudio/web/core/logbus.py")))
++    web_routes: list[str] = []
++    for mod_path in web_api_modules:
++        mod_tree = ast.parse(reader.read_text(mod_path))
++        mod_consts = dict(logbus_consts)
++        # Resolve direct aliases such as SSE_PATH = EVENTS_PATH
++        for node in mod_tree.body:
++            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
++                t_name = node.targets[0].id
++                if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
++                    mod_consts[t_name] = node.value.value
++                elif isinstance(node.value, ast.Name) and node.value.id in mod_consts:
++                    mod_consts[t_name] = mod_consts[node.value.id]
++        for node in ast.walk(mod_tree):
++            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
++                for dec in node.decorator_list:
++                    if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute):
++                        if (
++                            isinstance(dec.func.value, ast.Name)
++                            and dec.func.value.id == "router"
++                            and dec.func.attr in ("get", "post", "put", "delete", "patch")
++                            and dec.args
++                        ):
++                            a0 = dec.args[0]
++                            if isinstance(a0, ast.Constant) and isinstance(a0.value, str):
++                                route_path = a0.value
++                            elif isinstance(a0, ast.Name) and a0.id in mod_consts:
++                                route_path = mod_consts[a0.id]
++                            else:
++                                route_path = ast.unparse(a0)
++                            web_routes.append(f"{dec.func.attr.upper()} {route_path}")
++
++    webapp_pages = reader.list_direct_files("webapp/src/pages", ".vue")
++    webapp_exempt_components = (
++        ["webapp/src/components/AgentDrawer.vue"]
++        if reader.exists_file("webapp/src/components/AgentDrawer.vue")
++        else []
++    )
++
++    return {
++        "cli_scripts": sorted(cli_scripts),
++        "cli_subcommands": sorted(cli_subcommands),
++        "cli_modules": sorted(cli_modules),
++        "cli_only_skills": sorted(cli_only_skills),
++        "pyqt_tabs": sorted(pyqt_tabs),
++        "gui_helpers": sorted(gui_helpers),
++        "web_api_modules": sorted(web_api_modules),
++        "web_routes": sorted(web_routes),
++        "web_service_modules": sorted(web_service_modules),
++        "web_job_modules": sorted(web_job_modules),
++        "webapp_pages": sorted(webapp_pages),
++        "webapp_exempt_components": sorted(webapp_exempt_components),
++    }
++
++
++def _collect_inventory_sets(inv: dict[str, Any]) -> dict[str, set[str]]:
++    domains = inv.get("domains", [])
++    exemptions = inv.get("scope_exemptions", [])
++    sets: dict[str, set[str]] = {
++        "cli_scripts": set(),
++        "cli_subcommands": set(),
++        "cli_modules": set(),
++        "cli_only_skills": set(),
++        "pyqt_tabs": set(),
++        "gui_helpers": set(),
++        "web_api_modules": set(),
++        "web_routes": set(),
++        "web_service_modules": set(),
++        "web_job_modules": set(),
++        "webapp_pages": set(),
++        "webapp_exempt_components": set(),
++    }
++    for d in domains:
++        for key in (
++            "cli_scripts",
++            "cli_subcommands",
++            "cli_modules",
++            "pyqt_tabs",
++            "gui_helpers",
++            "web_api_modules",
++            "web_routes",
++            "web_service_modules",
++            "web_job_modules",
++            "webapp_pages",
++        ):
++            sets[key].update(d.get(key, []))
++    for ex in exemptions:
++        if ex.get("repo") != "QuantStudio":
++            continue
++        p = str(ex.get("path", ""))
++        cat = ex.get("category")
++        if cat == "cli_only_skill":
++            sets["cli_only_skills"].add(p)
++        elif p.startswith("webapp/src/pages/") and p.endswith(".vue"):
++            sets["webapp_pages"].add(p)
++        elif p.startswith("webapp/src/components/"):
++            sets["webapp_exempt_components"].add(p)
++    return sets
++
++
++def _check_shared_registries(reader: SourceReader, inv: dict[str, Any]) -> list[str]:
++    errors: list[str] = []
++    reg = inv.get("shared_contract_registries", {})
++
++    cfg_tree = ast.parse(reader.read_text("quantstudio/ptrade_deploy/config.py"))
++    src_profiles = _eval_literal_sequence(_extract_assign_node(cfg_tree, "PROFILES"))
++    if src_profiles != reg.get("ptrade_deploy.config.PROFILES"):
++        errors.append(f"PROFILES mismatch: src={src_profiles} inv={reg.get('ptrade_deploy.config.PROFILES')}")
++
++    hm_tree = ast.parse(reader.read_text("quantstudio/ptrade_deploy/handoff_manifest.py"))
++    for key, sym in (
++        ("ptrade_deploy.handoff_manifest.ALLOWED_VERDICTS", "ALLOWED_VERDICTS"),
++        ("ptrade_deploy.handoff_manifest.BLOCKED_VERDICTS", "BLOCKED_VERDICTS"),
++        ("ptrade_deploy.handoff_manifest.ALLOWED_DB_FALLBACK_REASONS", "ALLOWED_DB_FALLBACK_REASONS"),
++    ):
++        val = sorted(_eval_literal_sequence(_extract_assign_node(hm_tree, sym)))
++        if val != sorted(reg.get(key, [])):
++            errors.append(f"{key} mismatch: src={val} inv={reg.get(key)}")
++
++    pp_tree = ast.parse(reader.read_text("quantstudio/core/path_policy.py"))
++    path_modes = sorted(_extract_enum_members(pp_tree, "PathMode").values())
++    if path_modes != sorted(reg.get("core.path_policy.PathMode", [])):
++        errors.append(f"PathMode mismatch: src={path_modes} inv={reg.get('core.path_policy.PathMode')}")
++
++    cf_tree = ast.parse(reader.read_text("quantstudio/core/confirm.py"))
++    confirm_levels = _extract_enum_members(cf_tree, "ConfirmLevel")
++    if confirm_levels != reg.get("core.confirm.ConfirmLevel"):
++        errors.append(f"ConfirmLevel mismatch: src={confirm_levels} inv={reg.get('core.confirm.ConfirmLevel')}")
++
++    jc_tree = ast.parse(reader.read_text("quantstudio/core/job_contract.py"))
++    job_states = sorted(_extract_enum_members(jc_tree, "JobState").values())
++    if job_states != sorted(reg.get("core.job_contract.JobState", [])):
++        errors.append(f"JobState mismatch: src={job_states} inv={reg.get('core.job_contract.JobState')}")
++    rep_states = sorted(_extract_enum_members(jc_tree, "ReportStatus").values())
++    if rep_states != sorted(reg.get("core.job_contract.ReportStatus", [])):
++        errors.append(f"ReportStatus mismatch: src={rep_states} inv={reg.get('core.job_contract.ReportStatus')}")
++    err_map_node = _extract_assign_node(jc_tree, "ERROR_MAP")
++    err_keys = sorted(ast.literal_eval(err_map_node).keys())
++    if err_keys != sorted(reg.get("core.job_contract.ERROR_MAP_KEYS", [])):
++        errors.append(f"ERROR_MAP keys mismatch: src_len={len(err_keys)} inv_len={len(reg.get('core.job_contract.ERROR_MAP_KEYS', []))}")
++
++    dm_tree = ast.parse(reader.read_text("quantstudio/strategy_compiler/design_metadata.py"))
++    valid_profiles = sorted(_eval_literal_sequence(_extract_assign_node(dm_tree, "VALID_PROFILES")))
++    if valid_profiles != sorted(reg.get("strategy_compiler.design_metadata.VALID_PROFILES", [])):
++        errors.append(f"VALID_PROFILES mismatch: src={valid_profiles}")
++
++    rd_tree = ast.parse(reader.read_text("quantstudio/strategy_compiler/render.py"))
++    tpl_map_node = _extract_assign_node(rd_tree, "_PROFILE_TEMPLATE_MAP")
++    tpl_keys = sorted(ast.literal_eval(tpl_map_node).keys())
++    if tpl_keys != sorted(reg.get("strategy_compiler.render._PROFILE_TEMPLATE_MAP_KEYS", [])):
++        errors.append(f"_PROFILE_TEMPLATE_MAP keys mismatch: src={tpl_keys}")
++
++    # Verify deploy_tab.QUICK_PROFILES matches config.PROFILES
++    dt_tree = ast.parse(reader.read_text("quantstudio/gui/tabs/deploy_tab.py"))
++    quick_profiles = _eval_literal_sequence(_extract_assign_node(dt_tree, "QUICK_PROFILES"))
++    if quick_profiles != src_profiles:
++        errors.append(f"deploy_tab.QUICK_PROFILES mismatch: {quick_profiles} != {src_profiles}")
++
++    # Verify D-04 ghost entry still absent & OI-08 resolve_cli not in scripts
++    if reader.exists_dir("quantstudio/engine"):
++        errors.append("D-04 drift: quantstudio/engine unexpectedly exists; update known_gaps")
++    pyproj = tomllib.loads(reader.read_text("pyproject.toml"))
++    if "qs-resolve" in pyproj.get("project", {}).get("scripts", {}):
++        errors.append("OI-08 drift: qs-resolve registered in pyproject.toml; update known_gaps")
++
++    # Verify runner.default_policy module grouping & callers
++    dp_reg = reg.get("ptrade_deploy.runner.default_policy", {})
++    if dp_reg.get("module") != "quantstudio/ptrade_deploy/runner.py" or dp_reg.get("symbol") != "default_policy":
++        errors.append("ptrade_deploy.runner.default_policy registry metadata mismatch")
++
++    return errors
++
++
++def _ast_calls_func(tree: ast.Module, name: str) -> bool:
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Call):
++            if isinstance(node.func, ast.Name) and node.func.id == name:
++                return True
++            if isinstance(node.func, ast.Attribute) and node.func.attr == name:
++                return True
++    return False
++
++
++def _ast_imports_from(tree: ast.Module, module_substr: str, symbol: str) -> bool:
++    for node in ast.walk(tree):
++        if isinstance(node, ast.ImportFrom) and node.module and module_substr in node.module:
++            if any(alias.name == symbol for alias in node.names):
++                return True
++    return False
++
++
++def _check_security_gates(reader: SourceReader, discovered: dict[str, Any]) -> list[str]:
++    errors: list[str] = []
++
++    runner_tree = ast.parse(reader.read_text("quantstudio/ptrade_deploy/runner.py"))
++    if not any(isinstance(n, ast.FunctionDef) and n.name == "default_policy" for n in runner_tree.body):
++        errors.append("quantstudio/ptrade_deploy/runner.py missing def default_policy()")
++
++    for shell_path in (
++        "quantstudio/strategy_compiler/cli.py",
++        "quantstudio/gui/tabs/deploy_tab.py",
++        "quantstudio/web/jobs/ptrade_deploy_child.py",
++    ):
++        t = ast.parse(reader.read_text(shell_path))
++        if not (_ast_imports_from(t, "ptrade_deploy.runner", "default_policy") and _ast_calls_func(t, "default_policy")):
++            errors.append(f"{shell_path} missing import/call of ptrade_deploy.runner.default_policy()")
++
++    # Web ptrade_deploy API: create/resolve/cancel must call _guard(..., confirm=True), create checks ack 3 keys
++    pd_api_text = reader.read_text("quantstudio/web/api/ptrade_deploy.py")
++    pd_api_tree = ast.parse(pd_api_text)
++    for fn_name in ("create", "resolve", "cancel"):
++        fn_node = next(
++            (n for n in pd_api_tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == fn_name),
++            None,
++        )
++        if fn_node is None:
++            errors.append(f"web/api/ptrade_deploy.py missing {fn_name}")
++            continue
++        has_confirm_guard = any(
++            isinstance(n, ast.Call)
++            and isinstance(n.func, ast.Name)
++            and n.func.id == "_guard"
++            and any(
++                kw.arg == "confirm" and isinstance(kw.value, ast.Constant) and kw.value.value is True
++                for kw in n.keywords
++            )
++            for n in ast.walk(fn_node)
++        )
++        if not has_confirm_guard:
++            errors.append(f"web/api/ptrade_deploy.py:{fn_name} missing _guard(..., confirm=True)")
++    for ack_key in ("overwrite", "archive", "no_auto_rollback"):
++        if f'"{ack_key}"' not in pd_api_text:
++            errors.append(f"web/api/ptrade_deploy.py missing ack key {ack_key}")
++
++    # R1-2: web/api/delivery.py must stay verify-only (no export/import endpoints)
++    deliv_routes = [r for r in discovered["web_routes"] if "/api/deliveries" in r]
++    bad_deliv = [r for r in deliv_routes if "export" in r or "import" in r]
++    if bad_deliv:
++        errors.append(f"web/api/delivery.py violated verify-only boundary: {bad_deliv}")
++
++    # Web app.py mounts all api/*.py modules and enforces x-web-token
++    app_text = reader.read_text("quantstudio/web/app.py")
++    app_tree = ast.parse(app_text)
++    api_aliases: dict[str, str] = {}
++    for node in ast.walk(app_tree):
++        if isinstance(node, ast.ImportFrom) and node.module == "api" and node.level == 1:
++            for alias in node.names:
++                api_aliases[alias.asname or alias.name] = f"quantstudio/web/api/{alias.name}.py"
++    mounted: set[str] = set()
++    for node in ast.walk(app_tree):
++        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "include_router":
++            if node.args and isinstance(node.args[0], ast.Attribute) and isinstance(node.args[0].value, ast.Name):
++                alias_name = node.args[0].value.id
++                if alias_name in api_aliases:
++                    mounted.add(api_aliases[alias_name])
++    unmounted = sorted(set(discovered["web_api_modules"]) - mounted)
++    if unmounted:
++        errors.append(f"web/app.py failed to mount api modules: {unmounted}")
++    if "x-web-token" not in app_text:
++        errors.append("web/app.py missing x-web-token enforcement")
++
++    return errors
++
++
++def _scan_placeholders(obj: Any, path: str = "$") -> list[str]:
++    hits: list[str] = []
++    if isinstance(obj, dict):
++        for k, v in obj.items():
++            hits.extend(_scan_placeholders(v, f"{path}.{k}"))
++    elif isinstance(obj, list):
++        for idx, v in enumerate(obj):
++            hits.extend(_scan_placeholders(v, f"{path}[{idx}]"))
++    elif isinstance(obj, str):
++        for tok in PLACEHOLDER_TOKENS:
++            if tok in obj:
++                hits.append(f"{path} contains placeholder {tok!r}")
++    return hits
++
++
++def run_check(
++    repo: Path,
++    inventory_path: Path,
++    source_mode: str,
++    strict: bool,
++    *,
++    explicit_inventory: bool = False,
++) -> dict[str, Any]:
++    reader = SourceReader(repo, source_mode)
++    rel_inv = "config/three_end_parity_inventory.json"
++    if explicit_inventory:
++        if not inventory_path.is_file():
++            raise FileNotFoundError(f"Inventory file not found: {inventory_path}")
++        inv = json.loads(inventory_path.read_text(encoding="utf-8"))
++        inventory_source = "explicit_path"
++    elif source_mode == "head" and reader.exists_file(rel_inv):
++        inv = json.loads(reader.read_text(rel_inv))
++        inventory_source = "head"
++    elif inventory_path.is_file():
++        inv = json.loads(inventory_path.read_text(encoding="utf-8"))
++        inventory_source = "worktree" if source_mode == "worktree" else "worktree_fallback"
++    elif source_mode == "head":
++        try:
++            rel_custom = str(inventory_path.relative_to(repo)).replace("\\", "/")
++        except ValueError:
++            rel_custom = rel_inv
++        inv = json.loads(reader.read_text(rel_custom))
++        inventory_source = "head"
++    else:
++        raise FileNotFoundError(f"Inventory file not found: {inventory_path}")
++
++    discovered = _discover_source_inventory(reader)
++    inv_sets = _collect_inventory_sets(inv)
++
++    # Check 1: bidirectional zero diff
++    diff_details: dict[str, dict[str, list[str]]] = {}
++    diff_errors: list[str] = []
++    total_discovered = 0
++    for cat, src_list in discovered.items():
++        src_set = set(src_list)
++        inv_set = inv_sets[cat]
++        total_discovered += len(src_set)
++        missing_in_inv = sorted(src_set - inv_set)
++        extra_in_inv = sorted(inv_set - src_set)
++        if missing_in_inv or extra_in_inv:
++            diff_details[cat] = {
++                "missing_from_inventory": missing_in_inv,
++                "extra_in_inventory": extra_in_inv,
++            }
++            diff_errors.append(
++                f"{cat}: missing_from_inventory={missing_in_inv}, extra_in_inventory={extra_in_inv}"
++            )
++
++    # Check 2: shared registries
++    registry_errors = _check_shared_registries(reader, inv)
++
++    # Check 3: security gates
++    gate_errors = _check_security_gates(reader, discovered)
++
++    # Check 4: anti-placeholder, exemptions, W1/W5 known_gaps, coverage count, >=3 behavior targets
++    hygiene_errors = _scan_placeholders(inv)
++    exemptions = inv.get("scope_exemptions", [])
++    exempt_repo_items = 0
++    for ex in exemptions:
++        if not str(ex.get("reason", "")).strip():
++            hygiene_errors.append(f"Empty exemption reason for {ex.get('id')}")
++        if ex.get("repo") == "QuantStudio":
++            p = str(ex.get("path", ""))
++            # Count discovered items covered via scope_exemptions
++            for cat in ("cli_only_skills", "webapp_pages", "webapp_exempt_components"):
++                if p in discovered[cat]:
++                    exempt_repo_items += 1
++
++    gaps_by_id = {g.get("gap_id"): g for g in inv.get("known_gaps", [])}
++    for gid in REQUIRED_W1_W5_GAP_IDS:
++        g = gaps_by_id.get(gid)
++        if not g:
++            hygiene_errors.append(f"known_gaps missing {gid}")
++            continue
++        for fld in REQUIRED_GAP_FIELDS:
++            if not str(g.get(fld, "")).strip():
++                hygiene_errors.append(f"known_gaps[{gid}] missing non-empty {fld}")
++
++    for d in inv.get("domains", []):
++        if d.get("tier") == "A" and not d.get("security_gates"):
++            hygiene_errors.append(f"Tier A domain {d.get('domain_id')} has empty security_gates")
++
++    targets = inv.get("behavior_parity_targets", {})
++    min_per = int(targets.get("min_per_domain", 0))
++    if min_per < 3:
++        hygiene_errors.append(f"behavior_parity_targets.min_per_domain={min_per} < 3")
++    dom_targets = targets.get("domains")
++    if not isinstance(dom_targets, dict) or not dom_targets:
++        hygiene_errors.append("behavior_parity_targets.domains must be a non-empty dict")
++    else:
++        for req_dom in REQUIRED_BEHAVIOR_DOMAINS:
++            if req_dom not in dom_targets:
++                hygiene_errors.append(f"behavior_parity_targets.domains missing required domain: {req_dom}")
++            elif int(dom_targets[req_dom]) < 3:
++                hygiene_errors.append(f"behavior_parity_targets[{req_dom}]={dom_targets[req_dom]} < 3")
++        for dom, cnt in dom_targets.items():
++            if int(cnt) < 3:
++                hygiene_errors.append(f"behavior_parity_targets[{dom}]={cnt} < 3")
++
++    covered_in_inv = sum(
++        len(set(discovered[cat]) & inv_sets[cat]) for cat in discovered
++    )
++    uncovered_count = sum(
++        len(set(discovered[cat]) - inv_sets[cat]) for cat in discovered
++    )
++    if strict and (inv.get("schema_version") != "1.0" or not inv.get("meta", {}).get("spec_ref")):
++        hygiene_errors.append("Strict metadata check failed")
++
++    all_errors = diff_errors + registry_errors + gate_errors + hygiene_errors
++    return {
++        "source_mode": source_mode,
++        "inventory_source": inventory_source,
++        "all_passed": len(all_errors) == 0,
++        "coverage": {
++            "total_discovered": total_discovered,
++            "covered_count": covered_in_inv,
++            "exempt_count": exempt_repo_items,
++            "uncovered_count": uncovered_count,
++        },
++        "discovered_counts": {k: len(v) for k, v in discovered.items()},
++        "checks": {
++            "check1_bidirectional_diff": {"passed": len(diff_errors) == 0, "diffs": diff_details},
++            "check2_shared_registries": {"passed": len(registry_errors) == 0, "errors": registry_errors},
++            "check3_security_gates": {"passed": len(gate_errors) == 0, "errors": gate_errors},
++            "check4_ops_2026_0003_hygiene": {"passed": len(hygiene_errors) == 0, "errors": hygiene_errors},
++        },
++        "errors": all_errors,
++    }
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description="RFP-M2-003 (M2-S2) 三端一致性对照清单只读静态抽取机检脚本"
++    )
++    default_repo = Path(__file__).resolve().parents[1]
++    parser.add_argument("--repo", default=str(default_repo), help="仓库根目录")
++    parser.add_argument(
++        "--inventory",
++        default=None,
++        help="清单 JSON 路径（默认 <repo>/config/three_end_parity_inventory.json）",
++    )
++    parser.add_argument(
++        "--source",
++        choices=("worktree", "head"),
++        default="worktree",
++        help="只读静态抽取来源：worktree（默认，CI 与本地验收口径）或 head（基线对照）",
++    )
++    parser.add_argument("--json", action="store_true", help="输出结构化 JSON 结果")
++    parser.add_argument("--strict", action="store_true", help="启用严格元数据断言")
++    args = parser.parse_args(argv)
++
++    repo = Path(args.repo).resolve()
++    explicit = args.inventory is not None
++    inv_path = Path(args.inventory).resolve() if explicit else (repo / "config" / "three_end_parity_inventory.json")
++    result = run_check(repo, inv_path, args.source, args.strict, explicit_inventory=explicit)
++
++    if args.json:
++        print(json.dumps(result, ensure_ascii=False, indent=2))
++    else:
++        cov = result["coverage"]
++        print(
++            f"[three-end-parity] source={result['source_mode']} "
++            f"total_discovered={cov['total_discovered']} "
++            f"covered_count={cov['covered_count']} "
++            f"exempt_count={cov['exempt_count']} "
++            f"uncovered_count={cov['uncovered_count']} "
++            f"verdict={'PASS' if result['all_passed'] else 'FAIL'}"
++        )
++        for err in result["errors"]:
++            print(f"  ERROR: {err}", file=sys.stderr)
++    return 0 if result["all_passed"] else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_m2_s2_three_end_behavior_parity.py b/tests/test_m2_s2_three_end_behavior_parity.py
+new file mode 100644
+index 00000000..0d3f87fc
+--- /dev/null
++++ b/tests/test_m2_s2_three_end_behavior_parity.py
+@@ -0,0 +1,961 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-003 (M2-S2 / OI-07 / T2): CLI / PyQt / Web 三端防同源行为级 Parity 测试套件。
++
++覆盖 spec §6.2 要求（4 个零碰撞共享能力域，每域 >=3 条，合计 14 条）：
++1. deploy_and_handoff（4 条 >= 3）：W2 PTrade 部署与 17 字段交接安全门三端行为 Parity；
++2. manual_resolve（3 条 >= 3）：W2 人工检查解除三端行为 Parity；
++3. delivery_verify（3 条 >= 3）：交付包只读校验三端行为 Parity（守住 R1-2 / verify-only）；
++4. shared_gates_and_inventory_guard（4 条 >= 3）：共享错误码/确认门映射及清单机检自证与反证必红。
++
++防同源硬约束（spec §6.2）：
++- 本文件内所有预期规格值（档位、错误码三元组、L1/L2/L3 确认规则、预期产物哈希口径等）
++  均按《spec v1.0 / 契约规格》独立构造字面量，严禁从被测模块导入同源常量用于自我断言。
++- 全程在 tmp_path + monkeypatch 纯沙盒运行，零写入主仓/真实库，不触发常驻进程。
++"""
++from __future__ import annotations
++
++import hashlib
++import io
++import json
++import shutil
++import subprocess
++import sys
++import time
++import urllib.error
++import urllib.request
++from pathlib import Path
++
++import pytest
++
++REPO = Path(__file__).resolve().parents[1]
++if str(REPO) not in sys.path:
++    sys.path.insert(0, str(REPO))
++
++
++# ---------------------------------------------------------------------------
++# 独立规格字面量（防同源：不从被测模块导入同类常量）
++# ---------------------------------------------------------------------------
++
++_SPEC_PROFILES = ("daily_eod_1450", "daily_open_0931", "minute_keep")
++_SPEC_KEEP_VERSIONS_ALLOWED = (None, 10, 5)
++_SPEC_HANDOFF_REF = "spec §5.1 v1.0"
++_SPEC_CREATED_AT = "2026-12-15T12:00:00+08:00"
++_SPEC_ALIGNMENT_BASIS = "window=2024-01-01..2025-12-31;universe=CSI300;bench=000300.SH"
++
++#: 独立规格表：code -> (HTTP, CLI exit, GUI label)
++_SPEC_ERROR_MATRIX: dict[str, tuple[int, int, str]] = {
++    "VALIDATION": (422, 2, "参数错误"),
++    "NOT_FOUND": (404, 2, "未找到"),
++    "CONFLICT": (409, 3, "冲突"),
++    "FORBIDDEN": (403, 3, "无权限"),
++    "PRODUCTION_READONLY": (403, 3, "生产只读"),
++    "X_CONFIRM_REQUIRED": (403, 2, "缺少确认头"),
++    "L2_REQUIRED": (422, 2, "缺少 L2 确认"),
++    "PATH_OUTSIDE_ALLOWED": (403, 3, "路径越界"),
++    "PATH_ARBITRARY_TARGET": (403, 3, "任意目标拒绝"),
++    "ARTIFACT_INTEGRITY_FAILED": (409, 9, "产物完整性失败"),
++    "KERNEL_ERROR": (500, 8, "内核错误"),
++}
++
++
++def _sha256_file(path: Path) -> str:
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def _repo_head_sha() -> str:
++    return subprocess.check_output(
++        ["git", "-C", str(REPO), "rev-parse", "HEAD"],
++        text=True,
++    ).strip()
++
++
++def _seed_child_authority(job_id: str, job_dir: Path) -> None:
++    """父进程预留写入模拟（仅供 ptrade_deploy_child ManifestStore(enforce=True) 校验）。"""
++    job_dir.mkdir(parents=True, exist_ok=True)
++    job_path = job_dir / "job.json"
++    if not job_path.is_file():
++        job_path.write_text(
++            json.dumps(
++                {
++                    "job_id": job_id,
++                    "kind": "ptrade_deploy",
++                    "state": "running",
++                    "intent": "none",
++                    "attempt": 0,
++                    "manual_check": "none",
++                    "params": {},
++                    "pid": None,
++                    "create_time": None,
++                    "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
++                    "finished_at": None,
++                    "exit_code": None,
++                    "error": None,
++                },
++                ensure_ascii=False,
++            ),
++            encoding="utf-8",
++        )
++
++
++def _build_sandbox_ptrade_deploy_env(
++    tmp_path: Path,
++    monkeypatch: pytest.MonkeyPatch,
++    *,
++    strategy_id: str = "parity_demo",
++    verdict: str = "PASS",
++    outside_source: bool = False,
++):
++    from quantstudio.core.path_policy import operator_policy
++    from quantstudio.ptrade_deploy import handoff_manifest as hm
++    from quantstudio.ptrade_deploy import runner as deploy_runner
++    from quantstudio.ptrade_deploy.quickmode import build_quick_config
++    from quantstudio.strategy_compiler.source_import import convert_source
++    from quantstudio.web.jobs import ptrade_deploy_child as deploy_child
++
++    raw_root = tmp_path / "raw_src"
++    src_root = tmp_path / "output" / "ptrade_export"
++    out_root = tmp_path / "Demo_account_Real_account"
++    outside_root = tmp_path / "outside_dir"
++    for d in (raw_root, src_root, out_root, outside_root):
++        d.mkdir(parents=True, exist_ok=True)
++
++    raw_py = raw_root / f"{strategy_id}_local.py"
++    raw_py.write_text(
++        "# local strategy\n"
++        "def initialize(context):\n"
++        "    g.max_hold = 5\n\n"
++        "def handle_data(context, data):\n"
++        "    pass\n",
++        encoding="utf-8",
++    )
++    hop1 = convert_source(str(raw_py), strategy_id=strategy_id, verbose=False)
++    assert getattr(hop1, "converted_code", None), f"hop1 convert_source failed: {hop1}"
++
++    target_dir = (outside_root / strategy_id) if outside_source else (src_root / strategy_id)
++    target_dir.mkdir(parents=True, exist_ok=True)
++    product_py = target_dir / f"{strategy_id}_ptrade.py"
++    product_py.write_text(hop1.converted_code, encoding="utf-8")
++
++    gen_ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 180))
++    Path(str(product_py) + ".gen.json").write_text(
++        json.dumps({"strategy_id": strategy_id, "product": product_py.name, "gen_ts": gen_ts}),
++        encoding="utf-8",
++    )
++
++    align_report = target_dir / "alignment_report.json"
++    align_report.write_text(
++        json.dumps(
++            {
++                "artifact_id": strategy_id,
++                "alignment_basis": _SPEC_ALIGNMENT_BASIS,
++                "alignment_verdict": verdict,
++            },
++            ensure_ascii=False,
++            indent=2,
++        ),
++        encoding="utf-8",
++    )
++    equiv_report = target_dir / "equiv_report.json"
++    equiv_report.write_text(
++        json.dumps({"artifact_id": strategy_id, "nav_diff_max": 0.0, "passed": verdict == "PASS"}),
++        encoding="utf-8",
++    )
++
++    head_sha = _repo_head_sha()
++    hm_payload = hm.build_handoff_manifest(
++        artifact_id=strategy_id,
++        ptrade_backtest_path=str(product_py),
++        alignment_report_path=str(align_report),
++        alignment_verdict=verdict,
++        spec_ref=_SPEC_HANDOFF_REF,
++        source_commit_sha=head_sha,
++        alignment_basis=_SPEC_ALIGNMENT_BASIS,
++        equiv_report_path=str(equiv_report),
++        transform_policy="ptrade-default/daily-bar-v1",
++        source_strategy_sha256=_sha256_file(raw_py),
++        source_strategy_path=str(raw_py),
++        db_path_requested="D:/sandbox/quantstudio.db",
++        db_path_used="D:/sandbox/quantstudio.db",
++        producer_commit=head_sha,
++        created_at=_SPEC_CREATED_AT,
++    )
++    handoff_sidecar = Path(str(product_py) + ".handoff.json")
++    handoff_sidecar.write_text(json.dumps(hm_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++
++    cfg_path = tmp_path / "deploy.yaml"
++    cfg_path.write_text(
++        build_quick_config(
++            strategy_id,
++            str(product_py),
++            profile=_SPEC_PROFILES[0],
++            output_root=str(out_root),
++            dir_name=strategy_id,
++            keep_versions=_SPEC_KEEP_VERSIONS_ALLOWED[1],
++        ),
++        encoding="utf-8",
++    )
++
++    captured_policies: list[object] = []
++    orig_run_deploy = deploy_runner.run_deploy
++
++    def _sandbox_default_policy():
++        p = operator_policy(
++            source_roots=(src_root,),
++            output_roots=(out_root,),
++            allow_arbitrary=False,
++        )
++        captured_policies.append(p)
++        return p
++
++    monkeypatch.setattr(deploy_runner, "default_policy", _sandbox_default_policy)
++    monkeypatch.setattr(deploy_child, "DEMO_ROOT", out_root)
++
++    return {
++        "strategy_id": strategy_id,
++        "src_root": src_root,
++        "out_root": out_root,
++        "product_py": product_py,
++        "cfg_path": cfg_path,
++        "captured_policies": captured_policies,
++        "orig_run_deploy": orig_run_deploy,
++    }
++
++
++def _collect_output_hashes(out_dir: Path, strategy_id: str) -> dict[str, str]:
++    return {
++        "product": _sha256_file(out_dir / f"{strategy_id}_trade.py"),
++        "report": _sha256_file(out_dir / "report.md"),
++        "runbook": _sha256_file(out_dir / "runbook.md"),
++    }
++
++
++def _make_isolated_web_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, token_text: str = "PARITY-TOKEN-01"):
++    pytest.importorskip("fastapi")
++    from fastapi.testclient import TestClient
++    from quantstudio.web.app import create_app
++    from quantstudio.web.core import config as web_cfg
++
++    data_root = tmp_path / "web_data"
++    data_root.mkdir(parents=True, exist_ok=True)
++    token_path = data_root / "web_session.token"
++    token_path.write_text(token_text, encoding="utf-8")
++
++    monkeypatch.setenv("QUANTSTUDIO_DATA_ROOT", str(data_root))
++    monkeypatch.setattr(web_cfg, "kernel_data_root", lambda: data_root.resolve())
++    monkeypatch.setattr(
++        web_cfg,
++        "gui_aux_paths",
++        lambda: {
++            "kernel_db": data_root / "quantstudio.db",
++            "kernel_quarantine": data_root / "quarantine.db",
++        },
++    )
++
++    settings = web_cfg.Settings(
++        host="127.0.0.1",
++        port=8300,
++        data_root=data_root,
++        token_path=token_path,
++        dist_dir=REPO / "webapp" / "dist",
++        expect_root=tmp_path,
++        db_path=data_root / "quantstudio.db",
++        quarantine_path=data_root / "quarantine.db",
++        jobs_dir=data_root / "web_agent_audit",
++    )
++    app = create_app(settings)
++    monkeypatch.setattr(app.state.ptrade_deploy_manager, "_exit_confirmed", lambda _job: True)
++    client = TestClient(app, base_url="http://127.0.0.1:8300")
++    return app, client, data_root, token_path, token_text
++
++
++def _seed_unconfirmed_deploy_job(data_root: Path, *, job_id: str = "job_parity_01") -> tuple[Path, str]:
++    target_dir = data_root / "demo_target"
++    target_dir.mkdir(parents=True, exist_ok=True)
++    artifacts = []
++    for fname, body in (
++        ("demo_trade.py", b"# trade product\n"),
++        ("report.md", b"# deploy report\n"),
++        ("runbook.md", b"# deploy runbook\n"),
++    ):
++        fp = target_dir / fname
++        fp.write_bytes(body)
++        artifacts.append(
++            {
++                "name": fname,
++                "path": str(fp),
++                "sha256": hashlib.sha256(body).hexdigest(),
++            }
++        )
++    Path(str(target_dir / "demo_trade.py") + ".gen.json").write_text('{"gen_ts": "2026-12-15T00:00:00"}', encoding="utf-8")
++
++    job_dir = data_root / "web_agent_ptrade_deploy" / "deploys" / job_id
++    job_dir.mkdir(parents=True, exist_ok=True)
++    job_doc = {
++        "job_id": job_id,
++        "kind": "ptrade_deploy",
++        "state": "unconfirmed",
++        "intent": "timeout",
++        "attempt": 0,
++        "manual_check": "required",
++        "target": {"dir": str(target_dir), "name_safe": "demo_target"},
++        "target_key": str(target_dir),
++        "source": {"path": str(target_dir / "demo_trade.py"), "sha256": "a" * 64},
++        "report": {"path": str(target_dir / "report.md"), "sha256": "b" * 64},
++        "artifacts": artifacts,
++        "error": {"code": "TIMEOUT", "message": "等待退出超时"},
++        "exit_code": None,
++        "pid": 99999999,
++        "create_time": 1.0,
++        "created_at": "2026-12-15T10:00:00",
++        "finished_at": None,
++    }
++    job_file = job_dir / "job.json"
++    job_file.write_text(json.dumps(job_doc, ensure_ascii=False, indent=2), encoding="utf-8")
++    snap_sha = hashlib.sha256(job_file.read_bytes()).hexdigest()
++    return job_dir, snap_sha
++
++
++def _install_testclient_urllib_bridge(monkeypatch: pytest.MonkeyPatch, client) -> None:
++    """将 resolve_cli 的 urllib 请求路由至内存 FastAPI TestClient（零端口占用）。"""
++
++    def _fake_urlopen(req, timeout=15.0):
++        full_url = req.full_url if hasattr(req, "full_url") else str(req)
++        marker = "127.0.0.1:8300"
++        path = "/" + full_url.split(marker, 1)[1].lstrip("/") if marker in full_url else full_url
++        headers = {k: v for k, v in req.header_items()}
++        resp = client.request(req.get_method(), path, content=req.data, headers=headers)
++        if resp.status_code >= 400:
++            raise urllib.error.HTTPError(
++                full_url,
++                resp.status_code,
++                resp.reason_phrase,
++                resp.headers,
++                io.BytesIO(resp.content),
++            )
++
++        class _Resp:
++            def __init__(self, r):
++                self.status = r.status_code
++                self._content = r.content
++
++            def read(self):
++                return self._content
++
++            def __enter__(self):
++                return self
++
++            def __exit__(self, *a):
++                return False
++
++        return _Resp(resp)
++
++    class _Opener:
++        def open(self, req, timeout=15.0):
++            return _fake_urlopen(req, timeout=timeout)
++
++    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
++    monkeypatch.setattr(urllib.request, "build_opener", lambda *a, **kw: _Opener())
++
++
++# ===========================================================================
++# 域 1 · deploy_and_handoff（4 条 >= 3）
++# ===========================================================================
++
++
++def test_d1_deploy_valid_artifact_three_end_sha_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[deploy_and_handoff 1/4] 合法第一跳产物+17字段manifest经 CLI / PyQt / Web 产出 SHA-256 逐位一致。"""
++    from quantstudio.gui.tabs.deploy_tab import run_deploy_kernel
++    from quantstudio.strategy_compiler.cli import main as cli_main
++    from quantstudio.web.jobs import ptrade_deploy_child as deploy_child
++
++    env = _build_sandbox_ptrade_deploy_env(tmp_path, monkeypatch, verdict="PASS")
++    strat_out = env["out_root"] / env["strategy_id"]
++
++    # 1. CLI
++    rc_cli = cli_main(["deploy", str(env["cfg_path"])])
++    assert rc_cli == 0
++    sha_cli = _collect_output_hashes(strat_out, env["strategy_id"])
++
++    # 2. PyQt
++    shutil.rmtree(strat_out)
++    res_gui = run_deploy_kernel(str(env["cfg_path"]))
++    assert res_gui["status"] == "PASS"
++    sha_gui = _collect_output_hashes(strat_out, env["strategy_id"])
++
++    # 3. Web child
++    shutil.rmtree(strat_out)
++    job_dir = tmp_path / "web_child_job"
++    _seed_child_authority("j_parity_ok", job_dir)
++    rc_web = deploy_child.main([
++        "--job-id", "j_parity_ok",
++        "--product", str(env["product_py"]),
++        "--name", env["strategy_id"],
++        "--profile", _SPEC_PROFILES[0],
++        "--keep-versions", str(_SPEC_KEEP_VERSIONS_ALLOWED[1]),
++        "--job-dir", str(job_dir),
++        "--manifest", str(job_dir / "manifest.json"),
++    ])
++    assert rc_web == 0
++    sha_web = _collect_output_hashes(strat_out, env["strategy_id"])
++
++    assert sha_cli == sha_gui == sha_web
++    assert len(env["captured_policies"]) == 3
++    for pol in env["captured_policies"]:
++        assert pol.mode.value == "operator"
++        assert pol.allow_arbitrary is False
++        assert pol.source_roots == (env["src_root"],)
++        assert pol.output_roots == (env["out_root"],)
++
++
++def test_d1_deploy_outside_source_root_blocked_three_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[deploy_and_handoff 2/4] 越界来源路径在 CLI / PyQt / Web 三端一致阻断（PATH_OUTSIDE_ALLOWED）。"""
++    from quantstudio.gui.tabs.deploy_tab import run_deploy_kernel
++    from quantstudio.strategy_compiler.cli import main as cli_main
++    from quantstudio.web.jobs import ptrade_deploy_child as deploy_child
++
++    env = _build_sandbox_ptrade_deploy_env(tmp_path, monkeypatch, outside_source=True)
++
++    rc_cli = cli_main(["deploy", str(env["cfg_path"])])
++    assert rc_cli == 1
++
++    res_gui = run_deploy_kernel(str(env["cfg_path"]))
++    assert res_gui["status"] == "FAIL"
++    assert "PATH_OUTSIDE_ALLOWED" in (res_gui["stages"]["P0_preflight"]["reason"] or "")
++
++    job_dir = tmp_path / "web_child_outside"
++    _seed_child_authority("j_parity_outside", job_dir)
++    rc_web = deploy_child.main([
++        "--job-id", "j_parity_outside",
++        "--product", str(env["product_py"]),
++        "--name", env["strategy_id"],
++        "--profile", _SPEC_PROFILES[0],
++        "--job-dir", str(job_dir),
++        "--manifest", str(job_dir / "manifest.json"),
++    ])
++    assert rc_web == 3
++    manifest = json.loads((job_dir / "manifest.json").read_text(encoding="utf-8"))
++    assert manifest["state"] == "err"
++    assert "PATH_OUTSIDE_ALLOWED" in (manifest["stages"]["P0_preflight"]["reason"] or "")
++
++
++def test_d1_deploy_invalid_keep_versions_blocked_three_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[deploy_and_handoff 3/4] 非法 keep_versions=0 在 CLI / PyQt / Web 子进程与 Web API 一致拒绝。"""
++    import yaml
++    from quantstudio.gui.tabs.deploy_tab import run_deploy_kernel
++    from quantstudio.strategy_compiler.cli import main as cli_main
++    from quantstudio.web.jobs import ptrade_deploy_child as deploy_child
++
++    env = _build_sandbox_ptrade_deploy_env(tmp_path, monkeypatch, verdict="PASS")
++    cfg = yaml.safe_load(env["cfg_path"].read_text(encoding="utf-8"))
++    cfg["output"]["keep_versions"] = 0
++    env["cfg_path"].write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
++
++    assert cli_main(["deploy", str(env["cfg_path"])]) == 1
++
++    res_gui = run_deploy_kernel(str(env["cfg_path"]))
++    assert res_gui["status"] == "FAIL"
++    assert "keep_versions" in (res_gui["stages"]["P0_preflight"]["reason"] or "")
++
++    job_dir = tmp_path / "web_child_kv0"
++    _seed_child_authority("j_parity_kv0", job_dir)
++    rc_web = deploy_child.main([
++        "--job-id", "j_parity_kv0",
++        "--product", str(env["product_py"]),
++        "--name", env["strategy_id"],
++        "--profile", _SPEC_PROFILES[0],
++        "--keep-versions", "0",
++        "--job-dir", str(job_dir),
++        "--manifest", str(job_dir / "manifest.json"),
++    ])
++    assert rc_web == 3
++
++    _app, client, _dr, _tp, token = _make_isolated_web_app(tmp_path, monkeypatch)
++    headers = {"X-Web-Token": token, "X-Confirm": "true"}
++    for bad_kv in (0, True, 1.5):
++        resp = client.post(
++            "/api/deploys/ptrade",
++            headers=headers,
++            json={
++                "product_path": str(env["product_py"]),
++                "profile": _SPEC_PROFILES[0],
++                "keep_versions": bad_kv,
++                "ack": {"overwrite": True, "archive": True, "no_auto_rollback": True},
++            },
++        )
++        assert resp.status_code == 422
++        assert resp.json()["error"]["code"] == "VALIDATION"
++
++
++def test_d1_deploy_handoff_unknown_verdict_blocked_three_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[deploy_and_handoff 4/4] 交接 manifest alignment_verdict=UNKNOWN 在三端均阻断。"""
++    from quantstudio.gui.tabs.deploy_tab import run_deploy_kernel
++    from quantstudio.strategy_compiler.cli import main as cli_main
++    from quantstudio.web.jobs import ptrade_deploy_child as deploy_child
++
++    env = _build_sandbox_ptrade_deploy_env(tmp_path, monkeypatch, verdict="UNKNOWN")
++
++    assert cli_main(["deploy", str(env["cfg_path"])]) == 1
++
++    res_gui = run_deploy_kernel(str(env["cfg_path"]))
++    assert res_gui["status"] == "FAIL"
++    assert "HANDOFF_VERDICT_BLOCKED" in (res_gui["stages"]["P0_preflight"]["reason"] or "")
++
++    job_dir = tmp_path / "web_child_unknown"
++    _seed_child_authority("j_parity_unk", job_dir)
++    rc_web = deploy_child.main([
++        "--job-id", "j_parity_unk",
++        "--product", str(env["product_py"]),
++        "--name", env["strategy_id"],
++        "--profile", _SPEC_PROFILES[0],
++        "--job-dir", str(job_dir),
++        "--manifest", str(job_dir / "manifest.json"),
++    ])
++    assert rc_web == 3
++    manifest = json.loads((job_dir / "manifest.json").read_text(encoding="utf-8"))
++    assert manifest["state"] == "err"
++    assert "HANDOFF_VERDICT_BLOCKED" in (manifest["stages"]["P0_preflight"]["reason"] or "")
++
++
++# ===========================================================================
++# 域 2 · manual_resolve（3 条 >= 3）
++# ===========================================================================
++
++
++def test_d2_manual_resolve_valid_snapshot_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[manual_resolve 1/3] 合法快照+确认+basis 经 Web API / CLI resolve_cli / PyQt call_bound 结果态一致且幂等。"""
++    from quantstudio.ptrade_deploy import resolve_cli
++
++    _app, client, data_root, token_path, token = _make_isolated_web_app(tmp_path, monkeypatch)
++    _install_testclient_urllib_bridge(monkeypatch, client)
++
++    job_dir, snap_sha = _seed_unconfirmed_deploy_job(data_root, job_id="job_res_ok")
++    basis_text = "已人工核对三件产物与前像完整，确认解除挂起"
++
++    # 1. CLI resolve_cli 首次提交 -> HTTP 200 / rc=0
++    rc_cli = resolve_cli.main([
++        "--base-url", "http://127.0.0.1:8300",
++        "--job-id", "job_res_ok",
++        "--disposition", "keep_and_fix",
++        "--by", "parity_tester",
++        "--basis", basis_text,
++        "--before-snapshot-sha256", snap_sha,
++        "--token", token,
++    ])
++    assert rc_cli == 0
++    assert (job_dir / "pre_resolve_snapshot.json").is_file()
++
++    # 2. PyQt 自动取密绑定路径以同指纹提交（幂等重放）-> HTTP 200 且结果态一致
++    bindings = [resolve_cli.InstanceBinding(scheme="http", host="127.0.0.1", port=8300, token_path=token_path)]
++    st_gui, body_gui = resolve_cli.call_bound(
++        bindings,
++        "http://127.0.0.1:8300",
++        job_id="job_res_ok",
++        disposition="keep_and_fix",
++        by="parity_tester",
++        basis=basis_text,
++        before_snapshot_sha256=snap_sha,
++    )
++    assert st_gui == 200
++    assert body_gui["state"] == "err"
++    assert body_gui["manual_check"] == "none"
++
++    # 3. Web 路由再读状态 -> 与前两者完全一致
++    r_web = client.get("/api/deploys/ptrade/job_res_ok", headers={"X-Web-Token": token})
++    assert r_web.status_code == 200
++    web_doc = r_web.json()
++    assert web_doc["state"] == "err"
++    assert web_doc["manual_check"] == "none"
++    job_disk = json.loads((job_dir / "job.json").read_text(encoding="utf-8"))
++    assert job_disk["resolution"]["verdict"] == "released"
++
++
++def test_d2_manual_resolve_snapshot_mismatch_conflict_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[manual_resolve 2/3] 错误 before_snapshot_sha256 在 Web / CLI / PyQt 均返回 409 CONFLICT。"""
++    from quantstudio.ptrade_deploy import resolve_cli
++
++    _app, client, data_root, token_path, token = _make_isolated_web_app(tmp_path, monkeypatch)
++    _install_testclient_urllib_bridge(monkeypatch, client)
++
++    _seed_unconfirmed_deploy_job(data_root, job_id="job_res_bad_sha")
++    wrong_sha = "f" * 64
++    basis_text = "已核对快照但故意传入错误哈希以验证冲突"
++
++    # 1. Web API
++    r_web = client.post(
++        "/api/deploys/ptrade/job_res_bad_sha/resolve",
++        headers={"X-Web-Token": token, "X-Confirm": "true"},
++        json={
++            "disposition": "keep_and_fix",
++            "by": "parity_tester",
++            "basis": basis_text,
++            "before_snapshot_sha256": wrong_sha,
++            "confirm": True,
++        },
++    )
++    assert r_web.status_code == 409
++    assert r_web.json()["error"]["code"] == "CONFLICT"
++
++    # 2. CLI
++    rc_cli = resolve_cli.main([
++        "--base-url", "http://127.0.0.1:8300",
++        "--job-id", "job_res_bad_sha",
++        "--disposition", "keep_and_fix",
++        "--by", "parity_tester",
++        "--basis", basis_text,
++        "--before-snapshot-sha256", wrong_sha,
++        "--token", token,
++    ])
++    assert rc_cli == 2
++
++    # 3. PyQt call_bound
++    bindings = [resolve_cli.InstanceBinding(scheme="http", host="127.0.0.1", port=8300, token_path=token_path)]
++    st_gui, body_gui = resolve_cli.call_bound(
++        bindings,
++        "http://127.0.0.1:8300",
++        job_id="job_res_bad_sha",
++        disposition="keep_and_fix",
++        by="parity_tester",
++        basis=basis_text,
++        before_snapshot_sha256=wrong_sha,
++    )
++    assert st_gui == 409
++    assert body_gui["error"]["code"] == "CONFLICT"
++
++
++def test_d2_manual_resolve_missing_confirm_or_basis_rejected_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[manual_resolve 3/3] 缺 X-Confirm 返 403 X_CONFIRM_REQUIRED；confirm=False 或空 basis 三端均返 422 VALIDATION。"""
++    from quantstudio.ptrade_deploy import resolve_cli
++
++    _app, client, data_root, token_path, token = _make_isolated_web_app(tmp_path, monkeypatch)
++    _install_testclient_urllib_bridge(monkeypatch, client)
++
++    _job_dir, snap_sha = _seed_unconfirmed_deploy_job(data_root, job_id="job_res_val")
++
++    # Web 缺 X-Confirm 头 -> 403 X_CONFIRM_REQUIRED
++    r_no_hdr = client.post(
++        "/api/deploys/ptrade/job_res_val/resolve",
++        headers={"X-Web-Token": token},
++        json={
++            "disposition": "keep_and_fix",
++            "by": "parity_tester",
++            "basis": "长度足够的处置依据说明",
++            "before_snapshot_sha256": snap_sha,
++            "confirm": True,
++        },
++    )
++    assert r_no_hdr.status_code == 403
++    assert r_no_hdr.json()["error"]["code"] == "X_CONFIRM_REQUIRED"
++
++    # Web confirm=False -> 422 VALIDATION
++    r_no_confirm = client.post(
++        "/api/deploys/ptrade/job_res_val/resolve",
++        headers={"X-Web-Token": token, "X-Confirm": "true"},
++        json={
++            "disposition": "keep_and_fix",
++            "by": "parity_tester",
++            "basis": "长度足够的处置依据说明",
++            "before_snapshot_sha256": snap_sha,
++            "confirm": False,
++        },
++    )
++    assert r_no_confirm.status_code == 422
++    assert r_no_confirm.json()["error"]["code"] == "VALIDATION"
++
++    # CLI 空 basis -> exit 2 (422 VALIDATION)
++    rc_cli = resolve_cli.main([
++        "--base-url", "http://127.0.0.1:8300",
++        "--job-id", "job_res_val",
++        "--disposition", "keep_and_fix",
++        "--by", "parity_tester",
++        "--basis", "",
++        "--before-snapshot-sha256", snap_sha,
++        "--token", token,
++    ])
++    assert rc_cli == 2
++
++    # PyQt 空 basis -> 422 VALIDATION
++    bindings = [resolve_cli.InstanceBinding(scheme="http", host="127.0.0.1", port=8300, token_path=token_path)]
++    st_gui, body_gui = resolve_cli.call_bound(
++        bindings,
++        "http://127.0.0.1:8300",
++        job_id="job_res_val",
++        disposition="keep_and_fix",
++        by="parity_tester",
++        basis="",
++        before_snapshot_sha256=snap_sha,
++    )
++    assert st_gui == 422
++    assert body_gui["error"]["code"] == "VALIDATION"
++
++
++# ===========================================================================
++# 域 3 · delivery_verify（3 条 >= 3，防 R1-2 混淆）
++# ===========================================================================
++
++
++def _make_sandbox_delivery_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
++    """构造沙盒交付包并绑定三端 resolve_config_root 到沙盒 config_root（不回落主仓 config/）。"""
++    from tests.fixtures.delivery import Env
++
++    env = Env(tmp_path, monkeypatch)
++    monkeypatch.setattr("quantstudio.delivery.verify.resolve_config_root", lambda _c=None: env.config_root)
++    monkeypatch.setattr("quantstudio.delivery.config.resolve_config_root", lambda _c=None: env.config_root)
++    return env.make_package()
++
++
++def test_d3_delivery_verify_valid_bundle_three_end_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys):
++    """[delivery_verify 1/3] 沙盒合法交付包经 CLI qs-deliver verify / PyQt verify_bundle / Web delivery_child 均 PASS。"""
++    from quantstudio.delivery.cli import main as deliver_cli_main
++    from quantstudio.delivery.verify import verify_bundle
++    from quantstudio.web.jobs import delivery_child
++
++    bundle = _make_sandbox_delivery_bundle(tmp_path, monkeypatch)
++
++    # 1. CLI
++    rc_cli = deliver_cli_main(["verify", "--import-dir", str(bundle.parent), "--json"])
++    cli_doc = json.loads(capsys.readouterr().out)
++    assert rc_cli == 0
++    assert cli_doc["ok"] is True
++    assert cli_doc["result"]["files_checked"] == 3
++
++    # 2. PyQt DeliveryVerifyWorker 同源调用
++    rep_gui = verify_bundle(import_dir=bundle.parent, config_dir=None, data_root=None)
++    assert rep_gui.ok is True
++    assert rep_gui.exit_code == 0
++    assert rep_gui.files_checked == 3
++
++    # 3. Web delivery_child
++    web_job_dir = tmp_path / "web_delivery_pass"
++    web_job_dir.mkdir(parents=True, exist_ok=True)
++    rc_web = delivery_child.run(web_job_dir, bundle.parent)
++    web_rep = json.loads((web_job_dir / "report.json").read_text(encoding="utf-8"))
++    assert rc_web == 0
++    assert web_rep["ok"] is True
++    assert web_rep["files_checked"] == 3
++
++
++def test_d3_delivery_verify_tampered_hash_three_end_fail(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys):
++    """[delivery_verify 2/3] 篡改交付包文件哈希后 CLI / PyQt / Web 三端一致检出完整性失败。"""
++    from quantstudio.delivery.cli import main as deliver_cli_main
++    from quantstudio.delivery.verify import verify_bundle
++    from quantstudio.web.jobs import delivery_child
++
++    bundle = _make_sandbox_delivery_bundle(tmp_path, monkeypatch)
++    aux = bundle / "qfq_aux.db"
++    aux.write_bytes(aux.read_bytes() + b"\x00")
++
++    rc_cli = deliver_cli_main(["verify", "--import-dir", str(bundle.parent), "--json"])
++    cli_doc = json.loads(capsys.readouterr().out)
++    assert rc_cli != 0
++    assert cli_doc["ok"] is False
++
++    rep_gui = verify_bundle(import_dir=bundle.parent, config_dir=None, data_root=None)
++    assert rep_gui.ok is False
++    assert rep_gui.exit_code != 0
++
++    web_job_dir = tmp_path / "web_delivery_fail"
++    web_job_dir.mkdir(parents=True, exist_ok=True)
++    rc_web = delivery_child.run(web_job_dir, bundle.parent)
++    web_rep = json.loads((web_job_dir / "report.json").read_text(encoding="utf-8"))
++    assert rc_web == 3
++    assert web_rep["ok"] is False
++
++
++def test_d3_delivery_web_verify_only_no_side_effect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
++    """[delivery_verify 3/3] 守住 R1-2 与 verify-only：Web 校验不改包字节且不存在 export/import 端点。"""
++    from quantstudio.web.jobs import delivery_child
++
++    bundle = _make_sandbox_delivery_bundle(tmp_path, monkeypatch)
++    before_hashes = {
++        p.relative_to(bundle).as_posix(): _sha256_file(p)
++        for p in sorted(bundle.rglob("*"))
++        if p.is_file()
++    }
++
++    web_job_dir = tmp_path / "web_delivery_ro"
++    web_job_dir.mkdir(parents=True, exist_ok=True)
++    assert delivery_child.run(web_job_dir, bundle.parent) == 0
++
++    after_hashes = {
++        p.relative_to(bundle).as_posix(): _sha256_file(p)
++        for p in sorted(bundle.rglob("*"))
++        if p.is_file()
++    }
++    assert before_hashes == after_hashes
++
++    app, client, _dr, _tp, token = _make_isolated_web_app(tmp_path, monkeypatch)
++    registered_paths = {getattr(r, "path", "") for r in app.routes}
++    assert "/api/deliveries/export" not in registered_paths
++    assert "/api/deliveries/import" not in registered_paths
++
++    headers = {"X-Web-Token": token}
++    r_info = client.get("/api/deliveries/info", headers=headers)
++    assert r_info.status_code == 200
++    assert r_info.json()["verify_available"] is False
++
++    for forbidden_ep in ("/api/deliveries/export", "/api/deliveries/import"):
++        r_post = client.post(forbidden_ep, headers=headers, json={})
++        assert r_post.status_code == 405
++        r_get = client.get(forbidden_ep, headers=headers)
++        assert r_get.status_code == 404
++        assert r_get.json()["error"]["code"] == "NOT_FOUND"
++
++
++# ===========================================================================
++# 域 4 · shared_gates_and_inventory_guard（4 条 >= 3）
++# ===========================================================================
++
++
++def test_d4_error_map_three_end_status_consistency():
++    """[shared_gates_and_inventory_guard 1/4] 用独立规格表比对 core.job_contract 三端错误映射一致性。"""
++    from quantstudio.core.job_contract import cli_exit, gui_label, http_status
++
++    for code, (exp_http, exp_cli, exp_label) in _SPEC_ERROR_MATRIX.items():
++        assert http_status(code) == exp_http, f"HTTP mismatch for {code}"
++        assert cli_exit(code) == exp_cli, f"CLI exit mismatch for {code}"
++        assert gui_label(code) == exp_label, f"GUI label mismatch for {code}"
++
++
++def test_d4_confirm_gate_require_web_and_cli_parity():
++    """[shared_gates_and_inventory_guard 2/4] 独立 L1/L2/L3 规格矩阵下 require_web 与 require_cli 一致阻断/放行。"""
++    from quantstudio.core.confirm import ConfirmError, ConfirmLevel, require_cli, require_web
++
++    # L1：双端无确认放行
++    require_web(ConfirmLevel.L1, None, None)
++    assert require_cli(ConfirmLevel.L1, "readonly", is_tty=False) is True
++
++    # L2：Web 缺 X-Confirm -> X_CONFIRM_REQUIRED；缺 ack -> L2_REQUIRED；CLI 非 TTY 缺 --yes -> L2_REQUIRED
++    with pytest.raises(ConfirmError) as exc_hdr:
++        require_web(ConfirmLevel.L2, {}, {"overwrite": True}, required_ack=("overwrite",))
++    assert exc_hdr.value.code == "X_CONFIRM_REQUIRED"
++
++    with pytest.raises(ConfirmError) as exc_ack:
++        require_web(ConfirmLevel.L2, {"X-Confirm": "true"}, {"overwrite": False}, required_ack=("overwrite",))
++    assert exc_ack.value.code == "L2_REQUIRED"
++
++    with pytest.raises(ConfirmError) as exc_cli_l2:
++        require_cli(ConfirmLevel.L2, "deploy", yes=False, is_tty=False)
++    assert exc_cli_l2.value.code == "L2_REQUIRED"
++
++    # L3：Web typed 不匹配 -> L2_REQUIRED；CLI typed 不匹配 -> L2_REQUIRED
++    with pytest.raises(ConfirmError) as exc_web_l3:
++        require_web(
++            ConfirmLevel.L3,
++            {"X-Confirm": "true"},
++            {"import": True},
++            required_ack=("import",),
++            typed="wrong",
++            expected_typed="CONFIRM_IMPORT",
++        )
++    assert exc_web_l3.value.code == "L2_REQUIRED"
++
++    with pytest.raises(ConfirmError) as exc_cli_l3:
++        require_cli(
++            ConfirmLevel.L3,
++            "import",
++            yes=False,
++            is_tty=True,
++            input_fn=lambda _p: "wrong",
++            expected_typed="CONFIRM_IMPORT",
++        )
++    assert exc_cli_l3.value.code == "L2_REQUIRED"
++
++
++def test_d4_inventory_checker_real_repo_zero_diff_and_uncovered_zero():
++    """[shared_gates_and_inventory_guard 3/4] 机检脚本在 --source worktree 与 head 双模式下均 exit 0 且 uncovered=0。"""
++    for source_mode in ("worktree", "head"):
++        proc = subprocess.run(
++            [
++                sys.executable,
++                str(REPO / "scripts" / "check_three_end_parity_inventory.py"),
++                "--repo",
++                str(REPO),
++                "--source",
++                source_mode,
++                "--strict",
++                "--json",
++            ],
++            capture_output=True,
++            text=True,
++            encoding="utf-8",
++            check=False,
++        )
++        assert proc.returncode == 0, f"mode={source_mode} stderr={proc.stderr}\nstdout={proc.stdout}"
++        data = json.loads(proc.stdout)
++        assert data["all_passed"] is True
++        assert data["coverage"]["uncovered_count"] == 0
++        assert data["coverage"]["total_discovered"] == data["coverage"]["covered_count"]
++
++
++def test_d4_inventory_checker_counter_proof_red_on_missing_or_tbd(tmp_path: Path):
++    """[shared_gates_and_inventory_guard 4/4] 反证必红：删去 db_helper、删去 *_child.py、或注入 TBD 均非 0 退出。"""
++    src_inv = json.loads((REPO / "config" / "three_end_parity_inventory.json").read_text(encoding="utf-8"))
++    checker = REPO / "scripts" / "check_three_end_parity_inventory.py"
++
++    def _run_mutated(tag: str, mutator):
++        mutated = json.loads(json.dumps(src_inv))
++        mutator(mutated)
++        p = tmp_path / f"inv_{tag}.json"
++        p.write_text(json.dumps(mutated, ensure_ascii=False, indent=2), encoding="utf-8")
++        return subprocess.run(
++            [
++                sys.executable,
++                str(checker),
++                "--repo",
++                str(REPO),
++                "--inventory",
++                str(p),
++                "--source",
++                "worktree",
++                "--strict",
++                "--json",
++            ],
++            capture_output=True,
++            text=True,
++            encoding="utf-8",
++            check=False,
++        )
++
++    # 1. 删去 quantstudio/gui/db_helper.py
++    def _drop_db_helper(doc: dict):
++        for d in doc["domains"]:
++            if "quantstudio/gui/db_helper.py" in d.get("gui_helpers", []):
++                d["gui_helpers"].remove("quantstudio/gui/db_helper.py")
++
++    r1 = _run_mutated("drop_db_helper", _drop_db_helper)
++    assert r1.returncode != 0
++    assert json.loads(r1.stdout)["coverage"]["uncovered_count"] >= 1
++
++    # 2. 删去一个 web/jobs/*_child.py
++    def _drop_child(doc: dict):
++        for d in doc["domains"]:
++            if "quantstudio/web/jobs/delivery_child.py" in d.get("web_job_modules", []):
++                d["web_job_modules"].remove("quantstudio/web/jobs/delivery_child.py")
++
++    r2 = _run_mutated("drop_child", _drop_child)
++    assert r2.returncode != 0
++    assert json.loads(r2.stdout)["coverage"]["uncovered_count"] >= 1
++
++    # 3. 注入 "TBD" 占位
++    def _inject_tbd(doc: dict):
++        doc["known_gaps"][0]["reason"] = "TBD"
++
++    r3 = _run_mutated("inject_tbd", _inject_tbd)
++    assert r3.returncode != 0
++    assert json.loads(r3.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
++
++    # 4. C2 反证：清空 behavior_parity_targets.domains 必须阻断
++    def _empty_targets(doc: dict):
++        doc["behavior_parity_targets"]["domains"] = {}
++
++    r4 = _run_mutated("empty_targets", _empty_targets)
++    assert r4.returncode != 0
++    assert json.loads(r4.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
++
++    # 5. C2 反证：删去必需 4 域之一（delivery_verify）必须阻断
++    def _drop_required_domain(doc: dict):
++        doc["behavior_parity_targets"]["domains"].pop("delivery_verify", None)
++
++    r5 = _run_mutated("drop_required_domain", _drop_required_domain)
++    assert r5.returncode != 0
++    assert json.loads(r5.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False

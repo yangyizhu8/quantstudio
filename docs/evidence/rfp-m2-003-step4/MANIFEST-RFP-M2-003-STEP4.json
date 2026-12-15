@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-003",
+  "step": "Step 4 Acceptance",
+  "generated_at": "2026-12-16T00:47:02+08:00",
+  "branch": "rfp-m2-003-m2-s2-three-end-parity",
+  "base_main_sha": "6aef5713687e376413455138204cf37ead7cb3a3",
+  "commit_a_sha": "abb622b64460ff2f576af7c1040b6980dcdb451e",
+  "evidence_dir_subdirs": 0,
+  "code_file_count": 4,
+  "evidence_file_count": 11,
+  "markdown_tables_verified": true,
+  "markdown_table_count": 5,
+  "forbidden_phrases_hits": 0,
+  "code_files": [
+    {
+      "path": "config/three_end_parity_inventory.json",
+      "size_bytes": 23665,
+      "lines": 678,
+      "sha256": "100E9821360E8F20AA16F6B8E2B953063175932DB60E5CD9FA45ACB38E16DC6A"
+    },
+    {
+      "path": "docs/m2-s2-three-end-parity-inventory-and-tests-design.md",
+      "size_bytes": 28135,
+      "lines": 166,
+      "sha256": "3BF2A176FC87ADA459D2F566A78A37EE4108433F7A099E84BD6C2C235F947189"
+    },
+    {
+      "path": "scripts/check_three_end_parity_inventory.py",
+      "size_bytes": 29723,
+      "lines": 654,
+      "sha256": "06193D9790824CD19CA5E81ECC433AA4A2B28FFB679FA7B63E7CFAC1D12DC756"
+    },
+    {
+      "path": "tests/test_m2_s2_three_end_behavior_parity.py",
+      "size_bytes": 38532,
+      "lines": 961,
+      "sha256": "3CC38A54BFB70CBDE361C1C6813E1C2C5941A491F00617594C969D91F72EA420"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/RFP-M2-003-STEP4-ACCEPTANCE-REPORT.md",
+      "size_bytes": 9688,
+      "lines": 71,
+      "sha256": "01E562FB8CA5626F29BB7C4F9B6540AA36B5D15BE3AD5FBEE75132C73032A4EE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/checker-worktree-and-head.json",
+      "size_bytes": 2067,
+      "lines": 91,
+      "sha256": "1AA8B0AD4D3333E2EEA7ADEEB389350A6CE27E1AF94597408B4CA81E9327FE3E"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/eiso-env-eval.json",
+      "size_bytes": 1560,
+      "lines": 37,
+      "sha256": "A77A840C9205A9E0C3E3360F8FBB1A4676039921070F37CC1CA537356DF37D8D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/eiso-layer1-6aef5713.json",
+      "size_bytes": 10858,
+      "lines": 126,
+      "sha256": "7D9C18686753FCAC7F6395807F901B1A48BA8E5B955764EC6E44100092E7A36F"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/eiso-layer1-s54.txt",
+      "size_bytes": 6414,
+      "lines": 130,
+      "sha256": "6562A930F0E3FB8F2295C7FAC9C2CA3B30DD182F2B01A8C1A5F8BE715AD2A1BC"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/eiso-layer2-abb622b6.json",
+      "size_bytes": 11208,
+      "lines": 138,
+      "sha256": "DBD8B647EBA7C42B1E7F2CF511F5C1D0B56793820BF1142D4D18A44DA91FAF07"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/eiso-layer2-s54.txt",
+      "size_bytes": 6412,
+      "lines": 130,
+      "sha256": "06CFAA74D89016C59F7D1748C1CF75B72E0BEB3E81F9A4677B3F40EDE7C9F997"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/pip-freeze-l2.txt",
+      "size_bytes": 8416,
+      "lines": 432,
+      "sha256": "0F4A9FE7B5FAD171C1902100C4B5106D34356D702652D976ACA364D94534637D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/post-fix-green.txt",
+      "size_bytes": 4380,
+      "lines": 59,
+      "sha256": "25C4C24410616F363853B5D25F2E24CD9084705949BEBB318A82ABE18F5926FE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/pre-fix-red-6aef5713.txt",
+      "size_bytes": 325,
+      "lines": 10,
+      "sha256": "D9C1950ED17431D5A66781E2F1C2926FC7ABE9341F3BD2BEF29C5A03105A700C"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-003-step4/rfp-m2-003-6aef5713-to-abb622b6.diff",
+      "size_bytes": 123471,
+      "lines": 2483,
+      "sha256": "0AAE03957FD5753C90C20C22F620CF9A534F2A8B1A00EEDAE6EB0F7FB8B52938"
+    }
+  ]
+}
