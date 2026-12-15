@@ -127,6 +127,7 @@ class IsolationConfig:
 class DeployConfig:
     strategy_id: str = ""
     source: str = ""
+    handoff_manifest: str = ""
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
     persistence: PersistenceConfig = field(default_factory=PersistenceConfig)
     guards: GuardsConfig = field(default_factory=GuardsConfig)
@@ -174,6 +175,15 @@ def load_config(raw: object) -> DeployConfig:
     source = raw.get("source", "")
     if not isinstance(source, str) or not source.strip():
         errors.append("source: 必填且非空字符串（回测策略 .py 路径）")
+
+    handoff_manifest_raw = raw.get("handoff_manifest", "")
+    if handoff_manifest_raw is None:
+        handoff_manifest = ""
+    elif not isinstance(handoff_manifest_raw, str):
+        errors.append(f"handoff_manifest: 应为字符串，实际为 {handoff_manifest_raw!r}")
+        handoff_manifest = ""
+    else:
+        handoff_manifest = handoff_manifest_raw.strip()
 
     execution_raw = _require_dict(raw, "execution", errors)
     profile = execution_raw.get("profile", "")
@@ -306,6 +316,7 @@ def load_config(raw: object) -> DeployConfig:
     return DeployConfig(
         strategy_id=strategy_id,
         source=str(source),
+        handoff_manifest=handoff_manifest,
         execution=ExecutionConfig(profile=str(profile)),
         persistence=PersistenceConfig(
             enabled=p_enabled,

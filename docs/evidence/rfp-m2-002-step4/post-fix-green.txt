@@ -1,0 +1,52 @@
+COMMIT=472d6266902a5288f6548f7d5c5dc280ecd8ec57
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-002-s4-l2-wt\quantstudio\__init__.py
+EXIT_CODE=0
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-002-s4-l2-wt
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 39 items
+
+tests/test_m2_s1_handoff_manifest.py::test_contract_table_sha256_lf_crlf_invariant PASSED [  2%]
+tests/test_m2_s1_handoff_manifest.py::test_g6_transform_policy_aligned_with_compiler_registry PASSED [  5%]
+tests/test_m2_s1_handoff_manifest.py::test_config_loads_optional_handoff_manifest PASSED [  7%]
+tests/test_m2_s1_handoff_manifest.py::test_strict_gate_valid_17_fields_explicit_source_strategy_passes PASSED [ 10%]
+tests/test_m2_s1_handoff_manifest.py::test_strict_gate_nested_dir_sidecar_bom_and_source_import_report_passes PASSED [ 12%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[artifact_id] PASSED [ 15%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[ptrade_backtest_path] PASSED [ 17%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[ptrade_backtest_sha256] PASSED [ 20%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[alignment_report_path] PASSED [ 23%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[alignment_verdict] PASSED [ 25%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[spec_ref] PASSED [ 28%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[source_commit_sha] PASSED [ 30%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[alignment_basis] PASSED [ 33%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[equiv_report_path] PASSED [ 35%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[equiv_report_sha256] PASSED [ 38%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[contract_table_sha256] PASSED [ 41%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[transform_policy] PASSED [ 43%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[source_strategy_sha256] PASSED [ 46%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[db_path_requested] PASSED [ 48%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[db_path_used] PASSED [ 51%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[producer_commit] PASSED [ 53%]
+tests/test_m2_s1_handoff_manifest.py::test_missing_any_of_17_required_fields_fails_closed[created_at] PASSED [ 56%]
+tests/test_m2_s1_handoff_manifest.py::test_unknown_extra_field_rejected_additional_properties_false PASSED [ 58%]
+tests/test_m2_s1_handoff_manifest.py::test_anti_self_reference_and_anti_swap_and_hash_tamper PASSED [ 61%]
+tests/test_m2_s1_handoff_manifest.py::test_g1_artifact_id_must_match_export_dir_and_reject_traversal PASSED [ 64%]
+tests/test_m2_s1_handoff_manifest.py::test_g2_spec_ref_must_match_active_version_and_section PASSED [ 66%]
+tests/test_m2_s1_handoff_manifest.py::test_g3_alignment_basis_and_verdict_consistent_with_report PASSED [ 69%]
+tests/test_m2_s1_handoff_manifest.py::test_g4_strict_gate_containment_for_reports_and_manifest PASSED [ 71%]
+tests/test_m2_s1_handoff_manifest.py::test_g5_commit_sha_strict_fail_closed_no_git_skip PASSED [ 74%]
+tests/test_m2_s1_handoff_manifest.py::test_g6_transform_policy_rejects_unregistered_values PASSED [ 76%]
+tests/test_m2_s1_handoff_manifest.py::test_g7_db_fallback_reason_whitelist_enforced PASSED [ 79%]
+tests/test_m2_s1_handoff_manifest.py::test_g8_source_strategy_sha256_verified_and_strict_unverifiable_fails PASSED [ 82%]
+tests/test_m2_s1_handoff_manifest.py::test_rule1_alignment_verdict_four_enum_semantics[PASS-PASS] PASSED [ 84%]
+tests/test_m2_s1_handoff_manifest.py::test_rule1_alignment_verdict_four_enum_semantics[DEGRADED-PASS] PASSED [ 87%]
+tests/test_m2_s1_handoff_manifest.py::test_rule1_alignment_verdict_four_enum_semantics[FAIL-FAIL] PASSED [ 89%]
+tests/test_m2_s1_handoff_manifest.py::test_rule1_alignment_verdict_four_enum_semantics[UNKNOWN-FAIL] PASSED [ 92%]
+tests/test_m2_s1_handoff_manifest.py::test_rule3_absent_compat_vs_require_handoff_manifest PASSED [ 94%]
+tests/test_m2_s1_handoff_manifest.py::test_naive_created_at_rejected_and_deliver_sha_invariant PASSED [ 97%]
+tests/test_m2_s1_handoff_manifest.py::test_policy_weaning_preserved PASSED [100%]
+
+============================= 39 passed in 11.56s =============================
