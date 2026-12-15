@@ -1,0 +1,1830 @@
+diff --git a/docs/m2-s1-w5-w2-handoff-manifest-design.md b/docs/m2-s1-w5-w2-handoff-manifest-design.md
+new file mode 100644
+index 00000000..fc197bcc
+--- /dev/null
++++ b/docs/m2-s1-w5-w2-handoff-manifest-design.md
+@@ -0,0 +1,170 @@
++# `RFP-M2-002`（`M2-S1` / `M1-D2`）：`W5 → W2` 17 字段交接契约（Handoff Manifest）技术方案
++
++| 属性 | 值 |
++|---|---|
++| 文档版本 | `v1.1`（依据《`Step ⑤ / RFP-M2-002 Step ①` 审核回执（`2026-12-15 10:20`）》补正 `G1`–`G8` 与固化细则 1/2/3 裁定） |
++| 提案编号 | `RFP-M2-002`（对应结构性任务 `M2-S1` / 批复项 `M1-D2`） |
++| 流程阶段 | **Step ① 书面方案修订（`v1.1` 闭合 `G1`–`G8`）→ 进入 Step ③ 隔离 worktree 实施** |
++| 上位基线 | `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v1.0 ACTIVE`（`§5.1`、`§4.2`、`§4.5`、`§4.7`） |
++| 主仓基点 | `ee99f1d69dd29ae5d000e28d92b73ac47cfd8160`（`RFP-M2-001` Step ⑤ 本地落盘后 `main`） |
++| 归属与编写日期 | 节点 24（Web 页面和三端一致专属会话） / `2026-12-15`（北京时间） |
++
++---
++
++## 一、铁律 18 纯增益判型与铁律 21/22 知识反哺检索留痕（`R1`）
++
++### 1.1 铁律 18 判型声明
++
++- 本提案属于**纯新增契约结构与前置门禁（向后兼容模式可审计）**：
++  - 不涉及性能优化；
++  - 不修改、不放宽现有 `P0`–`P6` 任何安全闸（五项 `PATH_ARBITRARY_TARGET` / legacy `.gen.json` / `keep_versions` / `IMPORT-FRESHNESS` / `P4_equiv` 全部保持原语义）；
++  - 不修改回测撮合引擎内核、不修改第一跳编译器、不修改任何策略源码、不修改 Rust 代码；
++  - 对既有未附带 `.handoff.json` 且未传 `require_handoff_manifest=True` 的测试夹具保持向后兼容，但显式记录 `handoff_manifest_status="ABSENT_COMPAT"` 及 `notes` 留痕，禁止静默绕过；一旦显式传入或旁挂 `<source>.handoff.json` 存在，即强制执行 17 字段与 `G1`–`G8` fail-closed 严审。
++
++### 1.2 知识反哺检索留痕（`R1`）
++
++- 检索范围：结构化条目库 `QuantStudio/knowledge/{contracts,db,iron-rules,ops,platform,playbooks,probes,ptrade-deploy,qmt}` 与通用库 `knowleage_base/{05-回测与验证,11-方法论与工程体系}/MOC-*.md`（检索日期：`2026-12-15`）。
++
++```text
++知识反哺：[命中] PD-2026-0019（ptrade-deploy/D3/PD-2026-0019.md，2026-12-15）
++知识反哺：[命中] PD-2026-0009（ptrade-deploy/D3/PD-2026-0009.md，2026-12-15）
++知识反哺：[命中] PD-2026-0002（ptrade-deploy/D2/PD-2026-0002.md，2026-12-15）
++知识反哺：[命中] PD-2026-0007（ptrade-deploy/D2/PD-2026-0007.md，2026-12-15）
++知识反哺：[命中] 时点防错与安全闸 fail-closed 边界（knowleage_base/11-方法论与工程体系/MOC-方法论与工程体系.md，2026-12-15）
++```
++
++- **被采纳要点（依据 / 参考）**：
++  1. **旁挂 sidecar 载体路线**（`PD-2026-0019`、`preflight.py:300-345`）：交付物或第一跳源码本体不得内嵌易变元数据（AST 往返会丢注释、内嵌时间戳会破坏黄金哈希比对）。交接 manifest 采用旁挂 `<source>.handoff.json`（或 `deploy.yaml` 显式配置路径 / `run_deploy(..., handoff_manifest=...)` 入参），独立于源码本体。
++  2. **BOM 透明兼容**（`PD-2026-0009`）：Windows 编辑器可能写出 UTF-8 BOM，`handoff_manifest` 与对齐报告读取统一使用 `encoding="utf-8-sig"`，避免静默解析失败。
++  3. **交付产物确定性隔离**（`PD-2026-0002:10`、`PD-2026-0007:45`、`deliver.py:15-16`）：`deliver.py` 明确禁止向输出产物、转换报告与 `runbook.md` 注入时间戳或绝对路径，以保证三端 parity SHA-256 逐位一致；因此 `spec §5.1` 的 `created_at` 与 `db_path_*` 仅保存在上游输入交接 manifest 与本次运行期 `DeployReport.params/details` 审计记录中，**严禁写入 `deliver.py` 输出文件正文**。
++  4. **64 位小写 hex 与跨平台换行规范**（仓内先例 `manual_resolve.py:216-219` 及 `OI-13` 跨平台 LF 归一经验）：SHA-256 校验格式统一要求 64 位小写十六进制；`contract_table.yaml` 哈希走单一真源 LF 归一化 SHA-256（双端同算），`ptrade_backtest_sha256`、`equiv_report_sha256` 与 `source_strategy_sha256` 核对目标文件原字节 SHA-256。
++  5. **时点防错与门禁前移**（`MOC-方法论与工程体系.md`）：下游部署段（`W2`）消费上游转换产出（`W5`）前，必须在 `P0` 前置核验源指纹、契约表指纹、源提交及双端对齐裁决，阻断错版本顶包或 `FAIL`/`UNKNOWN` 产物进入模拟/实盘部署。
++
++---
++
++## 二、问题根因与现场代码锚点
++
++1. **当前 `W5 → W2` 交接处尚无运行期 17 字段契约校验**：
++   - `runner.py:121-175`（`_p3_input_errors`）当前仅检查 4 项文件级门禁：`PathPolicy` 来源/输出根 containment、`keep_versions` 白名单（`null/5/10`）、以及 `<source>.gen.json` sidecar 存在性。
++   - `preflight.py:300-379`（`IMPORT-FRESHNESS`）仅核验 `<source>.gen.json` 的 `gen_ts` 不早于 `source_import.py` 的 mtime，**不校验**上游本地策略哈希、转换后源码哈希、`contract_table.yaml` 哈希、对齐/等价性报告路径与哈希、对齐裁决枚举（`PASS`/`DEGRADED`/`FAIL`/`UNKNOWN`）、`db_path_requested`/`db_path_used` 以及 `source_commit_sha`/`producer_commit`/`created_at`。
++   - `config.py:126-137`（`DeployConfig`）尚无 `handoff_manifest` 配置字段。
++   - `runner.py:276-316`（`P0_preflight`）尚无 `spec §5.1` 交接 manifest 解析与校验阶段。
++2. **工作区碰撞保护现状**：
++   - `quantstudio/ptrade_deploy/` 全 17 个文件（含 `config.py`、`runner.py`、`preflight.py`、`contract_table.yaml`）在主仓均处于 `git status` 完全干净态；
++   - 而 `quantstudio/strategy_compiler/orchestrator.py` 在 `未完成与独立登记清单.md` 表 6.1 中处于 **` M` 他线保护态**——因此 **`M2-S1` 严禁修改 `orchestrator.py`**，本阶段只落地 `W2` 入口消费/校验侧契约 + 独立生成器 helper（供后续 `W5` 产出端接入，不触碰 `orchestrator.py`）。
++
++---
++
++## 三、`spec §5.1` 17 字段机检契约与审核闭合项（`G1`–`G8` + 细则 1/2/3）
++
++### 3.1 审核细则 1/2/3 已固化裁定
++
++1. **细则 1（已同意）：`alignment_verdict == "UNKNOWN"` 默认阻断部署**
++   - 合法枚举严格为 `{"PASS", "DEGRADED", "FAIL", "UNKNOWN"}`；
++   - `"FAIL"` 与 `"UNKNOWN"` 同等默认在 `P0_preflight` 阻断部署（`HANDOFF_VERDICT_BLOCKED`）；
++   - `"DEGRADED"` 放行并在 `DeployReport.notes` 与 `P0_preflight.details` 显式告警留痕；`"PASS"` 正常放行。
++2. **细则 2（已同意）：`contract_table_sha256` 单一真源算法与文件原字节分工**
++   - `contract_table.yaml` 哈希算法写死并由生产辅助 `build_handoff_manifest` 与消费校验 `validate_handoff_manifest` 双端同调：
++     ```python
++     def compute_contract_table_sha256(contract_path: Path | None = None) -> str:
++         raw = (contract_path or DEFAULT_CONTRACT_TABLE_PATH).read_bytes()
++         norm = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
++         return hashlib.sha256(norm).hexdigest()
++     ```
++   - 目标产物与报告（`ptrade_backtest_sha256`、`equiv_report_sha256`、`source_strategy_sha256`）统一调用 `compute_raw_file_sha256(path)`（原字节 `hashlib.sha256(path.read_bytes()).hexdigest()`）。
++3. **细则 3（过渡批已同意）：`require_handoff_manifest` 渐进切换机制**
++   - 过渡期 `run_deploy` 默认 `require_handoff_manifest=False`：一旦显式传 `handoff_manifest`、`deploy.yaml` 配置 `handoff_manifest` 或旁挂 `<source>.handoff.json` 存在，**立即强制执行完整 17 字段 + `G1`–`G8` 严审**；仅当三处均缺席时按向后兼容放行并记 `handoff_manifest_status="ABSENT_COMPAT"` + `notes` 留痕。
++   - **切换触发条件登记（`OI-M2-S1-STRICT`）**：详见第 5.3 节。
++
++### 3.2 载体定位与发现优先级
++
++当调用 `run_deploy(config_path, *, policy, compat=False, handoff_manifest=None, require_handoff_manifest=False)` 时，按以下优先级确定交接 manifest 文件路径（JSON，UTF-8 编码、以 `utf-8-sig` 兼容 BOM）：
++
++1. 显式函数入参 `handoff_manifest`（若传入非空路径，必须存在且合法，否则 fail-closed）；
++2. `deploy.yaml` 顶层 `handoff_manifest` 字段（若配置非空，按相对 `config_path.parent` 或 cwd 解析，必须存在且合法）；
++3. 旁挂约定路径 `<resolved_source_path>.handoff.json`（若磁盘存在该文件，自动加载并强制执行 17 字段严审）；
++4. 若以上三处均未提供且 `<source>.handoff.json` 不存在：
++   - 当 `require_handoff_manifest=True` → `P0_preflight FAIL`，错误码 `HANDOFF_MISSING`；
++   - 当 `require_handoff_manifest=False` → 向后兼容放行 `S54` 既有夹具，并在 `P0_preflight.details["handoff_manifest_status"]` 记 `"ABSENT_COMPAT"`、在 `DeployReport.notes` 写入 `"P0 handoff_manifest 缺席（ABSENT_COMPAT 兼容放行；生产接线须提供 17 字段交接 manifest）"`。
++
++### 3.3 17 个必填字段 + 2 个受控可选字段（完整闭合 `G1`–`G8`）
++
++> **防自指与顶包总则**：所有路径类字段（`ptrade_backtest_path`、`alignment_report_path`、`equiv_report_path`、`source_strategy_path`）经解析后**均不得指向交接 manifest 自身**（防止 `SHA-256` 自指死循环），且 `ptrade_backtest_path` 解析后的真实文件路径**必须与本次 `deploy.yaml` 的 `source_path` 为同一物理文件**（`os.path.samefile` 或 `resolve()` 相等，防错包顶替）。
++
++| 序号 | 字段名 | 类型/约束 | 机检校验规则（含 `G1`–`G8` 补全） | 失败错误码 |
++|---|---|---|---|---|
++| 1 | `artifact_id` | 必填非空 `string` | **`G1`**：`strip()` 非空，不含 `/`、`\`、`..`，不等于 manifest 文件名或 `stem`；**必须等于** `resolved_backtest.parent.name` 或（命中 `policy.source_roots` 时）相对该 `source_root` 的一级导出目录名 `rel.parts[0]`（兼容 `<root>/<strategy_id>/<id>_ptrade.py` 与 `<root>/<strategy_id>/strategy/strategy_ptrade.py`） | `HANDOFF_INVALID_ARTIFACT_ID` / `HANDOFF_ARTIFACT_DIR_MISMATCH` |
++| 2 | `ptrade_backtest_path` | 必填非空 `string` | 指向存在的 `.py` 文件；若 `strict_gate=True` 须通过 `policy.ensure_source(..., suffix=".py")`；解析后必须等于本次 `source_path`（防顶包） | `HANDOFF_SOURCE_MISMATCH` / `HANDOFF_PATH_POLICY_VIOLATION` |
++| 3 | `ptrade_backtest_sha256` | 必填 64 位小写 hex | 正则 `^[0-9a-f]{64}$`；按 `compute_raw_file_sha256(ptrade_backtest_path)` 逐位相等 | `HANDOFF_HASH_MISMATCH` |
++| 4 | `alignment_report_path` | 必填非空 `string` | 解析为真实存在的普通文件，不指向 manifest 自身；**`G4`**：`strict_gate=True` 时必须执行 `policy.ensure_source(resolved, suffix=None)`（resolve + 防 symlink 逃逸 + `source_roots` containment + `is_file`） | `HANDOFF_REPORT_MISSING` / `HANDOFF_PATH_POLICY_VIOLATION` |
++| 5 | `alignment_verdict` | 必填受控枚举 | 严格属于 `{"PASS", "DEGRADED", "FAIL", "UNKNOWN"}`；`"FAIL"` 或 `"UNKNOWN"` 阻断部署；`"DEGRADED"` 放行并在 `notes` 与 `P0.details` 显式告警留痕 | `HANDOFF_VERDICT_BLOCKED` |
++| 6 | `spec_ref` | 必填非空 `string` | **`G2`**：固化常量 `ACTIVE_SPEC_VERSION = "v1.0"` 与 `ACTIVE_SPEC_SECTIONS = frozenset({"§4.5", "§5.1"})`；正则 `^spec\s+(§[0-9]+(?:\.[0-9]+)*)\s+(v\d+\.\d+)$`，要求章节在 `ACTIVE_SPEC_SECTIONS` 内且版本号匹配当前活跃版本（默认 `"v1.0"`，支持入参 `expected_spec_version` 覆写供升版或测试） | `HANDOFF_SPEC_REF_MISMATCH` |
++| 7 | `source_commit_sha` | 必填 40 位小写 Git SHA | **`G5`**：正则 `^[0-9a-f]{40}$`；调用 `git -C <repo_root> cat-file -t <sha>` 核验返回 `"commit"`；`strict_gate=True` 时无 `.git` 仓、git 不可用、非 0 退出码或非 `"commit"` **一律 fail-closed 拒审**（彻底删除自动 `SKIPPED_NO_REPO` 放行；仅 `strict_gate=False` 且显式 `allow_no_git_repo=True` 时方可记 `SKIPPED_NO_REPO`） | `HANDOFF_INVALID_COMMIT` |
++| 8 | `alignment_basis` | 必填非空 `string` | **`G3`**：非空字符串；并读取 `alignment_report_path`（`utf-8-sig`，非空）：① 若为 JSON 对象，须含 `alignment_basis` 且规范化连续空白后与 manifest 精确相等，若同时含 `alignment_verdict`/`verdict` 亦须与 manifest `alignment_verdict` 一致；② 若为 Markdown/纯文本报告，正文规范化空白后必须包含 manifest `alignment_basis` 精确子串 | `HANDOFF_ALIGNMENT_BASIS_MISMATCH` / `HANDOFF_VERDICT_MISMATCH` |
++| 9 | `equiv_report_path` | 必填非空 `string` | 解析为真实存在的普通文件，不指向 manifest 自身；**`G4`**：`strict_gate=True` 时必须执行 `policy.ensure_source(resolved, suffix=None)`（完整 `resolve + symlink + source_roots containment` 校验） | `HANDOFF_REPORT_MISSING` / `HANDOFF_PATH_POLICY_VIOLATION` |
++| 10 | `equiv_report_sha256` | 必填 64 位小写 hex | 正则 `^[0-9a-f]{64}$`；按 `compute_raw_file_sha256(equiv_report_path)` 逐位相等 | `HANDOFF_HASH_MISMATCH` |
++| 11 | `contract_table_sha256` | 必填 64 位小写 hex | 正则 `^[0-9a-f]{64}$`；与 `compute_contract_table_sha256()`（当前基线 `648813cd7a5da43e2302e3888c3d8fb72288be0714d5f9ae1e37b0380352974c`）逐位匹配 | `HANDOFF_CONTRACT_MISMATCH` |
++| 12 | `transform_policy` | 必填非空 `string` | **`G6`**：对齐仓库真实注册表——从 `quantstudio.strategy_compiler.render._PROFILE_TEMPLATE_MAP`（取 PTrade 键 `"ptrade-default"`）与 `quantstudio.strategy_compiler.design_metadata.VALID_PROFILES`（`"daily-bar-v1"` / `"minute-bar-v1"` / `"daily-open-close-proxy-v1"`）派生受控白名单 `{"ptrade-default", "ptrade-default/daily-bar-v1", "ptrade-default/minute-bar-v1", "ptrade-default/daily-open-close-proxy-v1"}`（废弃旧臆造名） | `HANDOFF_INVALID_TRANSFORM_POLICY` |
++| 13 | `source_strategy_sha256` | 必填 64 位小写 hex | **`G8`**：正则 `^[0-9a-f]{64}$`；按以下优先级定位上游本地策略源码真实文件：① manifest 可选 `source_strategy_path`（在 `strict_gate=True` 下亦过 `policy.resolve` 防符号链接逃逸），② 导出目录同级 `source_import_report.json` 内的 `source_path`（及同步核对其中 `design_metadata_resolution.source_sha256` 若存在则必须相等）；定位到源码文件时实算 `compute_raw_file_sha256(...)` 逐位比对（不符报 `HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH`）；**`strict_gate=True` 时无法定位真实可读源码文件一律 fail-closed**；仅 `strict_gate=False` 且未定位到源码时记 `"FORMAT_ONLY_NON_STRICT"` | `HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH` / `HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE` |
++| 14 | `db_path_requested` | 必填非空 `string` | 非空字符串，标注转换/对齐请求使用的 DuckDB 路径 | `HANDOFF_INVALID_FIELD` |
++| 15 | `db_path_used` | 必填非空 `string` | 非空字符串，标注实际打开的 DuckDB 路径；路径归一化比较（`os.path.normcase` + 斜杠统一）若与 `db_path_requested` 不同，必须提供合规 `db_fallback_reason` | `HANDOFF_DB_FALLBACK_UNEXPLAINED` |
++| 16 | `producer_commit` | 必填 40 位小写 Git SHA | **`G5`**：正则 `^[0-9a-f]{40}$`；调用 `git -C <repo_root> cat-file -t <sha>` 核验返回 `"commit"`；`strict_gate=True` 下 fail-closed | `HANDOFF_INVALID_COMMIT` |
++| 17 | `created_at` | 必填 ISO 8601 带时区 | `datetime.fromisoformat(...)` 解析成功且 `dt.tzinfo is not None`（禁止 naive 时间戳，严禁写入 `deliver.py` 输出文件） | `HANDOFF_INVALID_TIMESTAMP` |
++| 附 1 | `db_fallback_reason` | 条件必填白名单 `string` | **`G7`**：定义白名单常量 `ALLOWED_DB_FALLBACK_REASONS = frozenset({"ISOLATED_SLICE_DB", "TEMP_DATA_ROOT_OVERRIDE", "READONLY_REPLICA_MIRROR", "PROJECT_DATA_DB_FALLBACK"})`；当 `norm(db_path_used) != norm(db_path_requested)` 时必填且必须在白名单内；路径一致时若传了非空值亦须在白名单内 | `HANDOFF_DB_FALLBACK_UNEXPLAINED` / `HANDOFF_DB_FALLBACK_NOT_WHITELISTED` |
++| 附 2 | `source_strategy_path` | 受控可选 `string` | **`G8`**：用于显式传递上游本地策略 `.py` 源码路径以便 `W2` 在无 `source_import_report.json` 时复算 `source_strategy_sha256`；受 Schema `additionalProperties: false` 约束，不可指向 manifest 自身 | `HANDOFF_PATH_POLICY_VIOLATION` / `HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH` |
++
++---
++
++## 四、最小改动设计与文件边界（零碰撞表 6.1）
++
++### 4.1 拟改动与新增文件清单（Step ③ 在隔离 LF worktree 实施）
++
++1. **新增 `quantstudio/ptrade_deploy/schemas/w5_w2_handoff_manifest.schema.json`**：
++   - JSON Schema Draft-07（`additionalProperties: false`），约束 17 个必填字段 + `db_fallback_reason` / `source_strategy_path` 两个受控可选字段、`alignment_verdict` 四枚举、`transform_policy` 真实注册表 4 项、`db_fallback_reason` 白名单 4 项、`^[0-9a-f]{64}$` 哈希与 `^[0-9a-f]{40}$` 提交 SHA。
++2. **新增 `quantstudio/ptrade_deploy/handoff_manifest.py`**：
++   - 导出：`ACTIVE_SPEC_VERSION`、`ACTIVE_SPEC_SECTIONS`、`ALLOWED_VERDICTS`、`BLOCKED_VERDICTS`、`ALLOWED_TRANSFORM_POLICIES`（动态/显式对齐 `render._PROFILE_TEMPLATE_MAP` 与 `design_metadata.VALID_PROFILES`）、`ALLOWED_DB_FALLBACK_REASONS`、`SCHEMA_PATH`、`HandoffValidationResult`、`compute_contract_table_sha256`、`compute_raw_file_sha256`、`build_handoff_manifest`、`write_handoff_manifest`、`resolve_manifest_path`、`validate_handoff_manifest`；
++   - 读取 JSON / 文本报告统一 `encoding="utf-8-sig"`（采纳 `PD-2026-0009`）；
++   - 当环境存在 `jsonschema` 时同步执行 Schema 校验，之后执行 `G1`–`G8`、防自指、防顶包及路径 containment 校验，输出结构化 `HANDOFF_*` 错误码与 `details`。
++3. **最小修改 `quantstudio/ptrade_deploy/config.py`**：
++   - `DeployConfig` 新增可选字符串字段 `handoff_manifest: str = ""`（`load_config` 校验类型为字符串，缺省 `""` 保持既有 `deploy.yaml` 100% 向后兼容）。
++4. **最小修改 `quantstudio/ptrade_deploy/runner.py`**：
++   - `run_deploy` 新增两个默认向后兼容的 keyword-only 参数：`handoff_manifest: Optional[str] = None, require_handoff_manifest: bool = False`；
++   - 在 `P0_preflight` 段（`_p3_input_errors` 与 `check_import_freshness` 之后、`run_preflight` 之前）接入交接 manifest 解析与校验：
++     - 当 `strict_gate=True` 时，传入 `manifest_path` 本身同样先经过 `policy.ensure_source(resolved, suffix=".json")` 校验（`G4`）；
++     - 校验失败 → `P0_preflight FAIL`，`details["handoff_manifest"]` 记结构化错误码与状态，调用 `_stop("P0_preflight", ...)`，`P1`–`P6` 全标 `SKIPPED`；
++     - 校验通过或 `ABSENT_COMPAT` → 将 `handoff_manifest_status`（`"VALID_PASS"` / `"VALID_DEGRADED"` / `"ABSENT_COMPAT"`）与关键审计字段记入 `stages["P0_preflight"].details` 与 `DeployReport.params`；`DEGRADED` 与 `ABSENT_COMPAT` 显式写 `notes`；
++     - **`deliver.py` 不做任何修改**，`created_at` 与 `db_path_*` 绝不透传进交付产物/报告/`runbook.md` 正文。
++5. **新增 `tests/test_m2_s1_handoff_manifest.py`**：
++   - 全面覆盖 17 字段、`G1`–`G8` 全部正反用例、细则 1/2/3 与 `deliver.py` 跨次 SHA-256 确定性验证。
++
++### 4.2 明确不做清单
++
++- **严禁触碰表 6.1 保护文件**：`quantstudio/strategy_compiler/orchestrator.py`（` M`）、`backtest_engine.py`（` M`）、`run_ptrade_strategy.py`（` M`）、`ptrade_export_tab.py`（` M`）及任何其他在途文件；
++- **严禁修改 `quantstudio/ptrade_deploy/deliver.py` 输出格式或策略源码**；
++- **严禁修改 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\`（`v1.0` 冻结目录）及任何 `.rs` 文件**。
++
++---
++
++## 五、验收标准、回退方案与切换触发条件登记（`OI-M2-S1-STRICT`）
++
++### 5.1 Step ③/④ 硬验收门
++
++1. **修前反证必红 + 修后全绿**：在未修改业务代码前在隔离树运行 `tests/test_m2_s1_handoff_manifest.py`（反证必红）；实施后全用例 `PASS`。
++2. **`deliver.py` 确定性不被破坏**：同一策略输入、两份仅 `created_at` 不同的合法交接 manifest 分别执行 `run_deploy`，产出的 `<strategy_id>_trade.py`、`report.md`、`runbook.md` 三文件 SHA-256 逐位相等。
++3. **关联套件与 `S54` 硬门全绿 / 双层回归门**：
++   - Step ③：隔离树内 `tests/test_m2_s1_handoff_manifest.py`、全部 deploy 关联单测与 `S54` 硬门 `0 failed / 0 errors`；
++   - Step ④：干净 LF `E_iso` 双层全量回归 `Fail(L2) \ Fail(L1) == ∅`。
++
++### 5.2 回退方案
++
++- 仅在基于主仓最新 `main`（`ee99f1d6`）新建的干净 LF 隔离 worktree/分支 `rfp-m2-002-m2-s1-handoff-manifest` 实施；
++- 主仓合并落盘前按铁律 03 建立注解回滚标签，涉改既有文件仅 `config.py` 与 `runner.py` 两文件（零触碰表 6.1 脏文件），可随时一键还原。
++
++### 5.3 切换触发条件登记（`OI-M2-S1-STRICT`，对应审核细则 3）
++
++- **当前过渡状态**：`require_handoff_manifest` 默认为 `False`（但只要存在显式入参、`deploy.yaml` 配置或 `<source>.handoff.json` 旁挂，即强制全量 17 字段 + `G1`–`G8` 严审）。
++- **切为默认强制（`require_handoff_manifest=True`）的唯一触发条件（三项同时满足）**：
++  1. 表 6.1 中他线在途 `quantstudio/strategy_compiler/orchestrator.py` 完成收敛或解除保护；
++  2. `W5` 转换导出链路完成立项改造，在每次 `output/ptrade_export/` 产出 `.py` 与 `.gen.json` 时同步落盘符合本方案 17 字段（含 `G1`–`G8`）的 `<product>.handoff.json`；
++  3. 全仓既有 `S54` 与转换/部署集成夹具完成 `.handoff.json` 补齐并经 `S54` 实测 `0 failed / 0 errors` 后，由独立小批提案将受管策略根默认切换为 `require_handoff_manifest=True`。
++- **冻结边界说明**：因 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\未完成与独立登记清单.md` 已随 `v1.0` 冻结，本轮严禁私自改写该冻结文件；本节即 `OI-M2-S1-STRICT` 的正式方案登记锚点，待后续 `spec` 升版或 `M2` 阶段统一归档入清单。
+diff --git a/quantstudio/ptrade_deploy/config.py b/quantstudio/ptrade_deploy/config.py
+index ef782397..fe911ea3 100644
+--- a/quantstudio/ptrade_deploy/config.py
++++ b/quantstudio/ptrade_deploy/config.py
+@@ -127,6 +127,7 @@ class IsolationConfig:
+ class DeployConfig:
+     strategy_id: str = ""
+     source: str = ""
++    handoff_manifest: str = ""
+     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
+     persistence: PersistenceConfig = field(default_factory=PersistenceConfig)
+     guards: GuardsConfig = field(default_factory=GuardsConfig)
+@@ -175,6 +176,15 @@ def load_config(raw: object) -> DeployConfig:
+     if not isinstance(source, str) or not source.strip():
+         errors.append("source: 必填且非空字符串（回测策略 .py 路径）")
+ 
++    handoff_manifest_raw = raw.get("handoff_manifest", "")
++    if handoff_manifest_raw is None:
++        handoff_manifest = ""
++    elif not isinstance(handoff_manifest_raw, str):
++        errors.append(f"handoff_manifest: 应为字符串，实际为 {handoff_manifest_raw!r}")
++        handoff_manifest = ""
++    else:
++        handoff_manifest = handoff_manifest_raw.strip()
++
+     execution_raw = _require_dict(raw, "execution", errors)
+     profile = execution_raw.get("profile", "")
+     if profile not in PROFILES:
+@@ -306,6 +316,7 @@ def load_config(raw: object) -> DeployConfig:
+     return DeployConfig(
+         strategy_id=strategy_id,
+         source=str(source),
++        handoff_manifest=handoff_manifest,
+         execution=ExecutionConfig(profile=str(profile)),
+         persistence=PersistenceConfig(
+             enabled=p_enabled,
+diff --git a/quantstudio/ptrade_deploy/handoff_manifest.py b/quantstudio/ptrade_deploy/handoff_manifest.py
+new file mode 100644
+index 00000000..6dd82e03
+--- /dev/null
++++ b/quantstudio/ptrade_deploy/handoff_manifest.py
+@@ -0,0 +1,677 @@
++# -*- coding: utf-8 -*-
++"""W5 -> W2 17-field Handoff Manifest validation & builder (spec v1.0 §5.1 / RFP-M2-002).
++
++Strictly implements:
++- All 17 required fields in spec §5.1 + controlled optional db_fallback_reason & source_strategy_path
++- Audit rules 1/2/3 (UNKNOWN blocked, single-source LF contract_table sha256, ABSENT_COMPAT toggle)
++- Audit conditions G1-G8 (fail-closed in strict_gate=True mode)
++"""
++from __future__ import annotations
++
++import datetime as _dt
++import hashlib
++import json
++import os
++import re
++import subprocess
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Optional, Tuple
++
++from quantstudio.core.path_policy import PathPolicy, PathPolicyError, is_within
++from quantstudio.strategy_compiler.design_metadata import VALID_PROFILES
++from quantstudio.strategy_compiler.render import _PROFILE_TEMPLATE_MAP
++
++_REPO_ROOT = Path(__file__).resolve().parents[2]
++DEFAULT_CONTRACT_TABLE_PATH = Path(__file__).resolve().parent / "contract_table.yaml"
++SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "w5_w2_handoff_manifest.schema.json"
++HANDOFF_SIDECAR_SUFFIX = ".handoff.json"
++
++ACTIVE_SPEC_VERSION = "v1.0"
++ACTIVE_SPEC_SECTIONS = frozenset({"§4.5", "§5.1"})
++
++ALLOWED_VERDICTS = frozenset({"PASS", "DEGRADED", "FAIL", "UNKNOWN"})
++BLOCKED_VERDICTS = frozenset({"FAIL", "UNKNOWN"})
++
++_PTRADE_PROFILE_ID = "ptrade-default"
++if _PTRADE_PROFILE_ID not in _PROFILE_TEMPLATE_MAP:  # pragma: no cover
++    raise RuntimeError(f"Missing {_PTRADE_PROFILE_ID!r} in _PROFILE_TEMPLATE_MAP")
++
++#: G6: Derived directly from compiler registry (_PROFILE_TEMPLATE_MAP + design_metadata.VALID_PROFILES).
++ALLOWED_TRANSFORM_POLICIES = frozenset(
++    {_PTRADE_PROFILE_ID, *(f"{_PTRADE_PROFILE_ID}/{prof}" for prof in VALID_PROFILES)}
++)
++
++#: G7: Controlled whitelist for db fallback explanation.
++ALLOWED_DB_FALLBACK_REASONS = frozenset({
++    "ISOLATED_SLICE_DB",
++    "TEMP_DATA_ROOT_OVERRIDE",
++    "READONLY_REPLICA_MIRROR",
++    "PROJECT_DATA_DB_FALLBACK",
++})
++
++REQUIRED_FIELDS = (
++    "artifact_id",
++    "ptrade_backtest_path",
++    "ptrade_backtest_sha256",
++    "alignment_report_path",
++    "alignment_verdict",
++    "spec_ref",
++    "source_commit_sha",
++    "alignment_basis",
++    "equiv_report_path",
++    "equiv_report_sha256",
++    "contract_table_sha256",
++    "transform_policy",
++    "source_strategy_sha256",
++    "db_path_requested",
++    "db_path_used",
++    "producer_commit",
++    "created_at",
++)
++
++_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
++_HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
++_SPEC_REF_RE = re.compile(r"^spec\s+(§[0-9]+(?:\.[0-9]+)*)\s+(v\d+\.\d+)$")
++
++
++@dataclass
++class HandoffValidationResult:
++    passed: bool
++    status: str  # VALID_PASS | VALID_DEGRADED | FAIL
++    manifest_path: Optional[str] = None
++    error_codes: List[str] = field(default_factory=list)
++    errors: List[str] = field(default_factory=list)
++    warnings: List[str] = field(default_factory=list)
++    details: Dict[str, Any] = field(default_factory=dict)
++
++
++def compute_contract_table_sha256(contract_path: Path | str | None = None) -> str:
++    """Single source of truth for contract_table.yaml SHA-256 (LF normalized)."""
++    p = Path(contract_path) if contract_path else DEFAULT_CONTRACT_TABLE_PATH
++    raw = p.read_bytes()
++    norm = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
++    return hashlib.sha256(norm).hexdigest()
++
++
++def compute_raw_file_sha256(path: Path | str) -> str:
++    """Raw file content SHA-256 (64 lowercase hex)."""
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++
++def _norm_whitespace(text: str) -> str:
++    return " ".join(str(text).split())
++
++
++def _norm_db_path(value: str) -> str:
++    return os.path.normcase(str(value).replace("\\", "/").strip())
++
++
++def _is_same_file_or_path(a: Path, b: Path) -> bool:
++    try:
++        if a.exists() and b.exists():
++            return os.path.samefile(a, b)
++    except OSError:
++        pass
++    return os.path.normcase(str(a.resolve(strict=False))) == os.path.normcase(
++        str(b.resolve(strict=False))
++    )
++
++
++def _resolve_ref_path(raw_val: str, manifest_dir: Path, repo_root: Path) -> Path:
++    p = Path(raw_val).expanduser()
++    if p.is_absolute():
++        return p
++    cand_manifest = manifest_dir / p
++    if cand_manifest.exists():
++        return cand_manifest
++    cand_repo = repo_root / p
++    if cand_repo.exists():
++        return cand_repo
++    return cand_manifest
++
++
++def _check_no_symlink(p: Path) -> None:
++    if p.is_symlink():
++        raise PathPolicyError("PATH_SYMLINK_ESCAPE", "路径包含符号链接", path=p)
++    for parent in p.parents:
++        if parent.is_symlink():
++            raise PathPolicyError("PATH_SYMLINK_ESCAPE", "路径包含符号链接", path=p)
++
++
++def _verify_git_commit(
++    sha: str,
++    repo_root: Path,
++    *,
++    strict_gate: bool,
++    allow_no_git_repo: bool,
++) -> Tuple[bool, str, Optional[str]]:
++    if not _HEX40_RE.match(sha):
++        return False, "INVALID_FORMAT", f"commit SHA 须为 40 位小写 hex: {sha!r}"
++    git_marker = repo_root / ".git"
++    if not git_marker.exists():
++        if not strict_gate and allow_no_git_repo:
++            return True, "SKIPPED_NO_REPO", None
++        return False, "NO_GIT_REPO", f"缺少 Git 仓库目录，strict_gate 下拒绝跳过校验: {repo_root}"
++    try:
++        proc = subprocess.run(
++            ["git", "-C", str(repo_root), "cat-file", "-t", sha],
++            capture_output=True,
++            text=True,
++            timeout=5,
++        )
++    except Exception as exc:
++        return False, "GIT_EXEC_FAILED", f"git cat-file 执行失败: {exc}"
++    if proc.returncode != 0 or proc.stdout.strip() != "commit":
++        return False, "NOT_A_COMMIT", f"commit 对象不存在或非 commit ({sha}): {proc.stderr.strip()}"
++    return True, "GIT_COMMIT_VERIFIED", None
++
++
++def _run_schema_check(payload: Dict[str, Any]) -> Optional[str]:
++    if not SCHEMA_PATH.is_file():
++        return f"Schema 文件缺失: {SCHEMA_PATH}"
++    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
++    try:
++        import jsonschema  # type: ignore
++
++        jsonschema.validate(instance=payload, schema=schema)
++        return None
++    except ImportError:
++        return None
++    except Exception as exc:
++        return f"Schema 校验失败: {getattr(exc, 'message', str(exc))}"
++
++
++def resolve_manifest_path(
++    config_path: Path,
++    cfg_handoff_manifest: str,
++    explicit_handoff_manifest: Optional[str],
++    source_path: Path,
++) -> Tuple[Optional[Path], str]:
++    """Resolve handoff manifest path by priority: explicit > config > sidecar > absent."""
++    if explicit_handoff_manifest is not None and str(explicit_handoff_manifest).strip():
++        p = Path(str(explicit_handoff_manifest).strip()).expanduser()
++        if not p.is_absolute():
++            p = Path.cwd() / p
++        return p, "explicit"
++    if cfg_handoff_manifest and str(cfg_handoff_manifest).strip():
++        p = Path(str(cfg_handoff_manifest).strip()).expanduser()
++        if not p.is_absolute():
++            cand = config_path.resolve(strict=False).parent / p
++            p = cand if cand.exists() else (Path.cwd() / p)
++        return p, "config"
++    sidecar = Path(str(source_path) + HANDOFF_SIDECAR_SUFFIX)
++    if sidecar.exists() or sidecar.is_symlink():
++        return sidecar, "sidecar"
++    return None, "absent"
++
++
++def build_handoff_manifest(
++    *,
++    artifact_id: str,
++    ptrade_backtest_path: str,
++    alignment_report_path: str,
++    alignment_verdict: str,
++    spec_ref: str,
++    source_commit_sha: str,
++    alignment_basis: str,
++    equiv_report_path: str,
++    transform_policy: str,
++    source_strategy_sha256: str,
++    db_path_requested: str,
++    db_path_used: str,
++    producer_commit: str,
++    created_at: str,
++    db_fallback_reason: Optional[str] = None,
++    source_strategy_path: Optional[str] = None,
++    contract_path: Path | str | None = None,
++) -> Dict[str, Any]:
++    """Build a spec §5.1 compliant handoff manifest dictionary."""
++    payload: Dict[str, Any] = {
++        "artifact_id": artifact_id,
++        "ptrade_backtest_path": ptrade_backtest_path,
++        "ptrade_backtest_sha256": compute_raw_file_sha256(ptrade_backtest_path),
++        "alignment_report_path": alignment_report_path,
++        "alignment_verdict": alignment_verdict,
++        "spec_ref": spec_ref,
++        "source_commit_sha": source_commit_sha,
++        "alignment_basis": alignment_basis,
++        "equiv_report_path": equiv_report_path,
++        "equiv_report_sha256": compute_raw_file_sha256(equiv_report_path),
++        "contract_table_sha256": compute_contract_table_sha256(contract_path),
++        "transform_policy": transform_policy,
++        "source_strategy_sha256": source_strategy_sha256,
++        "db_path_requested": db_path_requested,
++        "db_path_used": db_path_used,
++        "producer_commit": producer_commit,
++        "created_at": created_at,
++    }
++    if db_fallback_reason:
++        payload["db_fallback_reason"] = db_fallback_reason
++    if source_strategy_path:
++        payload["source_strategy_path"] = source_strategy_path
++    return payload
++
++
++def write_handoff_manifest(path: Path | str, payload: Dict[str, Any]) -> Path:
++    out = Path(path)
++    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++    return out
++
++
++def validate_handoff_manifest(
++    manifest_path: Path | str,
++    *,
++    expected_source_path: Path | str,
++    policy: PathPolicy,
++    strict_gate: bool,
++    repo_root: Path | str | None = None,
++    contract_path: Path | str | None = None,
++    expected_spec_version: str = ACTIVE_SPEC_VERSION,
++    allow_no_git_repo: bool = False,
++) -> HandoffValidationResult:
++    """Validate handoff manifest against spec §5.1 17 fields and audit gates G1-G8."""
++    errors: List[str] = []
++    error_codes: List[str] = []
++    warnings: List[str] = []
++
++    def _add_err(code: str, msg: str) -> None:
++        if code not in error_codes:
++            error_codes.append(code)
++        errors.append(f"[{code}] {msg}")
++
++    root = Path(repo_root) if repo_root else _REPO_ROOT
++    exp_src = Path(expected_source_path).expanduser()
++    if not exp_src.is_absolute():
++        exp_src = exp_src.resolve(strict=False)
++
++    m_raw_path = Path(manifest_path).expanduser()
++    if not m_raw_path.is_absolute():
++        m_raw_path = (exp_src.parent / m_raw_path).resolve(strict=False)
++
++    # G4: manifest file containment under strict_gate
++    if strict_gate:
++        try:
++            m_abs = policy.ensure_source(m_raw_path, suffix=None)
++        except PathPolicyError as exc:
++            code = "HANDOFF_MISSING" if exc.code == "PATH_NOT_FOUND" else "HANDOFF_PATH_POLICY_VIOLATION"
++            _add_err(code, f"manifest 路径校验失败 ({exc.code}): {exc}")
++            return HandoffValidationResult(
++                passed=False,
++                status="FAIL",
++                manifest_path=str(m_raw_path),
++                error_codes=error_codes,
++                errors=errors,
++            )
++    else:
++        if not m_raw_path.is_file():
++            _add_err("HANDOFF_MISSING", f"manifest 文件不存在: {m_raw_path}")
++            return HandoffValidationResult(
++                passed=False,
++                status="FAIL",
++                manifest_path=str(m_raw_path),
++                error_codes=error_codes,
++                errors=errors,
++            )
++        m_abs = m_raw_path.resolve(strict=False)
++
++    manifest_dir = m_abs.parent
++
++    try:
++        payload = json.loads(m_abs.read_text(encoding="utf-8-sig"))
++    except Exception as exc:
++        _add_err("HANDOFF_INVALID_JSON", f"manifest JSON 解析失败: {exc}")
++        return HandoffValidationResult(
++            passed=False,
++            status="FAIL",
++            manifest_path=str(m_abs),
++            error_codes=error_codes,
++            errors=errors,
++        )
++
++    if not isinstance(payload, dict):
++        _add_err("HANDOFF_INVALID_JSON", f"manifest 根节点应为 JSON 对象，实际为 {type(payload).__name__}")
++        return HandoffValidationResult(
++            passed=False,
++            status="FAIL",
++            manifest_path=str(m_abs),
++            error_codes=error_codes,
++            errors=errors,
++        )
++
++    schema_err = _run_schema_check(payload)
++    if schema_err:
++        _add_err("HANDOFF_SCHEMA_INVALID", schema_err)
++
++    for key in REQUIRED_FIELDS:
++        if key not in payload or (isinstance(payload[key], str) and not payload[key].strip()):
++            _add_err("HANDOFF_MISSING_FIELD", f"缺少或空置必填字段: {key}")
++
++    # 1. artifact_id + G1 export directory check
++    artifact_id = payload.get("artifact_id", "")
++    if isinstance(artifact_id, str):
++        aid = artifact_id.strip()
++        if not aid or "/" in aid or "\\" in aid or ".." in aid or aid in (m_abs.name, m_abs.stem):
++            _add_err("HANDOFF_INVALID_ARTIFACT_ID", f"artifact_id 非法或自指: {artifact_id!r}")
++    else:
++        aid = ""
++        _add_err("HANDOFF_INVALID_ARTIFACT_ID", "artifact_id 须为字符串")
++
++    # 2 & 3. ptrade_backtest_path + anti-swap + anti-self-ref + sha256 + G1
++    bt_raw = payload.get("ptrade_backtest_path")
++    bt_abs: Optional[Path] = None
++    if isinstance(bt_raw, str) and bt_raw.strip():
++        bt_cand = _resolve_ref_path(bt_raw.strip(), manifest_dir, root)
++        if _is_same_file_or_path(bt_cand, m_abs):
++            _add_err("HANDOFF_SELF_REFERENCE", "ptrade_backtest_path 不得指向 manifest 自身")
++        elif strict_gate:
++            try:
++                bt_abs = policy.ensure_source(bt_cand, suffix=".py")
++            except PathPolicyError as exc:
++                _add_err("HANDOFF_PATH_POLICY_VIOLATION", f"ptrade_backtest_path 越界 ({exc.code}): {exc}")
++        elif bt_cand.is_file():
++            bt_abs = bt_cand.resolve(strict=False)
++        else:
++            _add_err("HANDOFF_SOURCE_MISMATCH", f"ptrade_backtest_path 文件不存在: {bt_cand}")
++
++        if bt_abs is not None:
++            if not _is_same_file_or_path(bt_abs, exp_src):
++                _add_err(
++                    "HANDOFF_SOURCE_MISMATCH",
++                    f"ptrade_backtest_path ({bt_abs}) 与 deploy source ({exp_src}) 不是同一物理文件",
++                )
++            bt_sha_exp = str(payload.get("ptrade_backtest_sha256") or "")
++            if not _HEX64_RE.match(bt_sha_exp):
++                _add_err("HANDOFF_INVALID_HASH", f"ptrade_backtest_sha256 格式非法: {bt_sha_exp!r}")
++            else:
++                actual_bt_sha = compute_raw_file_sha256(bt_abs)
++                if actual_bt_sha != bt_sha_exp:
++                    _add_err(
++                        "HANDOFF_HASH_MISMATCH",
++                        f"ptrade_backtest_sha256 不匹配: expected={bt_sha_exp}, actual={actual_bt_sha}",
++                    )
++            # G1: export directory check
++            if aid:
++                matched_root = None
++                for r in policy.source_roots:
++                    if is_within(bt_abs, (r,)):
++                        matched_root = r.resolve(strict=False)
++                        break
++                if matched_root is not None:
++                    rel_parts = bt_abs.resolve(strict=False).relative_to(matched_root).parts
++                    if len(rel_parts) < 2 or aid != rel_parts[0]:
++                        _add_err(
++                            "HANDOFF_ARTIFACT_DIR_MISMATCH",
++                            f"artifact_id ({aid!r}) 与导出目录一级名称 ({rel_parts[0] if len(rel_parts) >= 2 else '<root>'}) 不一致",
++                        )
++                else:
++                    dir_cands = {bt_abs.parent.name, bt_abs.parent.parent.name}
++                    if aid not in dir_cands:
++                        _add_err(
++                            "HANDOFF_ARTIFACT_DIR_MISMATCH",
++                            f"artifact_id ({aid!r}) 与导出目录 ({bt_abs.parent.name}) 不一致",
++                        )
++
++    # 4 & 5 & 8. alignment_report_path + G4 + G3 + alignment_verdict (Rule 1)
++    verdict = str(payload.get("alignment_verdict") or "")
++    if verdict not in ALLOWED_VERDICTS:
++        _add_err("HANDOFF_VERDICT_BLOCKED", f"alignment_verdict 非法枚举: {verdict!r}")
++    elif verdict in BLOCKED_VERDICTS:
++        _add_err("HANDOFF_VERDICT_BLOCKED", f"alignment_verdict={verdict} 阻断部署（fail-closed）")
++    elif verdict == "DEGRADED":
++        warnings.append(f"alignment_verdict=DEGRADED：双端对齐处于降级状态（artifact_id={aid}）")
++
++    ar_raw = payload.get("alignment_report_path")
++    ar_abs: Optional[Path] = None
++    if isinstance(ar_raw, str) and ar_raw.strip():
++        ar_cand = _resolve_ref_path(ar_raw.strip(), manifest_dir, root)
++        if _is_same_file_or_path(ar_cand, m_abs):
++            _add_err("HANDOFF_SELF_REFERENCE", "alignment_report_path 不得指向 manifest 自身")
++        elif strict_gate:
++            try:
++                ar_abs = policy.ensure_source(ar_cand, suffix=None)
++            except PathPolicyError as exc:
++                code = "HANDOFF_REPORT_MISSING" if exc.code == "PATH_NOT_FOUND" else "HANDOFF_PATH_POLICY_VIOLATION"
++                _add_err(code, f"alignment_report_path 校验失败 ({exc.code}): {exc}")
++        elif ar_cand.is_file():
++            ar_abs = ar_cand.resolve(strict=False)
++        else:
++            _add_err("HANDOFF_REPORT_MISSING", f"alignment_report_path 文件不存在: {ar_cand}")
++
++    # G3: alignment_basis & verdict consistency with alignment_report
++    basis_val = payload.get("alignment_basis")
++    if ar_abs is not None and isinstance(basis_val, str) and basis_val.strip():
++        try:
++            ar_text = ar_abs.read_text(encoding="utf-8-sig")
++        except Exception as exc:
++            _add_err("HANDOFF_REPORT_MISSING", f"alignment_report 读取失败: {exc}")
++            ar_text = ""
++        if not ar_text.strip():
++            _add_err("HANDOFF_ALIGNMENT_BASIS_MISMATCH", "alignment_report 内容为空")
++        else:
++            norm_manifest_basis = _norm_whitespace(basis_val)
++            parsed_json = None
++            try:
++                parsed_json = json.loads(ar_text)
++            except Exception:
++                parsed_json = None
++            if isinstance(parsed_json, dict):
++                rep_basis = parsed_json.get("alignment_basis")
++                if not isinstance(rep_basis, str) or _norm_whitespace(rep_basis) != norm_manifest_basis:
++                    _add_err(
++                        "HANDOFF_ALIGNMENT_BASIS_MISMATCH",
++                        f"alignment_basis 与 JSON 对齐报告不一致: manifest={norm_manifest_basis!r}, report={rep_basis!r}",
++                    )
++                rep_verdict = parsed_json.get("alignment_verdict", parsed_json.get("verdict"))
++                if rep_verdict is not None and str(rep_verdict) != verdict:
++                    _add_err(
++                        "HANDOFF_VERDICT_MISMATCH",
++                        f"alignment_verdict ({verdict!r}) 与报告结论 ({rep_verdict!r}) 矛盾",
++                    )
++            else:
++                if norm_manifest_basis not in _norm_whitespace(ar_text):
++                    _add_err(
++                        "HANDOFF_ALIGNMENT_BASIS_MISMATCH",
++                        f"alignment_basis ({norm_manifest_basis!r}) 未出现在对齐报告正文中",
++                    )
++
++    # 9 & 10. equiv_report_path (G4) + equiv_report_sha256
++    eq_raw = payload.get("equiv_report_path")
++    eq_abs: Optional[Path] = None
++    if isinstance(eq_raw, str) and eq_raw.strip():
++        eq_cand = _resolve_ref_path(eq_raw.strip(), manifest_dir, root)
++        if _is_same_file_or_path(eq_cand, m_abs):
++            _add_err("HANDOFF_SELF_REFERENCE", "equiv_report_path 不得指向 manifest 自身")
++        elif strict_gate:
++            try:
++                eq_abs = policy.ensure_source(eq_cand, suffix=None)
++            except PathPolicyError as exc:
++                code = "HANDOFF_REPORT_MISSING" if exc.code == "PATH_NOT_FOUND" else "HANDOFF_PATH_POLICY_VIOLATION"
++                _add_err(code, f"equiv_report_path 校验失败 ({exc.code}): {exc}")
++        elif eq_cand.is_file():
++            eq_abs = eq_cand.resolve(strict=False)
++        else:
++            _add_err("HANDOFF_REPORT_MISSING", f"equiv_report_path 文件不存在: {eq_cand}")
++
++        if eq_abs is not None:
++            eq_sha_exp = str(payload.get("equiv_report_sha256") or "")
++            if not _HEX64_RE.match(eq_sha_exp):
++                _add_err("HANDOFF_INVALID_HASH", f"equiv_report_sha256 格式非法: {eq_sha_exp!r}")
++            else:
++                actual_eq_sha = compute_raw_file_sha256(eq_abs)
++                if actual_eq_sha != eq_sha_exp:
++                    _add_err(
++                        "HANDOFF_HASH_MISMATCH",
++                        f"equiv_report_sha256 不匹配: expected={eq_sha_exp}, actual={actual_eq_sha}",
++                    )
++
++    # 6. spec_ref (G2)
++    spec_ref_val = str(payload.get("spec_ref") or "").strip()
++    m_spec = _SPEC_REF_RE.match(spec_ref_val)
++    if not m_spec or m_spec.group(1) not in ACTIVE_SPEC_SECTIONS or m_spec.group(2) != expected_spec_version:
++        _add_err(
++            "HANDOFF_SPEC_REF_MISMATCH",
++            f"spec_ref ({spec_ref_val!r}) 与当前活跃规范 {sorted(ACTIVE_SPEC_SECTIONS)} {expected_spec_version} 不匹配",
++        )
++
++    # 7 & 16. source_commit_sha & producer_commit (G5)
++    git_states: Dict[str, str] = {}
++    for commit_field in ("source_commit_sha", "producer_commit"):
++        sha_val = str(payload.get(commit_field) or "")
++        ok_c, git_state, git_msg = _verify_git_commit(
++            sha_val, root, strict_gate=strict_gate, allow_no_git_repo=allow_no_git_repo
++        )
++        git_states[commit_field] = git_state
++        if not ok_c:
++            _add_err("HANDOFF_INVALID_COMMIT", f"{commit_field}: {git_msg}")
++
++    # 11. contract_table_sha256 (Rule 2)
++    ct_sha_exp = str(payload.get("contract_table_sha256") or "")
++    actual_ct_sha = compute_contract_table_sha256(contract_path)
++    if not _HEX64_RE.match(ct_sha_exp) or ct_sha_exp != actual_ct_sha:
++        _add_err(
++            "HANDOFF_CONTRACT_MISMATCH",
++            f"contract_table_sha256 不匹配: expected={ct_sha_exp!r}, actual={actual_ct_sha}",
++        )
++
++    # 12. transform_policy (G6)
++    tp_val = str(payload.get("transform_policy") or "")
++    if tp_val not in ALLOWED_TRANSFORM_POLICIES:
++        _add_err(
++            "HANDOFF_INVALID_TRANSFORM_POLICY",
++            f"transform_policy ({tp_val!r}) 不在受控注册表 {sorted(ALLOWED_TRANSFORM_POLICIES)} 中",
++        )
++
++    # 13. source_strategy_sha256 (G8)
++    ss_sha_exp = str(payload.get("source_strategy_sha256") or "")
++    source_strategy_verify = "UNVERIFIED"
++    if not _HEX64_RE.match(ss_sha_exp):
++        _add_err("HANDOFF_INVALID_HASH", f"source_strategy_sha256 格式非法: {ss_sha_exp!r}")
++    else:
++        located_source: Optional[Path] = None
++        sir_source_sha: Optional[str] = None
++
++        raw_ss_path = payload.get("source_strategy_path")
++        if isinstance(raw_ss_path, str) and raw_ss_path.strip():
++            ss_cand = _resolve_ref_path(raw_ss_path.strip(), manifest_dir, root)
++            if _is_same_file_or_path(ss_cand, m_abs):
++                _add_err("HANDOFF_SELF_REFERENCE", "source_strategy_path 不得指向 manifest 自身")
++            else:
++                if strict_gate:
++                    try:
++                        _check_no_symlink(ss_cand)
++                    except PathPolicyError as exc:
++                        _add_err("HANDOFF_PATH_POLICY_VIOLATION", f"source_strategy_path 含符号链接: {exc}")
++                        ss_cand = Path("__invalid_symlink__")
++                if ss_cand.is_file():
++                    located_source = ss_cand.resolve(strict=False)
++                else:
++                    _add_err("HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE", f"source_strategy_path 不存在: {ss_cand}")
++
++        if located_source is None and bt_abs is not None and "HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE" not in error_codes:
++            sir_cand = bt_abs.parent / "source_import_report.json"
++            sir_ok = True
++            if sir_cand.exists() or sir_cand.is_symlink():
++                if strict_gate:
++                    try:
++                        sir_cand = policy.ensure_source(sir_cand, suffix=".json")
++                    except PathPolicyError as exc:
++                        sir_ok = False
++                        _add_err("HANDOFF_PATH_POLICY_VIOLATION", f"source_import_report.json 越界: {exc}")
++                if sir_ok and sir_cand.is_file():
++                    try:
++                        sir_data = json.loads(sir_cand.read_text(encoding="utf-8-sig"))
++                    except Exception as exc:
++                        sir_data = {}
++                        _add_err("HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE", f"source_import_report.json 解析失败: {exc}")
++                    if isinstance(sir_data, dict):
++                        dmr = sir_data.get("design_metadata_resolution") or {}
++                        if isinstance(dmr, dict) and dmr.get("source_sha256"):
++                            sir_source_sha = str(dmr["source_sha256"])
++                            if sir_source_sha != ss_sha_exp:
++                                _add_err(
++                                    "HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH",
++                                    f"source_strategy_sha256 ({ss_sha_exp}) 与 source_import_report ({sir_source_sha}) 不一致",
++                                )
++                        sp = sir_data.get("source_path")
++                        if isinstance(sp, str) and sp.strip():
++                            sp_cand = _resolve_ref_path(sp.strip(), manifest_dir, root)
++                            if strict_gate:
++                                try:
++                                    _check_no_symlink(sp_cand)
++                                except PathPolicyError as exc:
++                                    _add_err("HANDOFF_PATH_POLICY_VIOLATION", f"source_import_report.source_path 含符号链接: {exc}")
++                                    sp_cand = Path("__invalid_symlink__")
++                            if sp_cand.is_file():
++                                located_source = sp_cand.resolve(strict=False)
++
++        if located_source is not None:
++            actual_ss_sha = compute_raw_file_sha256(located_source)
++            if actual_ss_sha != ss_sha_exp:
++                _add_err(
++                    "HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH",
++                    f"source_strategy_sha256 实算不匹配: expected={ss_sha_exp}, actual={actual_ss_sha}",
++                )
++            else:
++                source_strategy_verify = "RAW_FILE_MATCH"
++        elif strict_gate:
++            _add_err(
++                "HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE",
++                "strict_gate 下无法定位可读本地策略源文件以复算 source_strategy_sha256",
++            )
++        else:
++            source_strategy_verify = "FORMAT_ONLY_NON_STRICT"
++
++    # 14 & 15 & G7. db_path_requested / db_path_used / db_fallback_reason
++    db_req = str(payload.get("db_path_requested") or "")
++    db_used = str(payload.get("db_path_used") or "")
++    db_fallback_used = _norm_db_path(db_req) != _norm_db_path(db_used)
++    db_reason = payload.get("db_fallback_reason")
++    if db_fallback_used:
++        if not isinstance(db_reason, str) or not db_reason.strip():
++            _add_err("HANDOFF_DB_FALLBACK_UNEXPLAINED", "db_path_used 与 db_path_requested 不一致但缺少 db_fallback_reason")
++        elif db_reason not in ALLOWED_DB_FALLBACK_REASONS:
++            _add_err(
++                "HANDOFF_DB_FALLBACK_NOT_WHITELISTED",
++                f"db_fallback_reason ({db_reason!r}) 不在白名单 {sorted(ALLOWED_DB_FALLBACK_REASONS)} 中",
++            )
++    elif isinstance(db_reason, str) and db_reason.strip() and db_reason not in ALLOWED_DB_FALLBACK_REASONS:
++        _add_err(
++            "HANDOFF_DB_FALLBACK_NOT_WHITELISTED",
++            f"db_fallback_reason ({db_reason!r}) 不在白名单 {sorted(ALLOWED_DB_FALLBACK_REASONS)} 中",
++        )
++
++    # 17. created_at (ISO 8601 with tzinfo)
++    created_raw = payload.get("created_at")
++    if not isinstance(created_raw, str) or not created_raw.strip():
++        _add_err("HANDOFF_INVALID_TIMESTAMP", "created_at 必须为非空 ISO 8601 时间戳")
++    else:
++        try:
++            dt = _dt.datetime.fromisoformat(created_raw.strip())
++            if dt.tzinfo is None or dt.utcoffset() is None:
++                _add_err("HANDOFF_INVALID_TIMESTAMP", f"created_at 缺少显式时区信息 (naive): {created_raw!r}")
++        except ValueError as exc:
++            _add_err("HANDOFF_INVALID_TIMESTAMP", f"created_at 非合法 ISO 8601 格式: {exc}")
++
++    passed = len(errors) == 0
++    status = "FAIL" if not passed else ("VALID_DEGRADED" if verdict == "DEGRADED" else "VALID_PASS")
++    details: Dict[str, Any] = {
++        "artifact_id": aid,
++        "alignment_verdict": verdict,
++        "spec_ref": spec_ref_val,
++        "contract_table_sha256": actual_ct_sha,
++        "transform_policy": tp_val,
++        "db_fallback_used": db_fallback_used,
++        "db_fallback_reason": db_reason if db_reason else None,
++        "git_verify": git_states,
++        "source_strategy_verify": source_strategy_verify,
++    }
++    return HandoffValidationResult(
++        passed=passed,
++        status=status,
++        manifest_path=str(m_abs),
++        error_codes=error_codes,
++        errors=errors,
++        warnings=warnings,
++        details=details,
++    )
+diff --git a/quantstudio/ptrade_deploy/runner.py b/quantstudio/ptrade_deploy/runner.py
+index 019dee59..1f917ad1 100644
+--- a/quantstudio/ptrade_deploy/runner.py
++++ b/quantstudio/ptrade_deploy/runner.py
+@@ -29,6 +29,7 @@ from . import config as config_mod
+ from . import deliver as deliver_mod
+ from . import equiv as equiv_mod
+ from . import gates as gates_mod
++from . import handoff_manifest as handoff_mod
+ from . import preflight as preflight_mod
+ from . import profiler as profiler_mod
+ from . import transformer as transformer_mod
+@@ -211,7 +212,14 @@ def _enforce_policy_required(fn):
+ 
+ 
+ @_enforce_policy_required
+-def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) -> DeployReport:
++def run_deploy(
++    config_path: str,
++    *,
++    policy: PathPolicy,
++    compat: bool = False,
++    handoff_manifest: Optional[str] = None,
++    require_handoff_manifest: bool = False,
++) -> DeployReport:
+     """执行 P0→P6 七段流水线（OI-16 M3 第三刀断奶版：``policy`` 为必填 PathPolicy）。
+ 
+     参数
+@@ -292,6 +300,57 @@ def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) ->
+                 "P0_preflight", "FAIL", reason="；".join(_fresh),
+                 details={"import_freshness": _fresh})
+             return _stop("P0_preflight", stages["P0_preflight"].reason)
++        # M2-S1 / RFP-M2-002：W5 -> W2 17 字段交接 manifest 校验
++        _cfg_hm_raw = raw.get("handoff_manifest", "")
++        _cfg_hm = _cfg_hm_raw.strip() if isinstance(_cfg_hm_raw, str) else ""
++        _hm_path, _hm_source = handoff_mod.resolve_manifest_path(
++            cfg_path, _cfg_hm, handoff_manifest, source_path
++        )
++        if _hm_path is None:
++            if require_handoff_manifest:
++                stages["P0_preflight"] = StageResult(
++                    "P0_preflight",
++                    "FAIL",
++                    reason="[HANDOFF_MISSING] 强制交接契约模式缺少 handoff_manifest",
++                    details={"handoff_manifest_status": "FAIL", "handoff_manifest_source": "absent"},
++                )
++                params["handoff_manifest_status"] = "FAIL"
++                return _stop("P0_preflight", stages["P0_preflight"].reason)
++            _hm_status = "ABSENT_COMPAT"
++            _hm_details: Dict[str, object] = {"discovery": "absent"}
++            notes.append(
++                "P0 handoff_manifest 缺席（ABSENT_COMPAT 兼容放行；生产接线须提供 17 字段交接 manifest）"
++            )
++        else:
++            _hm_res = handoff_mod.validate_handoff_manifest(
++                _hm_path,
++                expected_source_path=source_path,
++                policy=policy,
++                strict_gate=strict,
++                repo_root=_REPO_ROOT,
++            )
++            if not _hm_res.passed:
++                stages["P0_preflight"] = StageResult(
++                    "P0_preflight",
++                    "FAIL",
++                    reason="；".join(_hm_res.errors),
++                    details={
++                        "handoff_manifest_status": "FAIL",
++                        "handoff_manifest_source": _hm_source,
++                        "handoff_manifest": {
++                            "manifest_path": _hm_res.manifest_path,
++                            "error_codes": _hm_res.error_codes,
++                            "errors": _hm_res.errors,
++                        },
++                    },
++                )
++                params["handoff_manifest_status"] = "FAIL"
++                return _stop("P0_preflight", stages["P0_preflight"].reason)
++            _hm_status = _hm_res.status
++            _hm_details = dict(_hm_res.details)
++            _hm_details["discovery"] = _hm_source
++            notes.extend(f"P0 handoff_manifest 警告: {w}" for w in _hm_res.warnings)
++        params["handoff_manifest_status"] = _hm_status
+         pre = preflight_mod.run_preflight(source_text, contract)
+         stages["P0_preflight"] = StageResult(
+             "P0_preflight", "PASS" if pre.passed else "FAIL",
+@@ -302,7 +361,9 @@ def run_deploy(config_path: str, *, policy: PathPolicy, compat: bool = False) ->
+                      "trading_only_calls": pre.trading_only_calls,
+                      "vault_entries": len(pre.vault_entries),
+                      "vault_degraded": pre.vault_degraded,
+-                     "vault_source": pre.vault_source})
++                     "vault_source": pre.vault_source,
++                     "handoff_manifest_status": _hm_status,
++                     "handoff_manifest": _hm_details})
+         if pre.vault_degraded:
+             notes.append("P0 vault 回哺降级（全部候选落点不可达，不阻塞转换，§14.6）")
+         elif pre.vault_source:
+diff --git a/quantstudio/ptrade_deploy/schemas/w5_w2_handoff_manifest.schema.json b/quantstudio/ptrade_deploy/schemas/w5_w2_handoff_manifest.schema.json
+new file mode 100644
+index 00000000..d24cdd1d
+--- /dev/null
++++ b/quantstudio/ptrade_deploy/schemas/w5_w2_handoff_manifest.schema.json
+@@ -0,0 +1,113 @@
++{
++  "$schema": "http://json-schema.org/draft-07/schema#",
++  "title": "W5-to-W2 Handoff Manifest Schema (spec v1.0 §5.1 / RFP-M2-002)",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "artifact_id",
++    "ptrade_backtest_path",
++    "ptrade_backtest_sha256",
++    "alignment_report_path",
++    "alignment_verdict",
++    "spec_ref",
++    "source_commit_sha",
++    "alignment_basis",
++    "equiv_report_path",
++    "equiv_report_sha256",
++    "contract_table_sha256",
++    "transform_policy",
++    "source_strategy_sha256",
++    "db_path_requested",
++    "db_path_used",
++    "producer_commit",
++    "created_at"
++  ],
++  "properties": {
++    "artifact_id": {
++      "type": "string",
++      "minLength": 1
++    },
++    "ptrade_backtest_path": {
++      "type": "string",
++      "minLength": 1
++    },
++    "ptrade_backtest_sha256": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "alignment_report_path": {
++      "type": "string",
++      "minLength": 1
++    },
++    "alignment_verdict": {
++      "type": "string",
++      "enum": ["PASS", "DEGRADED", "FAIL", "UNKNOWN"]
++    },
++    "spec_ref": {
++      "type": "string",
++      "minLength": 1
++    },
++    "source_commit_sha": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{40}$"
++    },
++    "alignment_basis": {
++      "type": "string",
++      "minLength": 1
++    },
++    "equiv_report_path": {
++      "type": "string",
++      "minLength": 1
++    },
++    "equiv_report_sha256": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "contract_table_sha256": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "transform_policy": {
++      "type": "string",
++      "enum": [
++        "ptrade-default",
++        "ptrade-default/daily-bar-v1",
++        "ptrade-default/minute-bar-v1",
++        "ptrade-default/daily-open-close-proxy-v1"
++      ]
++    },
++    "source_strategy_sha256": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "source_strategy_path": {
++      "type": "string",
++      "minLength": 1
++    },
++    "db_path_requested": {
++      "type": "string",
++      "minLength": 1
++    },
++    "db_path_used": {
++      "type": "string",
++      "minLength": 1
++    },
++    "db_fallback_reason": {
++      "type": "string",
++      "enum": [
++        "ISOLATED_SLICE_DB",
++        "TEMP_DATA_ROOT_OVERRIDE",
++        "READONLY_REPLICA_MIRROR",
++        "PROJECT_DATA_DB_FALLBACK"
++      ]
++    },
++    "producer_commit": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{40}$"
++    },
++    "created_at": {
++      "type": "string",
++      "minLength": 1
++    }
++  }
++}
+diff --git a/tests/test_m2_s1_handoff_manifest.py b/tests/test_m2_s1_handoff_manifest.py
+new file mode 100644
+index 00000000..259ae9b9
+--- /dev/null
++++ b/tests/test_m2_s1_handoff_manifest.py
+@@ -0,0 +1,713 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-002 (M2-S1 / M1-D2): W5 -> W2 17-field Handoff Manifest tests.
++
++Covers:
++- Spec §5.1 all 17 required fields + controlled optional db_fallback_reason & source_strategy_path
++- Audit conditions G1-G8 (both positive & fail-closed negative cases)
++- Audit rules 1/2/3 (UNKNOWN blocked, LF-normalized contract_table_sha256 vs raw file sha256,
++  require_handoff_manifest transitional toggle & ABSENT_COMPAT audit)
++- deliver.py cross-run SHA-256 determinism regardless of handoff created_at
++- Policy weaning preservation (omitted/None policy still raises TypeError)
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++import subprocess
++import sys
++import time
++from pathlib import Path
++
++import pytest
++import yaml
++
++REPO = Path(__file__).resolve().parents[1]
++if str(REPO) not in sys.path:
++    sys.path.insert(0, str(REPO))
++
++from quantstudio.core.path_policy import operator_policy  # noqa: E402
++from quantstudio.ptrade_deploy import handoff_manifest as hm  # noqa: E402
++from quantstudio.ptrade_deploy import runner  # noqa: E402
++from quantstudio.ptrade_deploy.config import load_config_from_yaml  # noqa: E402
++from quantstudio.strategy_compiler.design_metadata import VALID_PROFILES  # noqa: E402
++from quantstudio.strategy_compiler.render import _PROFILE_TEMPLATE_MAP  # noqa: E402
++from quantstudio.strategy_compiler.source_import import convert_source  # noqa: E402
++
++_SPEC_REF_VALID = "spec §5.1 v1.0"
++_CREATED_AT_VALID = "2026-12-15T10:30:00+08:00"
++_ALIGNMENT_BASIS_VALID = "window=2024-01-01..2025-12-31;universe=CSI300;bench=000300.SH"
++
++
++def _raw_sha(path: Path) -> str:
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def _repo_head_sha() -> str:
++    return subprocess.check_output(
++        ["git", "-C", str(REPO), "rev-parse", "HEAD"],
++        text=True,
++    ).strip()
++
++
++def _make_handoff_env(
++    tmp_path: Path,
++    *,
++    artifact_id: str = "demo_strategy",
++    nested_subdir: str | None = None,
++    use_source_import_report: bool = False,
++    markdown_alignment_report: bool = False,
++    verdict: str = "PASS",
++    with_bom: bool = False,
++    with_sidecar: bool = False,
++    db_requested: str = "D:/data/quantstudio.db",
++    db_used: str = "D:/data/quantstudio.db",
++    db_fallback_reason: str | None = None,
++    created_at: str = _CREATED_AT_VALID,
++):
++    raw_root = tmp_path / "raw_input"
++    src_root = tmp_path / "ptrade_export"
++    out_root = tmp_path / "Demo_account_Real_account"
++    raw_root.mkdir(parents=True, exist_ok=True)
++    src_root.mkdir(parents=True, exist_ok=True)
++    out_root.mkdir(parents=True, exist_ok=True)
++
++    raw_strategy = raw_root / f"{artifact_id}_local.py"
++    raw_strategy.write_text(
++        "# local strategy\n"
++        "def initialize(context):\n"
++        "    g.max_hold = 5\n\n"
++        "def handle_data(context, data):\n"
++        "    pass\n",
++        encoding="utf-8",
++    )
++
++    hop1 = convert_source(str(raw_strategy), strategy_id=artifact_id, verbose=False)
++    assert getattr(hop1, "converted_code", None), f"hop1 convert_source failed: {hop1}"
++
++    export_dir = src_root / artifact_id
++    target_dir = export_dir / nested_subdir if nested_subdir else export_dir
++    target_dir.mkdir(parents=True, exist_ok=True)
++
++    backtest_file = target_dir / (
++        "strategy_ptrade.py" if nested_subdir else f"{artifact_id}_ptrade.py"
++    )
++    backtest_file.write_text(hop1.converted_code, encoding="utf-8")
++
++    # Sidecar .gen.json newer than source_import.py mtime
++    gen_ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 120))
++    Path(str(backtest_file) + ".gen.json").write_text(
++        json.dumps({"strategy_id": artifact_id, "product": backtest_file.name, "gen_ts": gen_ts}),
++        encoding="utf-8",
++    )
++
++    if markdown_alignment_report:
++        align_report = target_dir / "alignment_report.md"
++        align_text = (
++            f"# Alignment Report ({artifact_id})\n\n"
++            f"- Basis: {_ALIGNMENT_BASIS_VALID}\n"
++            f"- Verdict: {verdict}\n"
++        )
++        align_report.write_text(align_text, encoding="utf-8-sig" if with_bom else "utf-8")
++    else:
++        align_report = target_dir / "alignment_report.json"
++        align_payload = {
++            "artifact_id": artifact_id,
++            "alignment_basis": _ALIGNMENT_BASIS_VALID,
++            "alignment_verdict": verdict,
++        }
++        align_report.write_text(
++            json.dumps(align_payload, ensure_ascii=False, indent=2),
++            encoding="utf-8-sig" if with_bom else "utf-8",
++        )
++
++    equiv_report = target_dir / "equiv_report.json"
++    equiv_report.write_text(
++        json.dumps({"artifact_id": artifact_id, "nav_diff_max": 0.0, "passed": verdict == "PASS"}),
++        encoding="utf-8",
++    )
++
++    if use_source_import_report:
++        sir = target_dir / "source_import_report.json"
++        sir.write_text(
++            json.dumps(
++                {
++                    "report_version": "1.0",
++                    "source_path": str(raw_strategy),
++                    "strategy_id": artifact_id,
++                    "status": "PASS",
++                    "design_metadata_resolution": {
++                        "status": "RESOLVED",
++                        "source_sha256": _raw_sha(raw_strategy),
++                    },
++                },
++                ensure_ascii=False,
++                indent=2,
++            ),
++            encoding="utf-8",
++        )
++
++    head_sha = _repo_head_sha()
++    manifest_payload = hm.build_handoff_manifest(
++        artifact_id=artifact_id,
++        ptrade_backtest_path=str(backtest_file),
++        alignment_report_path=str(align_report),
++        alignment_verdict=verdict,
++        spec_ref=_SPEC_REF_VALID,
++        source_commit_sha=head_sha,
++        alignment_basis=_ALIGNMENT_BASIS_VALID,
++        equiv_report_path=str(equiv_report),
++        transform_policy="ptrade-default/daily-bar-v1",
++        source_strategy_sha256=_raw_sha(raw_strategy),
++        source_strategy_path=None if use_source_import_report else str(raw_strategy),
++        db_path_requested=db_requested,
++        db_path_used=db_used,
++        db_fallback_reason=db_fallback_reason,
++        producer_commit=head_sha,
++        created_at=created_at,
++    )
++
++    manifest_path = (
++        Path(str(backtest_file) + ".handoff.json")
++        if with_sidecar
++        else target_dir / "handoff_manifest.json"
++    )
++    manifest_text = json.dumps(manifest_payload, ensure_ascii=False, indent=2) + "\n"
++    manifest_path.write_text(manifest_text, encoding="utf-8-sig" if with_bom else "utf-8")
++
++    cfg_dict = {
++        "strategy_id": artifact_id,
++        "source": str(backtest_file),
++        "execution": {"profile": "daily_eod_1450"},
++        "output": {"root": str(out_root)},
++    }
++    if not with_sidecar:
++        cfg_dict["handoff_manifest"] = str(manifest_path)
++
++    cfg_path = tmp_path / "deploy.yaml"
++    cfg_path.write_text(yaml.safe_dump(cfg_dict, allow_unicode=True), encoding="utf-8")
++
++    policy = operator_policy(
++        source_roots=(src_root,),
++        output_roots=(out_root,),
++        allow_arbitrary=False,
++    )
++    return {
++        "tmp": tmp_path,
++        "raw_strategy": raw_strategy,
++        "src_root": src_root,
++        "out_root": out_root,
++        "export_dir": export_dir,
++        "target_dir": target_dir,
++        "backtest_file": backtest_file,
++        "align_report": align_report,
++        "equiv_report": equiv_report,
++        "manifest_path": manifest_path,
++        "manifest_payload": manifest_payload,
++        "cfg_path": cfg_path,
++        "policy": policy,
++        "head_sha": head_sha,
++    }
++
++
++def _rewrite_manifest(env: dict, mutate_fn, *, with_bom: bool = False) -> Path:
++    data = json.loads(env["manifest_path"].read_text(encoding="utf-8-sig"))
++    mutate_fn(data)
++    env["manifest_path"].write_text(
++        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
++        encoding="utf-8-sig" if with_bom else "utf-8",
++    )
++    return env["manifest_path"]
++
++
++# ------------------------------------------------------------------ 1. Constants & Spec
++
++
++def test_contract_table_sha256_lf_crlf_invariant(tmp_path: Path):
++    lf_bytes = b"api:\n  order:\n    backtest: true\n"
++    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
++    p_lf = tmp_path / "contract_lf.yaml"
++    p_crlf = tmp_path / "contract_crlf.yaml"
++    p_lf.write_bytes(lf_bytes)
++    p_crlf.write_bytes(crlf_bytes)
++
++    h_lf = hm.compute_contract_table_sha256(p_lf)
++    h_crlf = hm.compute_contract_table_sha256(p_crlf)
++    assert h_lf == h_crlf == hashlib.sha256(lf_bytes).hexdigest()
++    assert len(h_lf) == 64 and h_lf == h_lf.lower()
++
++    real_sha = hm.compute_contract_table_sha256()
++    assert len(real_sha) == 64
++    assert real_sha == hashlib.sha256(
++        (REPO / "quantstudio" / "ptrade_deploy" / "contract_table.yaml")
++        .read_bytes()
++        .replace(b"\r\n", b"\n")
++        .replace(b"\r", b"\n")
++    ).hexdigest()
++
++
++def test_g6_transform_policy_aligned_with_compiler_registry():
++    assert "ptrade-default" in _PROFILE_TEMPLATE_MAP
++    expected = {"ptrade-default"} | {f"ptrade-default/{p}" for p in VALID_PROFILES}
++    assert set(hm.ALLOWED_TRANSFORM_POLICIES) == expected
++    for old_fabricated in ("ptrade_backtest_v1", "ptrade_daily_v1", "ptrade_minute_v1", "canonical_ptrade_v1"):
++        assert old_fabricated not in hm.ALLOWED_TRANSFORM_POLICIES
++
++
++def test_config_loads_optional_handoff_manifest():
++    cfg_default = load_config_from_yaml(
++        "strategy_id: s1\nsource: demo.py\nexecution:\n  profile: daily_eod_1450\n"
++    )
++    assert cfg_default.handoff_manifest == ""
++
++    cfg_set = load_config_from_yaml(
++        "strategy_id: s1\nsource: demo.py\nhandoff_manifest: demo.handoff.json\n"
++        "execution:\n  profile: daily_eod_1450\n"
++    )
++    assert cfg_set.handoff_manifest == "demo.handoff.json"
++
++
++# ------------------------------------------------------------------ 2. Happy Paths
++
++
++def test_strict_gate_valid_17_fields_explicit_source_strategy_passes(tmp_path: Path):
++    env = _make_handoff_env(tmp_path)
++    report = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"]).to_dict()
++    assert report["status"] == "PASS", report
++    p0 = report["stages"]["P0_preflight"]
++    assert p0["status"] == "PASS"
++    assert p0["details"]["handoff_manifest_status"] == "VALID_PASS"
++    assert p0["details"]["handoff_manifest"]["artifact_id"] == "demo_strategy"
++    assert p0["details"]["handoff_manifest"]["source_strategy_verify"] == "RAW_FILE_MATCH"
++    assert report["params"]["handoff_manifest_status"] == "VALID_PASS"
++
++
++def test_strict_gate_nested_dir_sidecar_bom_and_source_import_report_passes(tmp_path: Path):
++    env = _make_handoff_env(
++        tmp_path,
++        artifact_id="etf_hot_theme_rotation",
++        nested_subdir="strategy",
++        use_source_import_report=True,
++        markdown_alignment_report=True,
++        with_bom=True,
++        with_sidecar=True,
++        db_used="C:/temp/slice_quantstudio.db",
++        db_fallback_reason="ISOLATED_SLICE_DB",
++    )
++    report = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"]).to_dict()
++    assert report["status"] == "PASS", report
++    p0 = report["stages"]["P0_preflight"]
++    assert p0["details"]["handoff_manifest_status"] == "VALID_PASS"
++    assert p0["details"]["handoff_manifest"]["db_fallback_used"] is True
++    assert p0["details"]["handoff_manifest"]["db_fallback_reason"] == "ISOLATED_SLICE_DB"
++    assert p0["details"]["handoff_manifest"]["source_strategy_verify"] == "RAW_FILE_MATCH"
++
++
++# ------------------------------------------------------------------ 3. Schema & 17-field Completeness
++
++
++_REQUIRED_17 = (
++    "artifact_id",
++    "ptrade_backtest_path",
++    "ptrade_backtest_sha256",
++    "alignment_report_path",
++    "alignment_verdict",
++    "spec_ref",
++    "source_commit_sha",
++    "alignment_basis",
++    "equiv_report_path",
++    "equiv_report_sha256",
++    "contract_table_sha256",
++    "transform_policy",
++    "source_strategy_sha256",
++    "db_path_requested",
++    "db_path_used",
++    "producer_commit",
++    "created_at",
++)
++
++
++@pytest.mark.parametrize("missing_key", _REQUIRED_17)
++def test_missing_any_of_17_required_fields_fails_closed(tmp_path: Path, missing_key: str):
++    env = _make_handoff_env(tmp_path)
++    _rewrite_manifest(env, lambda d: d.pop(missing_key, None))
++    res = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res.passed
++    assert res.error_codes
++
++
++def test_unknown_extra_field_rejected_additional_properties_false(tmp_path: Path):
++    env = _make_handoff_env(tmp_path)
++    _rewrite_manifest(env, lambda d: d.__setitem__("unexpected_extra", "x"))
++    res = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res.passed
++    assert "HANDOFF_SCHEMA_INVALID" in res.error_codes
++
++
++# ------------------------------------------------------------------ 4. Anti-Self-Ref, Anti-Swap & Hashes
++
++
++def test_anti_self_reference_and_anti_swap_and_hash_tamper(tmp_path: Path):
++    env = _make_handoff_env(tmp_path)
++
++    # 1) equiv_report_path pointing to manifest itself -> blocked
++    _rewrite_manifest(env, lambda d: d.__setitem__("equiv_report_path", str(env["manifest_path"])))
++    res1 = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res1.passed
++    assert "HANDOFF_SELF_REFERENCE" in res1.error_codes
++
++    # 2) ptrade_backtest_path pointing to another valid file inside export dir -> anti-swap
++    env2 = _make_handoff_env(tmp_path / "case2")
++    other_py = env2["target_dir"] / "other_ptrade.py"
++    other_py.write_text("def initialize(c):\n    pass\n", encoding="utf-8")
++    _rewrite_manifest(
++        env2,
++        lambda d: (
++            d.__setitem__("ptrade_backtest_path", str(other_py)),
++            d.__setitem__("ptrade_backtest_sha256", _raw_sha(other_py)),
++        ),
++    )
++    res2 = hm.validate_handoff_manifest(
++        env2["manifest_path"],
++        expected_source_path=env2["backtest_file"],
++        policy=env2["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res2.passed
++    assert "HANDOFF_SOURCE_MISMATCH" in res2.error_codes
++
++    # 3) tampered contract_table_sha256 & equiv_report_sha256 & ptrade_backtest_sha256
++    env3 = _make_handoff_env(tmp_path / "case3")
++    _rewrite_manifest(
++        env3,
++        lambda d: (
++            d.__setitem__("contract_table_sha256", "0" * 64),
++            d.__setitem__("equiv_report_sha256", "1" * 64),
++            d.__setitem__("ptrade_backtest_sha256", "2" * 64),
++        ),
++    )
++    res3 = hm.validate_handoff_manifest(
++        env3["manifest_path"],
++        expected_source_path=env3["backtest_file"],
++        policy=env3["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res3.passed
++    assert "HANDOFF_CONTRACT_MISMATCH" in res3.error_codes
++    assert "HANDOFF_HASH_MISMATCH" in res3.error_codes
++
++
++# ------------------------------------------------------------------ 5. G1 - G8 Audit Conditions
++
++
++def test_g1_artifact_id_must_match_export_dir_and_reject_traversal(tmp_path: Path):
++    env = _make_handoff_env(tmp_path, artifact_id="demo_strategy")
++    _rewrite_manifest(env, lambda d: d.__setitem__("artifact_id", "wrong_dir_name"))
++    res = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res.passed
++    assert "HANDOFF_ARTIFACT_DIR_MISMATCH" in res.error_codes
++
++    _rewrite_manifest(env, lambda d: d.__setitem__("artifact_id", "../demo_strategy"))
++    res2 = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res2.passed
++    assert "HANDOFF_INVALID_ARTIFACT_ID" in res2.error_codes
++
++
++def test_g2_spec_ref_must_match_active_version_and_section(tmp_path: Path):
++    env = _make_handoff_env(tmp_path)
++    for bad_ref in ("spec §5.1 v0.9", "spec §5.1 v2.0", "spec §9.9 v1.0", "v1.0"):
++        _rewrite_manifest(env, lambda d, r=bad_ref: d.__setitem__("spec_ref", r))
++        res = hm.validate_handoff_manifest(
++            env["manifest_path"],
++            expected_source_path=env["backtest_file"],
++            policy=env["policy"],
++            strict_gate=True,
++            repo_root=REPO,
++        )
++        assert not res.passed, bad_ref
++        assert "HANDOFF_SPEC_REF_MISMATCH" in res.error_codes
++
++
++def test_g3_alignment_basis_and_verdict_consistent_with_report(tmp_path: Path):
++    # JSON mismatch
++    env_json = _make_handoff_env(tmp_path / "j", markdown_alignment_report=False)
++    _rewrite_manifest(env_json, lambda d: d.__setitem__("alignment_basis", "window=WRONG"))
++    res_j = hm.validate_handoff_manifest(
++        env_json["manifest_path"],
++        expected_source_path=env_json["backtest_file"],
++        policy=env_json["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res_j.passed
++    assert "HANDOFF_ALIGNMENT_BASIS_MISMATCH" in res_j.error_codes
++
++    # JSON verdict contradiction
++    env_v = _make_handoff_env(tmp_path / "jv", verdict="PASS")
++    env_v["align_report"].write_text(
++        json.dumps({"alignment_basis": _ALIGNMENT_BASIS_VALID, "alignment_verdict": "DEGRADED"}),
++        encoding="utf-8",
++    )
++    res_v = hm.validate_handoff_manifest(
++        env_v["manifest_path"],
++        expected_source_path=env_v["backtest_file"],
++        policy=env_v["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res_v.passed
++    assert "HANDOFF_VERDICT_MISMATCH" in res_v.error_codes
++
++    # Markdown mismatch
++    env_md = _make_handoff_env(tmp_path / "md", markdown_alignment_report=True)
++    _rewrite_manifest(env_md, lambda d: d.__setitem__("alignment_basis", "window=NOT_IN_MD"))
++    res_md = hm.validate_handoff_manifest(
++        env_md["manifest_path"],
++        expected_source_path=env_md["backtest_file"],
++        policy=env_md["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res_md.passed
++    assert "HANDOFF_ALIGNMENT_BASIS_MISMATCH" in res_md.error_codes
++
++
++def test_g4_strict_gate_containment_for_reports_and_manifest(tmp_path: Path):
++    env = _make_handoff_env(tmp_path / "main")
++    outside_equiv = tmp_path / "outside_equiv.json"
++    outside_equiv.write_text("{}", encoding="utf-8")
++    _rewrite_manifest(
++        env,
++        lambda d: (
++            d.__setitem__("equiv_report_path", str(outside_equiv)),
++            d.__setitem__("equiv_report_sha256", _raw_sha(outside_equiv)),
++        ),
++    )
++    res = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res.passed
++    assert "HANDOFF_PATH_POLICY_VIOLATION" in res.error_codes
++
++    # Manifest file itself outside policy.source_roots -> run_deploy P0 FAIL
++    outside_manifest = tmp_path / "outside.handoff.json"
++    outside_manifest.write_text(env["manifest_path"].read_text(encoding="utf-8"), encoding="utf-8")
++    rep = runner.run_deploy(
++        str(env["cfg_path"]),
++        policy=env["policy"],
++        handoff_manifest=str(outside_manifest),
++    ).to_dict()
++    assert rep["status"] == "FAIL"
++    assert rep["stages"]["P0_preflight"]["status"] == "FAIL"
++
++
++def test_g5_commit_sha_strict_fail_closed_no_git_skip(tmp_path: Path):
++    env = _make_handoff_env(tmp_path / "g5")
++    # 1) Non-existent 40-hex commit in real repo -> FAIL
++    _rewrite_manifest(
++        env,
++        lambda d: (
++            d.__setitem__("source_commit_sha", "f" * 40),
++            d.__setitem__("producer_commit", "e" * 40),
++        ),
++    )
++    res_fake = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res_fake.passed
++    assert "HANDOFF_INVALID_COMMIT" in res_fake.error_codes
++
++    # 2) Valid repo HEAD SHA, but repo_root has NO .git under strict_gate=True -> MUST fail-closed (no SKIPPED_NO_REPO)
++    env_nogit = _make_handoff_env(tmp_path / "nogit")
++    fake_repo_root = tmp_path / "empty_no_git"
++    fake_repo_root.mkdir()
++    res_nogit = hm.validate_handoff_manifest(
++        env_nogit["manifest_path"],
++        expected_source_path=env_nogit["backtest_file"],
++        policy=env_nogit["policy"],
++        strict_gate=True,
++        repo_root=fake_repo_root,
++    )
++    assert not res_nogit.passed
++    assert "HANDOFF_INVALID_COMMIT" in res_nogit.error_codes
++
++
++def test_g6_transform_policy_rejects_unregistered_values(tmp_path: Path):
++    env = _make_handoff_env(tmp_path)
++    _rewrite_manifest(env, lambda d: d.__setitem__("transform_policy", "ptrade_daily_v1"))
++    res = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res.passed
++    assert "HANDOFF_INVALID_TRANSFORM_POLICY" in res.error_codes
++
++
++def test_g7_db_fallback_reason_whitelist_enforced(tmp_path: Path):
++    env = _make_handoff_env(
++        tmp_path / "unexplained",
++        db_requested="D:/db/main.db",
++        db_used="C:/tmp/slice.db",
++        db_fallback_reason=None,
++    )
++    res1 = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res1.passed
++    assert "HANDOFF_DB_FALLBACK_UNEXPLAINED" in res1.error_codes
++
++    _rewrite_manifest(env, lambda d: d.__setitem__("db_fallback_reason", "manual adhoc override"))
++    res2 = hm.validate_handoff_manifest(
++        env["manifest_path"],
++        expected_source_path=env["backtest_file"],
++        policy=env["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res2.passed
++    assert "HANDOFF_DB_FALLBACK_NOT_WHITELISTED" in res2.error_codes
++
++
++def test_g8_source_strategy_sha256_verified_and_strict_unverifiable_fails(tmp_path: Path):
++    # 1) Wrong sha256 against real source file -> mismatch
++    env1 = _make_handoff_env(tmp_path / "g8a")
++    _rewrite_manifest(env1, lambda d: d.__setitem__("source_strategy_sha256", "a" * 64))
++    res1 = hm.validate_handoff_manifest(
++        env1["manifest_path"],
++        expected_source_path=env1["backtest_file"],
++        policy=env1["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res1.passed
++    assert "HANDOFF_SOURCE_STRATEGY_HASH_MISMATCH" in res1.error_codes
++
++    # 2) strict_gate=True with neither source_strategy_path nor source_import_report.json -> fail-closed
++    env2 = _make_handoff_env(tmp_path / "g8b", use_source_import_report=False)
++    _rewrite_manifest(env2, lambda d: d.pop("source_strategy_path", None))
++    res2 = hm.validate_handoff_manifest(
++        env2["manifest_path"],
++        expected_source_path=env2["backtest_file"],
++        policy=env2["policy"],
++        strict_gate=True,
++        repo_root=REPO,
++    )
++    assert not res2.passed
++    assert "HANDOFF_SOURCE_STRATEGY_UNVERIFIABLE" in res2.error_codes
++
++
++# ------------------------------------------------------------------ 6. Rules 1/2/3 & Determinism
++
++
++@pytest.mark.parametrize(
++    ("verdict", "expected_status"),
++    [("PASS", "PASS"), ("DEGRADED", "PASS"), ("FAIL", "FAIL"), ("UNKNOWN", "FAIL")],
++)
++def test_rule1_alignment_verdict_four_enum_semantics(tmp_path: Path, verdict: str, expected_status: str):
++    env = _make_handoff_env(tmp_path, verdict=verdict)
++    report = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"]).to_dict()
++    assert report["status"] == expected_status, report
++    if verdict == "DEGRADED":
++        assert report["stages"]["P0_preflight"]["details"]["handoff_manifest_status"] == "VALID_DEGRADED"
++        assert any("DEGRADED" in n for n in report["notes"])
++    elif verdict in ("FAIL", "UNKNOWN"):
++        assert report["stages"]["P0_preflight"]["status"] == "FAIL"
++        assert "HANDOFF_VERDICT_BLOCKED" in (report["stages"]["P0_preflight"]["reason"] or "")
++
++
++def test_rule3_absent_compat_vs_require_handoff_manifest(tmp_path: Path):
++    env = _make_handoff_env(tmp_path, with_sidecar=False)
++    # Remove handoff_manifest key from deploy.yaml
++    cfg = yaml.safe_load(env["cfg_path"].read_text(encoding="utf-8"))
++    cfg.pop("handoff_manifest", None)
++    env["cfg_path"].write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
++
++    rep_compat = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"]).to_dict()
++    assert rep_compat["status"] == "PASS", rep_compat
++    assert rep_compat["stages"]["P0_preflight"]["details"]["handoff_manifest_status"] == "ABSENT_COMPAT"
++    assert rep_compat["params"]["handoff_manifest_status"] == "ABSENT_COMPAT"
++    assert any("ABSENT_COMPAT" in n for n in rep_compat["notes"])
++
++    rep_req = runner.run_deploy(
++        str(env["cfg_path"]),
++        policy=env["policy"],
++        require_handoff_manifest=True,
++    ).to_dict()
++    assert rep_req["status"] == "FAIL"
++    assert rep_req["stages"]["P0_preflight"]["status"] == "FAIL"
++    assert "HANDOFF_MISSING" in (rep_req["stages"]["P0_preflight"]["reason"] or "")
++
++
++def test_naive_created_at_rejected_and_deliver_sha_invariant(tmp_path: Path):
++    env = _make_handoff_env(tmp_path / "shared", created_at="2026-12-15T10:00:00+08:00")
++    m1 = env["manifest_path"]
++    m2 = env["target_dir"] / "handoff_manifest_t2.json"
++    p2 = dict(env["manifest_payload"])
++    p2["created_at"] = "2026-12-15T18:45:30+08:00"
++    m2.write_text(json.dumps(p2, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++
++    rep1 = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"], handoff_manifest=str(m1)).to_dict()
++    sha1 = {k: _raw_sha(Path(rep1["artifacts"][k])) for k in ("product", "report", "runbook")}
++    rep2 = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"], handoff_manifest=str(m2)).to_dict()
++    sha2 = {k: _raw_sha(Path(rep2["artifacts"][k])) for k in ("product", "report", "runbook")}
++    assert rep1["status"] == "PASS" and rep2["status"] == "PASS"
++    assert sha1 == sha2
++
++    # Naive created_at (missing timezone) rejected
++    _rewrite_manifest(env, lambda d: d.__setitem__("created_at", "2026-12-15T10:00:00"))
++    rep_bad = runner.run_deploy(str(env["cfg_path"]), policy=env["policy"], handoff_manifest=str(m1)).to_dict()
++    assert rep_bad["status"] == "FAIL"
++    assert "HANDOFF_INVALID_TIMESTAMP" in (rep_bad["stages"]["P0_preflight"]["reason"] or "")
++
++
++def test_policy_weaning_preserved():
++    with pytest.raises(TypeError, match="policy"):
++        runner.run_deploy("dummy.yaml")  # type: ignore[call-arg]
++    with pytest.raises(TypeError, match="policy"):
++        runner.run_deploy("dummy.yaml", policy=None)  # type: ignore[arg-type]

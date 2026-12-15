@@ -1,0 +1,20 @@
+COMMIT=ee99f1d69dd29ae5d000e28d92b73ac47cfd8160
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-002-s4-l1-wt\quantstudio\__init__.py
+EXIT_CODE=2
+
+=================================== ERRORS ====================================
+____________ ERROR collecting tests/test_m2_s1_handoff_manifest.py ____________
+ImportError while importing test module 'D:\miniQMT策略实盘\_rfp-m2-002-s4-l1-wt\tests\test_m2_s1_handoff_manifest.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\Administrator\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_m2_s1_handoff_manifest.py:29: in <module>
+    from quantstudio.ptrade_deploy import handoff_manifest as hm  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ImportError: cannot import name 'handoff_manifest' from 'quantstudio.ptrade_deploy' (D:\miniQMT策略实盘\_rfp-m2-002-s4-l1-wt\quantstudio\ptrade_deploy\__init__.py)
+=========================== short test summary info ===========================
+ERROR tests/test_m2_s1_handoff_manifest.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.61s

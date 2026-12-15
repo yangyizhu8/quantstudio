@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-002",
+  "step": "Step 4 Acceptance",
+  "generated_at": "2026-12-15T12:25:39+08:00",
+  "branch": "rfp-m2-002-m2-s1-handoff-manifest",
+  "base_main_sha": "ee99f1d69dd29ae5d000e28d92b73ac47cfd8160",
+  "commit_a_sha": "472d6266902a5288f6548f7d5c5dc280ecd8ec57",
+  "evidence_dir_subdirs": 0,
+  "code_file_count": 6,
+  "evidence_file_count": 11,
+  "markdown_tables_verified": true,
+  "markdown_table_count": 5,
+  "forbidden_phrases_hits": 0,
+  "code_files": [
+    {
+      "path": "docs/m2-s1-w5-w2-handoff-manifest-design.md",
+      "size_bytes": 22276,
+      "lines": 170,
+      "sha256": "4ECD003B889FC7EFA403964AAB169559EDFD07AA4984AD0806A71A92203F6F7F"
+    },
+    {
+      "path": "quantstudio/ptrade_deploy/schemas/w5_w2_handoff_manifest.schema.json",
+      "size_bytes": 2551,
+      "lines": 113,
+      "sha256": "E855AD7BAE808054317A0431BD8858FD3E4E1098A47DE72378991550DCF12750"
+    },
+    {
+      "path": "quantstudio/ptrade_deploy/handoff_manifest.py",
+      "size_bytes": 29392,
+      "lines": 677,
+      "sha256": "E18FE560D2AD96D3FE8FF5E0552D568791D515A4B4FE4BED6D879BF1EC84F98E"
+    },
+    {
+      "path": "quantstudio/ptrade_deploy/config.py",
+      "size_bytes": 20009,
+      "lines": 409,
+      "sha256": "3A69223F67F1F61163D53D6AA2C80E5E281E4FE1363321A6F73F7A30756ED737"
+    },
+    {
+      "path": "quantstudio/ptrade_deploy/runner.py",
+      "size_bytes": 22325,
+      "lines": 485,
+      "sha256": "5B68728500592B756FCFF81A9A90FA6773E8B95D95454BFC7AC77A8DFEF11C76"
+    },
+    {
+      "path": "tests/test_m2_s1_handoff_manifest.py",
+      "size_bytes": 27258,
+      "lines": 713,
+      "sha256": "C0EBE9EF106D61847617E8852C50F5390F571D97B9DD54C2BEEAFA2B570F7D7E"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/RFP-M2-002-STEP4-ACCEPTANCE-REPORT.md",
+      "size_bytes": 10082,
+      "lines": 79,
+      "sha256": "F0F8B87EEFB260CC0CEA498240F8B4158BBCDEE15E906D523ACB5B64A980F833"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/deploy-suite-23files.txt",
+      "size_bytes": 2045,
+      "lines": 35,
+      "sha256": "6B91345A167509FBD69F79DFD17EA4A0A75E4DB6BCE776368C02BD5FA98538EE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/eiso-env-eval.json",
+      "size_bytes": 1566,
+      "lines": 37,
+      "sha256": "3941B14E5261F9805A423E992CAB9FE293F87D1120BD5B1BBD1353FA0F94D7BC"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/eiso-layer1-ee99f1d6.json",
+      "size_bytes": 12434,
+      "lines": 142,
+      "sha256": "19CB009EF88C0589A71FA98BD2BF15E59203F98481AD05E636129311F8D9136C"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/eiso-layer1-s54.txt",
+      "size_bytes": 2536,
+      "lines": 41,
+      "sha256": "F9BC79CAB33BEF272C95A03AF276A26AB928650101206D68BD896061C6AC2454"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/eiso-layer2-472d6266.json",
+      "size_bytes": 12627,
+      "lines": 149,
+      "sha256": "B55D9F47A7F03D038755A2939AC6AEB1CEBA443B444263F5B8D530949879BAF5"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/eiso-layer2-s54.txt",
+      "size_bytes": 2536,
+      "lines": 41,
+      "sha256": "2D0C7BFDB3FBEBC2DA45BF8B978006C634C9FAD01A2AFD8041F2C29A952E3E7D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/pip-freeze-l2.txt",
+      "size_bytes": 8416,
+      "lines": 432,
+      "sha256": "8614143D8BA02AD8E95E6EC991AF8A4CB2E2ABBD429F057817FE19D36B0F33DA"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/post-fix-green.txt",
+      "size_bytes": 5135,
+      "lines": 52,
+      "sha256": "7849F087780FEB6DA9ADC79580701743689173368276A08D055D11544619DB80"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/pre-fix-red-ee99f1d6.txt",
+      "size_bytes": 1337,
+      "lines": 20,
+      "sha256": "3D11B92EC2A4DBC128438E925C4C1D9171441A90C5BA3EB01B3F4251ECAB67E2"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-002-step4/rfp-m2-002-ee99f1d6-to-472d6266.diff",
+      "size_bytes": 90541,
+      "lines": 1830,
+      "sha256": "A9AFB95F8AE4C5A04E3A4FB872FBC803F6F5F4D76368B2986B31DB5256090A7F"
+    }
+  ]
+}
