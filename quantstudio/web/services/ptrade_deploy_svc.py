@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -10,6 +11,7 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -18,8 +20,12 @@ import psutil
 from quantstudio.core.artifact_manifest import (
     Liveness, StateTransitionError, check_transition, probe_liveness)
 from quantstudio.core.job_contract import http_status
+from quantstudio.core.lock_scope import (
+    LockLevel, LockScope, LockScopeError, LockTimeoutError)
 from quantstudio.core.path_policy import PathPolicyError, web_policy
 from .qmt_common import REPO, read_json, atomic_json, sha256
+
+logger = logging.getLogger(__name__)
 
 PTRADE_EXPORT = REPO / "output" / "ptrade_export"
 DEMO_ROOT = REPO / "Demo_account_Real_account"
@@ -45,7 +51,8 @@ class PTradeDeployManager:
     def __init__(self, data_root: Path | str, *,
                  spawn: Callable[[list[str], dict], subprocess.Popen] | None = None,
                  timeout: float = 600.0, confirm_window: float = 10.0,
-                 production_readonly: bool = False):
+                 production_readonly: bool = False,
+                 lock_timeout: float = 10.0):
         self.data_root = Path(data_root)
         self.deploy_dir = self.data_root / "web_agent_ptrade_deploy"
         self.deploys_dir = self.deploy_dir / "deploys"
@@ -53,8 +60,12 @@ class PTradeDeployManager:
         self.timeout = float(timeout)
         self.confirm_window = float(confirm_window)
         self.production_readonly = bool(production_readonly)
+        self.lock_timeout = float(lock_timeout)
         self._lock = threading.Lock()
         self._persist_lock = threading.Lock()
+        self._scopes_lock = threading.Lock()
+        self._audit_lock = threading.Lock()
+        self._lock_scopes: dict[str, LockScope] = {}
         self._jobs: dict[str, dict] = {}
         self._procs: dict[str, subprocess.Popen] = {}
         self._threads: list[threading.Thread] = []
@@ -62,6 +73,65 @@ class PTradeDeployManager:
             self.deploy_dir.mkdir(parents=True, exist_ok=True)
         # P3-2：恢复索引必须先完成，才允许开放创建入口
         self._recover()
+
+    # ---------- 作业级跨进程 L2 锁与统一仲裁 ----------
+    def _lock_scope_for(self, job_id: str) -> LockScope:
+        if self.production_readonly:
+            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建作业锁", status=403)
+        with self._scopes_lock:
+            scope = self._lock_scopes.get(job_id)
+            if scope is None:
+                manifest_path = self._manifest_path(job_id)
+                lock_root = manifest_path.parent / ".manifest_locks"
+                lock_root.mkdir(parents=True, exist_ok=True)
+                scope = LockScope(lock_root=lock_root, default_timeout=self.lock_timeout,
+                                  l0_task_id=f"manifest:{manifest_path.name}")
+                self._lock_scopes[job_id] = scope
+            return scope
+
+    def _job_lock_name(self, job_id: str) -> str:
+        # 与 ManifestStore._lock_name() 完全同源，保证父子锁键一致
+        return f"manifest:{self._manifest_path(job_id).resolve()}"
+
+    def _job_lock(self, job_id: str, timeout: float | None = None):
+        wait_s = self.lock_timeout if timeout is None else float(timeout)
+        return self._lock_scope_for(job_id).hold(
+            LockLevel.L2, self._job_lock_name(job_id), timeout=wait_s)
+
+    @contextmanager
+    def _acquire_job_lock_or_raise(self, job_id: str, timeout: float | None = None):
+        try:
+            with self._job_lock(job_id, timeout=timeout) as handle:
+                yield handle
+        except LockScopeError as exc:
+            raise PTradeDeployError(
+                exc.code, str(exc), status=http_status(exc.code), detail=exc.detail
+            ) from exc
+
+    def _arbitrate(self, job_id: str, *, attempt) -> tuple[str, dict]:
+        """必须在已持有 _job_lock(job_id) 时调用，以磁盘 job.json 为唯一权威。
+
+        判据顺序固定：① job_id 一致 → ② attempt 一致（含 legacy 兼容）→
+        ③ 非终态 → ④ 无取消/超时意图及人工检查阻塞。
+        """
+        disk = read_json(self._job_path(job_id))
+        if not isinstance(disk, dict) or not disk:
+            return "reject_identity", {}
+        if str(disk.get("job_id")) != str(job_id):
+            return "reject_identity", disk
+        have = disk.get("attempt")
+        if have is not None:
+            if str(have) != str(attempt):
+                return "reject_attempt", disk
+        else:
+            # C3：兼容 legacy 无 attempt 磁盘记录（仅 attempt in (None, 0) 放行第 2 步，第 3/4 步仍拦截）
+            if attempt not in (None, 0):
+                return "reject_attempt", disk
+        if disk.get("state") in TERMINAL:
+            return "reject_terminal", disk
+        if disk.get("intent") in ("cancel", "timeout") or disk.get("manual_check") == "required":
+            return "reject_intent", disk
+        return "commit", disk
 
     def _job_dir(self, job_id: str) -> Path:
         if not _JOB_ID_RE.fullmatch(str(job_id)):
@@ -77,13 +147,18 @@ class PTradeDeployManager:
     def _manifest(self, job_id: str) -> Optional[dict]:
         return read_json(self._manifest_path(job_id))
 
-    def _persist(self, job: dict) -> None:
+    def _persist(self, job: dict, *, _locked: bool = False) -> None:
         if self.production_readonly:
             return
         path = self._job_path(job["job_id"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        with self._persist_lock:
-            atomic_json(path, job)
+        if _locked:
+            with self._persist_lock:
+                atomic_json(path, job)
+            return
+        with self._job_lock(job["job_id"]):
+            with self._persist_lock:
+                atomic_json(path, job)
 
     def _iter_persisted(self) -> list[dict]:
         if not self.deploys_dir.is_dir():
@@ -128,6 +203,8 @@ class PTradeDeployManager:
                keep_versions: int | None = None) -> dict:
         from quantstudio.ptrade_deploy.config import PROFILES
         from quantstudio.ptrade_deploy.deliver import safe_dir_name
+        if self.production_readonly:
+            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建 PTrade 部署任务", status=403)
         policy = web_policy(source_roots=(PTRADE_EXPORT,), output_roots=(DEMO_ROOT,))
         try:
             product = policy.ensure_source(product_path, suffix=".py")
@@ -165,6 +242,7 @@ class PTradeDeployManager:
             target_key = str(target_dir.resolve())
         except OSError:
             target_key = str(target_dir)
+
         with self._lock:
             for job in list(self._jobs.values()) + self._iter_persisted():
                 if job.get("state") not in ACTIVE:
@@ -174,45 +252,48 @@ class PTradeDeployManager:
                     raise PTradeDeployError("CONFLICT", "目标目录存在未终态部署任务", status=409)
                 if job.get("params", {}).get("source_sha256") == digest:
                     raise PTradeDeployError("CONFLICT", "相同产物存在未终态部署任务", status=409)
-        job_id = uuid.uuid4().hex[:16]
-        job_dir = self._job_dir(job_id)
-        job_dir.mkdir(parents=True, exist_ok=False)
-        manifest = self._manifest_path(job_id)
-        cmd = [sys.executable, "-m", "quantstudio.web.jobs.ptrade_deploy_child",
-               "--job-id", job_id, "--product", str(product), "--name", name,
-               "--profile", profile, "--job-dir", str(job_dir),
-               "--manifest", str(manifest)]
-        if keep_versions is not None:
-            cmd += ["--keep-versions", str(keep_versions)]
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+            job_id = uuid.uuid4().hex[:16]
+            job_dir = self._job_dir(job_id)
+            job_dir.mkdir(parents=True, exist_ok=False)
+            manifest = self._manifest_path(job_id)
+            cmd = [sys.executable, "-m", "quantstudio.web.jobs.ptrade_deploy_child",
+                   "--job-id", job_id, "--product", str(product), "--name", name,
+                   "--profile", profile, "--job-dir", str(job_dir),
+                   "--manifest", str(manifest)]
+            if keep_versions is not None:
+                cmd += ["--keep-versions", str(keep_versions)]
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 
-        # ---- Q7：**先预留再 spawn** ----
-        # 修前：spawn（上一步）→ 登记 pid → 持久化，窗口内子进程的
-        # enforce=True 守卫会因「权威记录缺失」而拒绝写入（或旧实现下首写放行）。
-        # 同时 `attempt` 必须显式落盘：补证三规定「权威缺 attempt」即拒写，
-        # 不能让内核通用默认值兜底（真实链路 create() 曾漏此字段）。
-        job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
-               "intent": "none", "attempt": 0, "manual_check": "none",
-               "target": {"dir": str(target_dir), "name_safe": name_safe,
-                          "output_root": str(DEMO_ROOT)},
-               "target_key": target_key,
-               "source": {"path": str(product), "sha256": digest},
-               "params": {"product_path": str(product), "name": name,
-                          "name_safe": name_safe,
-                          "source_sha256": digest, "profile": profile,
-                          "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
-               "pid": None, "create_time": None,
-               "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-               "finished_at": None, "exit_code": None, "error": None}
-        self._jobs[job_id] = job
-        self._persist(job)
+            # ---- Q7：**先预留再 spawn**（同一 self._lock + L2 锁内落盘）----
+            job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
+                   "intent": "none", "attempt": 0, "manual_check": "none",
+                   "target": {"dir": str(target_dir), "name_safe": name_safe,
+                              "output_root": str(DEMO_ROOT)},
+                   "target_key": target_key,
+                   "source": {"path": str(product), "sha256": digest},
+                   "params": {"product_path": str(product), "name": name,
+                              "name_safe": name_safe,
+                              "source_sha256": digest, "profile": profile,
+                              "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
+                   "pid": None, "create_time": None,
+                   "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                   "finished_at": None, "exit_code": None, "error": None}
+            with self._acquire_job_lock_or_raise(job_id):
+                self._jobs[job_id] = job
+                self._persist(job, _locked=True)
 
         try:
             proc = self.spawn(cmd, env)
         except Exception:
-            job.update({"state": "err", "error": "SPAWN_FAILED",
-                        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-            self._persist(job)
+            try:
+                with self._job_lock(job_id):
+                    disk = read_json(self._job_path(job_id))
+                    base = dict(disk) if isinstance(disk, dict) and disk else dict(job)
+                    base.update({"state": "err", "error": "SPAWN_FAILED",
+                                 "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                    self._persist(base, _locked=True)
+            except LockScopeError as exc:
+                logger.warning("create spawn-failed cleanup lock error for %s: %s", job_id, exc)
             self._jobs.pop(job_id, None)
             raise
 
@@ -221,17 +302,24 @@ class PTradeDeployManager:
         except psutil.Error:
             create_time = 0.0
 
-        # 回锁补登 pid/create_time；若期间已被取消，保留其终态不回退
-        job["pid"] = proc.pid
-        job["create_time"] = create_time
-        self._procs[job_id] = proc
-        self._persist(job)
-        t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
+        # 回锁重读磁盘：只补登同次尝试的 pid/create_time，绝不覆写并发落盘的 intent/state
+        with self._acquire_job_lock_or_raise(job_id):
+            disk = read_json(self._job_path(job_id))
+            if not isinstance(disk, dict) or not disk:
+                raise PTradeDeployError("CONFLICT", "建单回锁时作业记录缺失", status=409)
+            merged = dict(disk)
+            merged["pid"] = proc.pid
+            merged["create_time"] = create_time
+            self._persist(merged, _locked=True)
+            self._jobs[job_id] = merged
+            self._procs[job_id] = proc
+        t = threading.Thread(target=self._monitor, args=(dict(merged), proc), daemon=True)
         self._threads.append(t)
         t.start()
-        return job
+        return dict(merged)
 
     def _monitor(self, job: dict, proc: subprocess.Popen) -> None:
+        job_id = str(job["job_id"])
         deadline = time.monotonic() + self.timeout
         while True:
             rc = proc.poll()
@@ -239,10 +327,31 @@ class PTradeDeployManager:
                 self._finish(job, rc)
                 return
             if time.monotonic() >= deadline:
-                # P3-2：terminate 无效必须升级 kill；两者都无效不得声称已终止
+                # 阶段 ①：锁内查磁盘是否已终态或已 cancel；否则先落 intent="timeout" 再锁外发信号
+                try:
+                    with self._job_lock(job_id):
+                        disk = read_json(self._job_path(job_id))
+                        if not isinstance(disk, dict) or not disk:
+                            return
+                        if disk.get("state") in TERMINAL or disk.get("intent") == "cancel":
+                            self._jobs[job_id] = dict(disk)
+                            return
+                        staged = dict(disk)
+                        staged["intent"] = "timeout"
+                        staged.setdefault("timeout_requested_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
+                        self._persist(staged, _locked=True)
+                        self._jobs[job_id] = staged
+                except LockTimeoutError as exc:
+                    logger.warning("monitor timeout stage1 lock timeout for %s: %s", job_id, exc)
+                    return
+
+                # 阶段 ②：锁外 terminate -> wait -> kill -> wait（绝不持锁阻塞等待子进程）
                 exit_code = None
                 try:
-                    proc.terminate()
+                    try:
+                        proc.terminate()
+                    except OSError:
+                        pass
                     exit_code = proc.wait(timeout=self.confirm_window)
                 except subprocess.TimeoutExpired:
                     kill = getattr(proc, "kill", None)
@@ -255,13 +364,30 @@ class PTradeDeployManager:
                             exit_code = proc.wait(timeout=self.confirm_window)
                         except subprocess.TimeoutExpired:
                             exit_code = None
-                job["intent"] = "timeout"
-                self._phase_guard(job, default_reason="TIMEOUT",
-                                  exit_code=exit_code,
-                                  exit_confirmed=exit_code is not None)
-                job["manual_check_path"] = self._manual_path(job)
-                self._persist(job)
-                self._procs.pop(job["job_id"], None)
+
+                # 阶段 ③：回锁重读磁盘权威；已入终态让位，否则执行 _phase_guard 并落盘
+                try:
+                    with self._job_lock(job_id):
+                        if exit_code is not None:
+                            self._procs.pop(job_id, None)
+                        disk = read_json(self._job_path(job_id))
+                        if not isinstance(disk, dict) or not disk:
+                            logger.warning("monitor timeout stage3 missing job.json for %s", job_id)
+                            return
+                        if disk.get("state") in TERMINAL:
+                            self._jobs[job_id] = dict(disk)
+                            return
+                        out = dict(disk)
+                        if out.get("intent") != "cancel":
+                            out["intent"] = "timeout"
+                        self._phase_guard(out, default_reason="TIMEOUT",
+                                          exit_code=exit_code,
+                                          exit_confirmed=exit_code is not None)
+                        out["manual_check_path"] = self._manual_path(out)
+                        self._persist(out, _locked=True)
+                        self._jobs[job_id] = out
+                except LockTimeoutError as exc:
+                    logger.warning("monitor timeout stage3 lock timeout for %s: %s", job_id, exc)
                 return
             time.sleep(0.3)
 
@@ -307,44 +433,54 @@ class PTradeDeployManager:
             job["error"] = job.get("error") or default_reason
 
     def _finish(self, job: dict, rc: int) -> None:
-        with self._lock:
-            # P3-2 终态守卫：取消/超时意图或已进入非运行态时，完成证据不得覆盖
-            if job.get("intent") in ("cancel", "timeout"):
-                job["exit_code"] = rc
-                self._persist(job)
-                self._procs.pop(job["job_id"], None)
-                return
-            manifest = self._manifest(job["job_id"]) or {}
-            ok = rc == 0 and manifest.get("state") == "done"
-            if ok:
-                for art in manifest.get("artifacts", []):
-                    p = Path(str(art.get("path")))
-                    if not p.is_absolute():
-                        p = self._job_dir(job["job_id"]) / p
-                    if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != art.get("sha256"):
-                        ok = False
-                        break
-            err = manifest.get("error")
-            if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
-                ok = False
-            # R-2 缺陷 A 同族修复（v2.4 §3.2）：终态不可被自动完成路径改写
-            disk = read_json(self._job_path(job["job_id"])) or {}
-            prev_state = disk.get("state") if isinstance(disk, dict) else None
-            new_state = "done" if ok else "err"
-            try:
-                check_transition(prev_state, new_state, writer="auto")
-            except StateTransitionError:
-                if prev_state in ("cancelled", "timeout"):
-                    self._record_late_completion(job, rc, err)
-                self._procs.pop(job["job_id"], None)
-                return
-            job["exit_code"] = rc
-            job["state"] = new_state
-            job["manual_check"] = "none"
-            job["error"] = None if ok else (err or "DEPLOY_FAILED")
-            job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-            self._persist(job)
-            self._procs.pop(job["job_id"], None)
+        job_id = str(job["job_id"])
+        attempt = job.get("attempt", 0)
+        try:
+            with self._job_lock(job_id):
+                decision, disk = self._arbitrate(job_id, attempt=attempt)
+                if decision != "commit":
+                    # 迟到/被取消/尝试不匹配：绝不改写 job.json，只记审计事件
+                    self._record_late_completion(disk or job, rc, None, rejected_by=decision)
+                    if isinstance(disk, dict) and disk:
+                        self._jobs[job_id] = dict(disk)
+                    self._procs.pop(job_id, None)
+                    return
+
+                manifest = self._manifest(job_id) or {}
+                ok = rc == 0 and manifest.get("state") == "done"
+                if ok:
+                    for art in manifest.get("artifacts", []):
+                        p = Path(str(art.get("path")))
+                        if not p.is_absolute():
+                            p = self._job_dir(job_id) / p
+                        if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != art.get("sha256"):
+                            ok = False
+                            break
+                err = manifest.get("error")
+                if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
+                    ok = False
+
+                prev_state = disk.get("state")
+                new_state = "done" if ok else "err"
+                try:
+                    check_transition(prev_state, new_state, writer="auto")
+                except StateTransitionError:
+                    if prev_state in ("cancelled", "timeout"):
+                        self._record_late_completion(disk, rc, err, rejected_by="reject_terminal")
+                    self._procs.pop(job_id, None)
+                    return
+                merged = dict(disk)
+                merged["exit_code"] = rc
+                merged["state"] = new_state
+                merged["manual_check"] = "none"
+                merged["error"] = None if ok else (err or "DEPLOY_FAILED")
+                merged["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                self._persist(merged, _locked=True)
+                self._jobs[job_id] = merged
+                self._procs.pop(job_id, None)
+        except LockTimeoutError as exc:
+            logger.warning("_finish lock timeout for %s: %s", job_id, exc)
+            self._record_late_completion(job, rc, None, rejected_by="lock_timeout")
 
     def _alive(self, job: dict) -> bool:
         """R-2 修复（v2.4 §3.7）：改用统一三态判定。
@@ -364,30 +500,34 @@ class PTradeDeployManager:
         """
         return self._liveness(job) is Liveness.EXITED
 
-    def _record_late_completion(self, job: dict, rc, err) -> None:
+    def _record_late_completion(self, job: dict, rc, err, *,
+                                rejected_by: str | None = None) -> None:
         """迟到完成审计事件（v2.4 §3.11）：不写 job.json，独立 jsonl，按尝试去重。"""
         try:
             path = self._job_dir(job["job_id"]) / "late_completion.jsonl"
             path.parent.mkdir(parents=True, exist_ok=True)
             key = f'{job.get("job_id")}:{job.get("attempt", 0)}'
-            if path.is_file():
-                for line in path.read_text(encoding="utf-8").splitlines():
-                    try:
-                        rec = json.loads(line)
-                    except ValueError:
-                        continue
-                    if f'{rec.get("job_id")}:{rec.get("attempt", 0)}' == key:
-                        return
-            rec = {
-                "job_id": job.get("job_id"),
-                "attempt": job.get("attempt", 0),
-                "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "exit_code": rc,
-                "error": err if isinstance(err, str) else None,
-                "note": "作业已取消/超时后子进程自然完成；状态保持原终态，产物不进入成功路径",
-            }
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            with self._audit_lock:
+                if path.is_file():
+                    for line in path.read_text(encoding="utf-8").splitlines():
+                        try:
+                            rec = json.loads(line)
+                        except ValueError:
+                            continue
+                        if f'{rec.get("job_id")}:{rec.get("attempt", 0)}' == key:
+                            return
+                rec = {
+                    "job_id": job.get("job_id"),
+                    "attempt": job.get("attempt", 0),
+                    "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "exit_code": rc,
+                    "error": err if isinstance(err, str) else None,
+                    "note": "作业已取消/超时后子进程自然完成；状态保持原终态，产物不进入成功路径",
+                }
+                if rejected_by is not None:
+                    rec["rejected_by"] = rejected_by
+                with path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         except OSError:
             pass
 
@@ -408,17 +548,31 @@ class PTradeDeployManager:
                 phase = self._read_phase(jid)
                 if job.get("intent") in ("cancel", "timeout") and (
                         phase is None or phase in KERNEL_PHASES):
-                    self._phase_guard(
-                        job,
-                        default_reason=str(job.get("error") or "CANCELLED_UNCONFIRMED"),
-                        exit_confirmed=self._exit_confirmed(job))
-                    self._persist(job)
+                    try:
+                        with self._job_lock(jid):
+                            disk = read_json(self._job_path(jid))
+                            target = dict(disk) if isinstance(disk, dict) and disk else dict(job)
+                            self._phase_guard(
+                                target,
+                                default_reason=str(target.get("error") or "CANCELLED_UNCONFIRMED"),
+                                exit_confirmed=self._exit_confirmed(target))
+                            self._persist(target, _locked=True)
+                            self._jobs[jid] = target
+                    except LockTimeoutError as exc:
+                        logger.warning("_recover terminal-recheck lock timeout for %s, skipping: %s", jid, exc)
                 else:
                     job.setdefault("manual_check", "none")
                 continue
-            self._reconcile(job)
+            try:
+                with self._job_lock(jid):
+                    disk = read_json(self._job_path(jid))
+                    target = dict(disk) if isinstance(disk, dict) and disk else dict(job)
+                    self._reconcile(target, _locked=True)
+                    self._jobs[jid] = target
+            except LockTimeoutError as exc:
+                logger.warning("_recover reconcile lock timeout for %s, skipping: %s", jid, exc)
 
-    def _reconcile(self, job: dict) -> None:
+    def _reconcile(self, job: dict, *, _locked: bool = False) -> None:
         jid = str(job["job_id"])
         manifest = self._manifest(jid) or {}
         intent = job.get("intent") or "none"
@@ -432,7 +586,7 @@ class PTradeDeployManager:
             job["state"] = "err"
             job["error"] = merr
             job["manual_check"] = "required"
-            self._persist(job)
+            self._persist(job, _locked=_locked)
             return
 
         if intent in ("cancel", "timeout"):
@@ -446,7 +600,7 @@ class PTradeDeployManager:
                 default_reason="CANCELLED_UNCONFIRMED" if intent == "cancel" else "TIMEOUT",
                 exit_confirmed=confirmed)
             job.setdefault("manual_check_path", self._manual_path(job))
-            self._persist(job)
+            self._persist(job, _locked=_locked)
             return
 
         if alive:
@@ -455,7 +609,7 @@ class PTradeDeployManager:
             else:
                 job["state"] = "running"
                 job.setdefault("manual_check", "none")
-            self._persist(job)
+            self._persist(job, _locked=_locked)
             return
 
         if phase in KERNEL_PHASES:
@@ -463,7 +617,7 @@ class PTradeDeployManager:
             job["manual_check"] = "required"
             job["error"] = job.get("error") or "PROCESS_LOST"
             job.setdefault("manual_check_path", self._manual_path(job))
-            self._persist(job)
+            self._persist(job, _locked=_locked)
             return
 
         if mstate == "done":
@@ -479,11 +633,11 @@ class PTradeDeployManager:
             job["manual_check"] = "required"
         if phase is not None:
             job["phase"] = phase
-        self._persist(job)
+        self._persist(job, _locked=_locked)
 
     def status(self, job_id: str) -> dict:
-        job = self._jobs.get(job_id) or read_json(self._job_path(job_id))
-        if job is None:
+        raw_job = self._jobs.get(job_id) or read_json(self._job_path(job_id))
+        if raw_job is None:
             manifest = self._manifest(job_id)
             if manifest is None:
                 raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
@@ -492,6 +646,9 @@ class PTradeDeployManager:
                    "manual_check": "required",
                    "params": {}, "error": manifest.get("error"),
                    "manual_check_path": manifest.get("manual_check_path")}
+        else:
+            # R1：绝不原地污染内存 self._jobs[job_id] 引用
+            job = dict(raw_job)
         manifest = self._manifest(job_id) or {}
         if job.get("state") == "running":
             if self._alive(job):
@@ -594,49 +751,68 @@ class PTradeDeployManager:
             raise PTradeDeployError("NOT_FOUND", "作业不存在", status=404)
 
         with self._lock:
-            job = self._jobs.get(job_id)
-            if job is None:
-                job = read_json(self._job_path(job_id)) or {}
+            with self._acquire_job_lock_or_raise(job_id):
+                job = read_json(self._job_path(job_id)) or self._jobs.get(job_id) or {}
                 if job:
                     self._jobs[job_id] = job
-            exit_confirmed = self._exit_confirmed(job) if job else False
-            # ↑ 老师第 19/23 轮：job 为 None（记录缺失）= 身份未确认，
-            #   原写 `else True` 等于「没有记录就认定已退出」，会越过人工检查。
-            try:
-                mr.resolve(
-                    job_dir, job_id=job_id, disposition=disposition, by=by,
-                    basis=basis, before_snapshot_sha256=before_snapshot_sha256,
-                    confirm=confirm, exit_confirmed=exit_confirmed)
-            except mr.ResolveError as exc:
-                raise PTradeDeployError(exc.code, exc.message,
-                                        status=exc.status, detail=exc.detail)
-            # 内核已原子落盘；回填内存副本并清进程句柄
-            fresh = read_json(self._job_path(job_id)) or {}
-            self._jobs[job_id] = fresh
-            self._procs.pop(job_id, None)
+                exit_confirmed = self._exit_confirmed(job) if job else False
+                # ↑ 老师第 19/23 轮：job 为 None（记录缺失）= 身份未确认，
+                #   原写 `else True` 等于「没有记录就认定已退出」，会越过人工检查。
+                try:
+                    mr.resolve(
+                        job_dir, job_id=job_id, disposition=disposition, by=by,
+                        basis=basis, before_snapshot_sha256=before_snapshot_sha256,
+                        confirm=confirm, exit_confirmed=exit_confirmed)
+                except mr.ResolveError as exc:
+                    raise PTradeDeployError(exc.code, exc.message,
+                                            status=exc.status, detail=exc.detail)
+                # 内核已原子落盘；回填内存副本并清进程句柄
+                fresh = read_json(self._job_path(job_id)) or {}
+                self._jobs[job_id] = fresh
+                self._procs.pop(job_id, None)
         return self.status(job_id)
 
     def cancel(self, job_id: str) -> dict:
-        job = self.status(job_id)
-        if job.get("state") in TERMINAL:
-            raise PTradeDeployError("CONFLICT", "任务已终态", status=409)
-        proc = self._procs.get(job_id)
-        if proc is None:
-            raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
+        # C2/C4：取锁前校验只读、格式/越界与目录文件存在性（绝不为不存在 job_id 建目录）
+        if self.production_readonly:
+            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止取消 PTrade 部署", status=403)
+        job_dir = self._job_dir(job_id)
+        try:
+            root = self.deploy_dir.resolve()
+            if not job_dir.resolve().is_relative_to(root):
+                raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
+        except (OSError, ValueError):
+            raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
+        job_path = self._job_path(job_id)
+        manifest_path = self._manifest_path(job_id)
+        if not job_dir.is_dir() or (not job_path.is_file() and not manifest_path.is_file()):
+            raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
 
-        # P3-2：必须改**存储中的作业对象**——status() 返回的是合并视图（副本），
-        # 在副本上改 intent 会丢失，这正是「取消被后续写入覆盖」的根因。
-        stored = self._jobs.get(job_id)
-        if stored is None:
-            stored = read_json(self._job_path(job_id)) or {}
-            self._jobs[job_id] = stored
-        stored.setdefault("job_id", job_id)
-        stored["intent"] = "cancel"
-        job = stored
+        # 阶段 ①：持 L2 锁以磁盘权威判终态、校验真实进程句柄并立即落取消意图
+        with self._acquire_job_lock_or_raise(job_id):
+            disk = read_json(job_path)
+            if isinstance(disk, dict) and disk.get("state") in TERMINAL:
+                raise PTradeDeployError("CONFLICT", "任务已终态", status=409)
+            if not isinstance(disk, dict) or not disk:
+                # C2：仅 manifest.json 存在的孤儿记录（无权威 job.json），统一 fail-closed 抛 409
+                raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
+            proc = self._procs.get(job_id)
+            if proc is None:
+                raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
+            merged = dict(disk)
+            merged.setdefault("job_id", job_id)
+            merged["intent"] = "cancel"
+            merged.setdefault("cancel_requested_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
+            self._persist(merged, _locked=True)
+            self._jobs[job_id] = merged
 
+        # 阶段 ②：锁外 terminate -> wait -> kill -> wait（绝不持 L2 锁阻塞等待子进程）
         exit_code = None
         try:
-            proc.terminate()
+            try:
+                proc.terminate()
+            except OSError:
+                pass
             exit_code = proc.wait(timeout=self.confirm_window)
         except subprocess.TimeoutExpired:
             # terminate 无效必须升级 kill；不得据此声称已终止
@@ -651,19 +827,35 @@ class PTradeDeployManager:
                 except subprocess.TimeoutExpired:
                     exit_code = None
 
-        self._phase_guard(job, default_reason="CANCELLED_UNCONFIRMED",
-                          exit_code=exit_code,
-                          exit_confirmed=exit_code is not None)
-        job["manual_check_path"] = self._manual_path(job)
-        self._persist(job)
-        self._procs.pop(job_id, None)
-        return job
+        # 阶段 ③：回锁重读磁盘权威；不凭内存重建缺失记录，保留 P3-2 阶段分档
+        with self._acquire_job_lock_or_raise(job_id):
+            if exit_code is not None:
+                # C6 细则 ②：仅确认退出时弹出；exit_code is None 时保留 _procs 句柄供后续探测
+                self._procs.pop(job_id, None)
+            disk = read_json(job_path)
+            if not isinstance(disk, dict) or not disk:
+                raise PTradeDeployError("CONFLICT", "取消回锁时作业记录缺失，拒绝重建", status=409)
+            if disk.get("state") in TERMINAL:
+                self._jobs[job_id] = dict(disk)
+                return dict(disk)
+            out = dict(disk)
+            out["intent"] = "cancel"
+            out.setdefault("cancel_requested_at", merged["cancel_requested_at"])
+            self._phase_guard(out, default_reason="CANCELLED_UNCONFIRMED",
+                              exit_code=exit_code,
+                              exit_confirmed=exit_code is not None)
+            out["manual_check_path"] = self._manual_path(out)
+            self._persist(out, _locked=True)
+            self._jobs[job_id] = out
+            return dict(out)
 
     def shutdown(self) -> None:
         for t in list(self._threads):
             t.join(timeout=3)
         self._threads.clear()
         self._procs.clear()
+        with self._scopes_lock:
+            self._lock_scopes.clear()
 
     def _default_spawn(self, cmd: list[str], env: dict) -> subprocess.Popen:
         return subprocess.Popen(cmd, cwd=str(REPO), env=env,
