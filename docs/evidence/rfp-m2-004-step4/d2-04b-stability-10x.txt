@@ -1,0 +1,14 @@
+COMMIT=cd65322f812ac8aeb1b748cf0b42bc0a4803b492
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-004-step3\quantstudio\__init__.py
+TARGET=tests/test_web_deploy_ptrade_fix.py::test_d2_04b_kill_effective_records_exit
+RUN_01: rc=0 | ====================== 1 passed, 42 deselected in 1.48s =======================
+RUN_02: rc=0 | ====================== 1 passed, 42 deselected in 1.17s =======================
+RUN_03: rc=0 | ====================== 1 passed, 42 deselected in 1.09s =======================
+RUN_04: rc=0 | ====================== 1 passed, 42 deselected in 1.10s =======================
+RUN_05: rc=0 | ====================== 1 passed, 42 deselected in 1.11s =======================
+RUN_06: rc=0 | ====================== 1 passed, 42 deselected in 1.22s =======================
+RUN_07: rc=0 | ====================== 1 passed, 42 deselected in 1.06s =======================
+RUN_08: rc=0 | ====================== 1 passed, 42 deselected in 1.07s =======================
+RUN_09: rc=0 | ====================== 1 passed, 42 deselected in 1.05s =======================
+RUN_10: rc=0 | ====================== 1 passed, 42 deselected in 1.02s =======================
+SUMMARY: 10/10 PASSED

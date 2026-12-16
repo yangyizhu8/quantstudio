@@ -1,0 +1,580 @@
+BASE_COMMIT=430bdea10c8c33dba899eab355d4682e4a5c7fa2
+COMMIT_A_TEST_SOURCE=d93655f89e3399d5bf784bb66f62cf785c850b76
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-004-s4-l1-wt\quantstudio\__init__.py
+EXISTS_TEST_WEB_DEPLOY_PTRADE_IN_BASE=False
+PYTEST_EXIT_CODE=1
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-004-s4-l1-wt
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 16 items
+
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_01_lock_scope_identity_and_reentrant_same_thread FAILED [  6%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_02_cross_process_os_filelock_mutual_exclusion FAILED [ 12%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_03_cancel_wait_window_vs_finish_race FAILED [ 18%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_04_finish_done_first_rejects_cancel_without_signals PASSED [ 25%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_05_attempt_mismatch_rejected_and_logged FAILED [ 31%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_06a_p3_2_phase_guard_fidelity PASSED [ 37%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_06b_unconfirmed_cancel_keeps_proc_handle FAILED [ 43%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel FAILED [ 50%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel FAILED [ 56%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_09_resolve_holds_l2_lock_and_preserves_contract FAILED [ 62%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_10_multithread_concurrent_stress_no_deadlock FAILED [ 68%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_11_legacy_job_without_attempt_compatibility FAILED [ 75%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs FAILED [ 81%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_13_recover_holds_l2_lock_and_readonly_early_returns FAILED [ 87%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild FAILED [ 93%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk FAILED [100%]
+
+================================== FAILURES ===================================
+__________ test_t5_01_lock_scope_identity_and_reentrant_same_thread ___________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_01_lock_scope_identity0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A303340FD0>
+
+    def test_t5_01_lock_scope_identity_and_reentrant_same_thread(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch)
+        mgr = ctx["mgr"]
+        job = mgr.create(product_path=str(ctx["product"]))
+        jid = job["job_id"]
+        try:
+>           s1 = mgr._lock_scope_for(jid)
+                 ^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'PTradeDeployManager' object has no attribute '_lock_scope_for'
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:169: AttributeError
+____________ test_t5_02_cross_process_os_filelock_mutual_exclusion ____________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_02_cross_process_os_fi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A3048F8350>
+
+    def test_t5_02_cross_process_os_filelock_mutual_exclusion(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch)
+        mgr = ctx["mgr"]
+        job = mgr.create(product_path=str(ctx["product"]))
+        jid = job["job_id"]
+        manifest_path = mgr._manifest_path(jid)
+        job_path = mgr._job_path(jid)
+        ready_file = tmp_path / "child_ready.txt"
+        observed_file = tmp_path / "child_observed.json"
+    
+        try:
+            child_code = (
+                "import json, time\n"
+                "from pathlib import Path\n"
+                "from quantstudio.core.artifact_manifest import ManifestStore\n"
+                "from quantstudio.core.lock_scope import LockLevel\n"
+                f"mpath = Path({str(manifest_path)!r})\n"
+                f"jpath = Path({str(job_path)!r})\n"
+                f"ready = Path({str(ready_file)!r})\n"
+                f"obs = Path({str(observed_file)!r})\n"
+                "store = ManifestStore(mpath)\n"
+                "with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):\n"
+                "    ready.write_text('held', encoding='utf-8')\n"
+                "    time.sleep(0.55)\n"
+                "    cur = json.loads(jpath.read_text(encoding='utf-8'))\n"
+                "    obs.write_text(json.dumps({'mark_while_held': cur.get('probe_mark'), 'released_at': time.monotonic()}), encoding='utf-8')\n"
+            )
+            child = subprocess.Popen(
+                [sys.executable, "-c", child_code],
+                cwd=str(Path(__file__).resolve().parents[1]),
+            )
+            deadline = time.monotonic() + 5.0
+            while not ready_file.is_file():
+                if time.monotonic() > deadline:
+                    child.kill()
+                    pytest.fail("child process never acquired L2 lock")
+                time.sleep(0.02)
+    
+            t_start = time.monotonic()
+            time.sleep(0.10)  # Ensure parent attempts _persist while child is holding lock
+            updated = dict(job)
+            updated["probe_mark"] = "parent_wrote"
+            mgr._persist(updated)
+            t_end = time.monotonic()
+    
+            rc = child.wait(timeout=5.0)
+            assert rc == 0
+            obs = json.loads(observed_file.read_text(encoding="utf-8"))
+>           assert obs["mark_while_held"] is None, "parent bypassed OS L2 lock while child held it"
+E           AssertionError: parent bypassed OS L2 lock while child held it
+E           assert 'parent_wrote' is None
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:240: AssertionError
+________________ test_t5_03_cancel_wait_window_vs_finish_race _________________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_03_cancel_wait_window_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A3047FA590>
+
+    def test_t5_03_cancel_wait_window_vs_finish_race(tmp_path: Path, monkeypatch):
+        observed: dict = {}
+    
+        def on_terminate(p):
+            jd = observed["job_dir"]
+            disk_before_wait = json.loads((jd / "job.json").read_text(encoding="utf-8"))
+            observed["intent_when_terminating"] = disk_before_wait.get("intent")
+            _write_phase(jd, observed["job_id"], "kernel_started")
+            _write_valid_target_and_manifest(jd, observed["demo_root"], observed["job_id"], state="done")
+            # Simulate _monitor/_finish racing during proc.wait() before exit_with()
+            t = threading.Thread(
+                target=lambda: observed["mgr"]._finish(dict(observed["job"]), 0),
+                daemon=True,
+            )
+            t.start()
+            t.join(timeout=3.0)
+            disk_during_wait = json.loads((jd / "job.json").read_text(encoding="utf-8"))
+            observed["state_after_racing_finish"] = disk_during_wait.get("state")
+            p.exit_with(0)
+    
+        proc = ControllableProc(terminate_hook=on_terminate)
+        ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc)
+        mgr = ctx["mgr"]
+        try:
+            job = mgr.create(product_path=str(ctx["product"]))
+            jid = job["job_id"]
+            jd = mgr._job_dir(jid)
+            observed.update({
+                "mgr": mgr,
+                "job": job,
+                "job_id": jid,
+                "job_dir": jd,
+                "demo_root": ctx["demo_root"],
+            })
+    
+            res = mgr.cancel(jid)
+>           assert observed["intent_when_terminating"] == "cancel"
+E           AssertionError: assert 'none' == 'cancel'
+E             
+E             - cancel
+E             + none
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:286: AssertionError
+_______________ test_t5_05_attempt_mismatch_rejected_and_logged _______________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_05_attempt_mismatch_re0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A30369DE90>
+
+    def test_t5_05_attempt_mismatch_rejected_and_logged(tmp_path: Path, monkeypatch):
+        proc = ControllableProc()
+        ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc)
+        mgr = ctx["mgr"]
+        try:
+            job = mgr.create(product_path=str(ctx["product"]))
+            jid = job["job_id"]
+            jd = mgr._job_dir(jid)
+            disk = json.loads((jd / "job.json").read_text(encoding="utf-8"))
+            disk["attempt"] = 1
+            (jd / "job.json").write_text(json.dumps(disk), encoding="utf-8")
+            _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="done")
+    
+            mgr._finish({**job, "attempt": 0}, 0)
+            after = json.loads((jd / "job.json").read_text(encoding="utf-8"))
+>           assert after.get("state") == "running"
+E           AssertionError: assert 'done' == 'running'
+E             
+E             - running
+E             + done
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:344: AssertionError
+______________ test_t5_06b_unconfirmed_cancel_keeps_proc_handle _______________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_06b_unconfirmed_cancel0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A303671F50>
+
+    def test_t5_06b_unconfirmed_cancel_keeps_proc_handle(tmp_path: Path, monkeypatch):
+        # terminate & kill both hang -> exit_code is None -> NEW behavior keeps _procs[job_id]
+        proc = ControllableProc(pid=999814)
+        ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc, confirm_window=0.05)
+        mgr = ctx["mgr"]
+        try:
+            job = mgr.create(product_path=str(ctx["product"]))
+            jid = job["job_id"]
+            _write_phase(mgr._job_dir(jid), jid, "started")
+            res = mgr.cancel(jid)
+            assert res["state"] == "unconfirmed"
+            assert res["manual_check"] == "required"
+>           assert jid in mgr._procs
+E           AssertionError: assert '4f8307ef09bb4101' in {}
+E            +  where {} = <quantstudio.web.services.ptrade_deploy_svc.PTradeDeployManager object at 0x000001A30365FDD0>._procs
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:410: AssertionError
+_______ test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel _______
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_07_monitor_timeout_per0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A304934FD0>
+
+    def test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel(tmp_path: Path, monkeypatch):
+        # Case A: Normal timeout persists intent="timeout" BEFORE terminate/wait
+        seen: dict = {}
+    
+        def on_term_a(p):
+            disk = json.loads((seen["jd"] / "job.json").read_text(encoding="utf-8"))
+            seen["intent_at_term"] = disk.get("intent")
+            seen["ev"].set()
+            p.exit_with(-9)
+    
+        proc_a = ControllableProc(pid=999821, terminate_hook=on_term_a)
+        ctx_a = _setup_env(tmp_path / "a", monkeypatch, spawn=lambda c, e: proc_a,
+                           timeout=0.15, confirm_window=0.1)
+        mgr_a = ctx_a["mgr"]
+        try:
+            seen["ev"] = threading.Event()
+            job_a = mgr_a.create(product_path=str(ctx_a["product"]))
+            seen["jd"] = mgr_a._job_dir(job_a["job_id"])
+            assert seen["ev"].wait(timeout=3.0)
+>           assert seen["intent_at_term"] == "timeout"
+E           AssertionError: assert 'none' == 'timeout'
+E             
+E             - timeout
+E             + none
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:438: AssertionError
+___ test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel ___
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_08_create_concurrent_c0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A30497FB50>
+
+    def test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel(
+        tmp_path: Path, monkeypatch
+    ):
+        # Subcase A: Two concurrent create() calls race on barrier -> 1 ok, 1 CONFLICT(409)
+        ctx_a = _setup_env(tmp_path / "race", monkeypatch)
+        mgr_a = ctx_a["mgr"]
+        barrier = threading.Barrier(2)
+        results = []
+        errors = []
+    
+        def worker():
+            barrier.wait(timeout=3.0)
+            try:
+                results.append(mgr_a.create(product_path=str(ctx_a["product"])))
+            except PTradeDeployError as exc:
+                errors.append(exc)
+    
+        try:
+            t1 = threading.Thread(target=worker)
+            t2 = threading.Thread(target=worker)
+            t1.start()
+            t2.start()
+            t1.join(timeout=5.0)
+            t2.join(timeout=5.0)
+>           assert len(results) == 1
+E           AssertionError: assert 2 == 1
+E            +  where 2 = len([{'attempt': 0, 'create_time': 0.0, 'created_at': '2026-12-16T14:39:58', 'error': None, ...}, {'attempt': 0, 'create_time': 0.0, 'created_at': '2026-12-16T14:39:58', 'error': None, ...}])
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:491: AssertionError
+___________ test_t5_09_resolve_holds_l2_lock_and_preserves_contract ___________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_09_resolve_holds_l2_lo0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A3031B2ED0>
+
+    def test_t5_09_resolve_holds_l2_lock_and_preserves_contract(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch)
+        mgr = ctx["mgr"]
+        try:
+            job = mgr.create(product_path=str(ctx["product"]))
+            jid = job["job_id"]
+            jd = mgr._job_dir(jid)
+            arts = _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="err")
+    
+            # Mark unconfirmed + manual_check=required + dead pid with create_time > 0 -> EXITED
+            store = ManifestStore(mgr._manifest_path(jid))
+            with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=3.0):
+                disk = json.loads((jd / "job.json").read_text(encoding="utf-8"))
+                disk.update({
+                    "state": "unconfirmed",
+                    "manual_check": "required",
+                    "error": "CANCELLED_UNCONFIRMED",
+                    "pid": 999899,
+                    "create_time": 1.0,
+                    "artifacts": arts,
+                })
+                (jd / "job.json").write_text(json.dumps(disk), encoding="utf-8")
+                mgr._jobs[jid] = disk
+                mgr._procs.pop(jid, None)
+    
+            before_sha = mgr.status(jid)["snapshot_sha256"]
+    
+            ext_ready = threading.Event()
+            ext_release_at = {}
+    
+            def ext_holder():
+                with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):
+                    ext_ready.set()
+                    time.sleep(0.30)
+                    ext_release_at["t"] = time.monotonic()
+    
+            t_ext = threading.Thread(target=ext_holder, daemon=True)
+            t_ext.start()
+            assert ext_ready.wait(timeout=3.0)
+    
+            t0 = time.monotonic()
+            resolved = mgr.resolve(
+                jid,
+                disposition="keep_and_fix",
+                by="reviewer",
+                basis="verified target outputs are intact and safe",
+                before_snapshot_sha256=before_sha,
+                confirm=True,
+            )
+            t1 = time.monotonic()
+            t_ext.join(timeout=3.0)
+    
+>           assert (t1 - t0) >= 0.20
+E           assert (1275384.562 - 1275384.515) >= 0.2
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:581: AssertionError
+____________ test_t5_10_multithread_concurrent_stress_no_deadlock _____________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_10_multithread_concurr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A30492AF90>
+
+    def test_t5_10_multithread_concurrent_stress_no_deadlock(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch, confirm_window=0.05)
+        mgr = ctx["mgr"]
+        exc_list: list[BaseException] = []
+        lock = threading.Lock()
+    
+        try:
+            jids = []
+            for idx in range(4):
+                prod = _mk_product(ctx["export_root"], f"s{idx}", f"s{idx}_ptrade.py")
+                j = mgr.create(product_path=str(prod))
+                jids.append(j["job_id"])
+                _write_phase(mgr._job_dir(j["job_id"]), j["job_id"], "kernel_started")
+                _write_valid_target_and_manifest(
+                    mgr._job_dir(j["job_id"]), ctx["demo_root"], j["job_id"], sub=f"s{idx}", state="done"
+                )
+    
+            def stress_worker(jid: str, i: int):
+                try:
+                    for _ in range(5):
+                        mgr.status(jid)
+                        if i % 2 == 0:
+                            try:
+                                mgr.cancel(jid)
+                            except PTradeDeployError:
+                                pass
+                        else:
+                            mgr._finish({"job_id": jid, "attempt": 0}, 0)
+                except BaseException as exc:  # noqa: BLE001
+                    with lock:
+                        exc_list.append(exc)
+    
+            threads = [
+                threading.Thread(target=stress_worker, args=(jids[i % len(jids)], i))
+                for i in range(12)
+            ]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=15.0)
+                assert not t.is_alive(), "stress thread deadlocked"
+>           assert not exc_list, f"unexpected stress errors: {exc_list!r}"
+E           AssertionError: unexpected stress errors: [PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。')]
+E           assert not [PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。'), PermissionError(13, '拒绝访问。')]
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:633: AssertionError
+_____________ test_t5_11_legacy_job_without_attempt_compatibility _____________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_11_legacy_job_without_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A30365FA10>
+
+    def test_t5_11_legacy_job_without_attempt_compatibility(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch)
+        mgr = ctx["mgr"]
+        try:
+            # 1. Legacy record (no attempt) with intent="cancel", passed attempt=0 -> still rejected by guard 4
+            jd1 = mgr.deploys_dir / "leg01"
+            jd1.mkdir(parents=True, exist_ok=True)
+            (jd1 / "job.json").write_text(json.dumps({
+                "job_id": "leg01", "kind": "ptrade_deploy", "state": "running", "intent": "cancel",
+            }), encoding="utf-8")
+            _write_valid_target_and_manifest(jd1, ctx["demo_root"], "leg01", sub="leg01", state="done")
+            mgr._finish({"job_id": "leg01", "attempt": 0}, 0)
+>           assert json.loads((jd1 / "job.json").read_text(encoding="utf-8"))["state"] == "running"
+E           AssertionError: assert 'done' == 'running'
+E             
+E             - running
+E             + done
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:653: AssertionError
+________ test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs ________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_12_production_readonly0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A304908310>
+
+    def test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch, production_readonly=True)
+        mgr = ctx["mgr"]
+        try:
+            assert not mgr.deploy_dir.exists()
+            mgr._recover()
+            assert not mgr.deploy_dir.exists()
+    
+>           with pytest.raises(PTradeDeployError) as exc_c:
+E           Failed: DID NOT RAISE <class 'quantstudio.web.services.ptrade_deploy_svc.PTradeDeployError'>
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:691: Failed
+_________ test_t5_13_recover_holds_l2_lock_and_readonly_early_returns _________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_13_recover_holds_l2_lo0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A301F46850>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001A301F45E50>
+
+    def test_t5_13_recover_holds_l2_lock_and_readonly_early_returns(tmp_path: Path, monkeypatch, caplog):
+        export_root = tmp_path / "products"
+        demo_root = tmp_path / "Demo_account_Real_account"
+        demo_root.mkdir(parents=True, exist_ok=True)
+        product = _mk_product(export_root)
+        monkeypatch.setattr(svc, "PTRADE_EXPORT", export_root, raising=True)
+        monkeypatch.setattr(svc, "DEMO_ROOT", demo_root, raising=True)
+    
+        data_root = tmp_path / "data"
+        jid = "recjob01"
+        jd = data_root / "web_agent_ptrade_deploy" / "deploys" / jid
+        jd.mkdir(parents=True, exist_ok=True)
+        (jd / "job.json").write_text(json.dumps({
+            "job_id": jid,
+            "kind": "ptrade_deploy",
+            "state": "running",
+            "intent": "none",
+            "attempt": 0,
+            "manual_check": "none",
+            "pid": 999998,
+            "create_time": 1.0,
+            "params": {"product_path": str(product), "name": "demo"},
+        }), encoding="utf-8")
+    
+        # 1. readonly manager must early-return without touching lock dir or job.json
+        ro_mgr = PTradeDeployManager(data_root, production_readonly=True)
+        ro_mgr.shutdown()
+        assert not (jd / ".manifest_locks").exists()
+        assert json.loads((jd / "job.json").read_text(encoding="utf-8"))["state"] == "running"
+    
+        # 2. rw manager _recover() must wait for external L2 lock before persisting recovery_pending
+        store = ManifestStore(jd / "manifest.json")
+        ext_ready = threading.Event()
+    
+        def hold_lock():
+            with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):
+                ext_ready.set()
+                time.sleep(0.40)
+    
+        t = threading.Thread(target=hold_lock, daemon=True)
+        t.start()
+        assert ext_ready.wait(timeout=3.0)
+        t0 = time.monotonic()
+        mgr = PTradeDeployManager(data_root)
+        t1 = time.monotonic()
+        try:
+            t.join(timeout=3.0)
+>           assert (t1 - t0) >= 0.25
+E           assert (1275403.218 - 1275403.218) >= 0.25
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:771: AssertionError
+_________ test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild __________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_14_cancel_missing_no_d0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A301F86F50>
+
+    def test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch)
+        mgr = ctx["mgr"]
+        try:
+            # 1. Missing valid-format job_id -> 404, zero directories created
+            with pytest.raises(PTradeDeployError) as exc1:
+                mgr.cancel("missing_job_01")
+            assert exc1.value.status == 404 and exc1.value.code == "NOT_FOUND"
+            assert not (mgr.deploys_dir / "missing_job_01").exists()
+    
+            # 2. Invalid format -> 404
+            with pytest.raises(PTradeDeployError) as exc2:
+                mgr.cancel("../bad_id")
+            assert exc2.value.status == 404
+    
+            # 3. Orphan manifest-only dir (even if _procs has stale handle) -> 409 NOT_FOUND, no job.json
+            orphan_dir = mgr.deploys_dir / "orphan01"
+            orphan_dir.mkdir(parents=True, exist_ok=True)
+            (orphan_dir / "manifest.json").write_text(
+                json.dumps({"manifest_version": 1, "job_id": "orphan01", "state": "running"}),
+                encoding="utf-8",
+            )
+            mgr._procs["orphan01"] = ControllableProc()
+>           with pytest.raises(PTradeDeployError) as exc3:
+E           Failed: DID NOT RAISE <class 'quantstudio.web.services.ptrade_deploy_svc.PTradeDeployError'>
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:854: Failed
+________ test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk ________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-176/test_t5_15_l2_lock_timeout_map0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A30360E4D0>
+
+    def test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk(tmp_path: Path, monkeypatch):
+        ctx = _setup_env(tmp_path, monkeypatch, lock_timeout=0.2)
+        mgr = ctx["mgr"]
+        try:
+            job = mgr.create(product_path=str(ctx["product"]))
+            jid = job["job_id"]
+            jd = mgr._job_dir(jid)
+            _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="done")
+    
+            prod2 = _mk_product(ctx["export_root"], "res2", "res2_ptrade.py")
+            job2 = mgr.create(product_path=str(prod2))
+            jid2 = job2["job_id"]
+            jd2 = mgr._job_dir(jid2)
+            arts2 = _write_valid_target_and_manifest(jd2, ctx["demo_root"], jid2, sub="res2", state="err")
+            d2 = json.loads((jd2 / "job.json").read_text(encoding="utf-8"))
+            d2.update({
+                "state": "unconfirmed",
+                "manual_check": "required",
+                "error": "CANCELLED_UNCONFIRMED",
+                "pid": 999898,
+                "create_time": 1.0,
+                "artifacts": arts2,
+            })
+            (jd2 / "job.json").write_text(json.dumps(d2), encoding="utf-8")
+            mgr._jobs[jid2] = d2
+            mgr._procs.pop(jid2, None)
+            snap_sha2 = mgr.status(jid2)["snapshot_sha256"]
+    
+            store1 = ManifestStore(mgr._manifest_path(jid))
+            store2 = ManifestStore(mgr._manifest_path(jid2))
+            ext_ready = threading.Event()
+            ext_done = threading.Event()
+    
+            def blocker():
+                with store1.lock_scope.hold(LockLevel.L2, store1._lock_name(), timeout=5.0):
+                    with store2.lock_scope.hold(LockLevel.L2, store2._lock_name(), timeout=5.0):
+                        ext_ready.set()
+                        ext_done.wait(timeout=5.0)
+    
+            t = threading.Thread(target=blocker, daemon=True)
+            t.start()
+            assert ext_ready.wait(timeout=3.0)
+            try:
+                before_bytes = (jd / "job.json").read_bytes()
+                before_bytes2 = (jd2 / "job.json").read_bytes()
+    
+>               with pytest.raises(PTradeDeployError) as exc_cancel:
+E               Failed: DID NOT RAISE <class 'quantstudio.web.services.ptrade_deploy_svc.PTradeDeployError'>
+
+tests\test_m2_s3_ptrade_deploy_l2_lock.py:927: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_01_lock_scope_identity_and_reentrant_same_thread
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_02_cross_process_os_filelock_mutual_exclusion
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_03_cancel_wait_window_vs_finish_race
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_05_attempt_mismatch_rejected_and_logged
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_06b_unconfirmed_cancel_keeps_proc_handle
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_09_resolve_holds_l2_lock_and_preserves_contract
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_10_multithread_concurrent_stress_no_deadlock
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_11_legacy_job_without_attempt_compatibility
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_13_recover_holds_l2_lock_and_readonly_early_returns
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild
+FAILED tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk
+======================== 14 failed, 2 passed in 50.38s ========================

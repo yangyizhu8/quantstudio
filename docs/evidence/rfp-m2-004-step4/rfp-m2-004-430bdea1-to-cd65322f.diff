@@ -1,0 +1,2034 @@
+diff --git a/docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md b/docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md
+new file mode 100644
+index 00000000..efdceefb
+--- /dev/null
++++ b/docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md
+@@ -0,0 +1,310 @@
++# `RFP-M2-004`（`M2-S3` / `OI-03` / `T5`）：`ptrade_deploy_svc` 跨进程 L2 锁补齐与 `cancel()` 落盘时序修复技术方案
++
++| 属性 | 值 |
++|---|---|
++| 文档版本 | `v1.3`（响应 `2026-12-16 15:50` 两问裁定：增补 `test_d2_04b` 单点豁免、阶段 ②~③ ~8ms 过渡窗说明及 Layer 1 复用口径） |
++| 提案编号 | `RFP-M2-004`（对应结构性任务 `M2-S3` / 台账 `OI-03` / 移交任务 `T5`） |
++| 流程阶段 | **Step ③ 闭合（Commit A）+ Step ④ 单点豁免修订（Commit A2）/ 隔离 LF 验收（待 Step ⑤ 用户裁定后入库 `main`）** |
++| 上位基线 | `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v1.0 ACTIVE`（`§4.2`、`§6.1`、`§8 M2`）、`T5-PTRADE-DEPLOY-LOCK-EVAL-20261209.md` 与用户批复 `D4 = 选型 A` |
++| 主仓基点 | `430bdea10c8c33dba899eab355d4682e4a5c7fa2`（`RFP-M2-003` Step ⑤ 本地合入后 `main`） |
++| 前置解锁 | `N3` 硬前置已闭环（T1 合并进主仓已完成，`runner.py` M3 第三刀断奶 `7b74cfe4` 已落盘） |
++| 归属与编写日期 | 节点 24（Web 页面和三端一致专属会话） / `2026-12-16`（北京时间） |
++
++> **铁律 20 保温态强制声明（必须保留）**：本方案及后续 `M2-S3` 实施范围**仅限 Python 侧 Web 部署服务层（`quantstudio/web/services/ptrade_deploy_svc.py`）与对应测试**，不含任何 `.rs` 文件或 Python↔Rust 语义对齐工作。项目铁律 20 当前处于保温状态（仅部分落地），**`M2-S3` 不承担铁律 20 落地义务，任何后续报告亦严禁宣称已满足铁律 20**。
++
++---
++
++## 修订记录（`v1.0 → v1.1`）
++
++| 审核项 / 裁定 | 问题或要求摘要 | `v1.1` 闭合落点 |
++|---|---|---|
++| `C1`（锚点与表述） | `ptrade_convert_svc.py:525-527` 在主仓不存在（实为 443 行、`L429-431`）；「主仓唯一已落盘 L2 锁」表述不实 | 见 `§2.1` 全量盘点（7 处 `ManifestStore` + `LockScope` 实名；区分 `writers._LockScope`；指出父进程 `web/services` 13 模块未接）；`§4.3` 细则 2 改引 `ptrade_convert_svc.py:429-431` |
++| `C2`（取锁前存在性） | `LockScope.hold` 会 `mkdir parents`（`lock_scope.py:169`），先取锁会给不存在 `job_id` 建 `.manifest_locks`；消除孤儿记录状态码「或」歧义 | 见 `§3.1` 与 `§3.4.1`：取锁前校验格式/`job_dir.is_dir()`/至少一核心文件存在（全无则 `404` 零建目录）；仅 `manifest.json` 无 `job.json` 固定抛 `409 NOT_FOUND("任务进程不可达")` |
++| `C3`（legacy 无 `attempt`） | `_arbitrate` 第 2 步对无 `attempt` 磁盘记录会拒写，需兼容既有夹具 `test_web_deploy_ptrade_fix.py:603/692/907/1446` | 见 `§3.3` 第 2 步分支 B：`attempt in (None, 0)` 兼容放行第 2 步并仍受第 3/4 步守卫；`attempt >= 1` 拒写；新建保持 `attempt: 0` |
++| `C4`（只读/恢复） | 保留 `_recover()` `production_readonly` 早退（`svc:396-397`）；只读模式任何路径均禁建 `.manifest_locks` | 见 `§3.1`、`§3.2`、`§3.4.3`、`§3.4.4` 与 `T5-12`：`_recover()` 保留早退；`create()`/`cancel()`/`resolve()`/`_lock_scope_for()`/`_job_lock()` 全防线拒建 `.manifest_locks` |
++| `C5`（范围与异常/淘汰） | 补 QMT 同族登记；明示 `create` 跨进程建单不在本批 L2 覆盖；补 `LockTimeoutError` 映射与 `_lock_scopes` 无运行期淘汰说明 | 见 `§3.1`、`§3.2`、`§3.4.3`、`§4.2`、`§4.3` 细则 3：补齐 `qmt_svc.py` 同族；明示 `create` 跨进程并发边界；`LockScopeError` 经 `http_status` 映 `409`、后台线程不覆写；`_lock_scopes` 仅 `shutdown()` 清理 |
++| `C6`（测试与新增行为） | 补 5 类测试并显式标注「未确认保留 `_procs`」为新增行为 | 见 `§3.4.1`、`§4.3` 细则 2 与 `§5.1`（扩至 `T5-01`–`T5-15` 共 15 类用例，含 `T5-06` 标注与 `T5-11`–`T5-15`） |
++| 细则 ① / ② / ③ 裁定 | ① 同意单生产文件；② 同意未确认保留 `_procs`；③ 有条件同意另立项（含 QMT 同族） | 已全额固化于 `§3.4.1`、`§4.1`、`§4.2`、`§4.3` |
++| `v1.2`（Step ③ `C1`） | `§5.1`/`§5.2` 将 `T5-09`–`T5-11` 标为 `须全绿`，与基点实际 `14F/2P`（`11` 预期缺陷红 + `3` 新行为红）冲突；同步标注 `test_web_deploy_ptrade.py` 在 `430bdea1` 未入库 | 已更新 `§5.1`、`§5.2`：标明 `T5-09`–`T5-11` 为 `修前必红（新行为）`，载明修前 `14F/2P`（`11` 预期 + `3` 新行为）与在库 `5` 套回归边界 |
++| `v1.2`（Step ③ `C2` + 2 条建议） | `_recover()` 持 `_job_lock(jid)` 未捕获 `LockTimeoutError`，外部长持锁将致 `PTradeDeployManager.__init__` 崩溃；`create()` spawn 失败清理缺日志；`proc.terminate()` 未包 `OSError` | 已更新 `§3.4.3`/`§3.4.4`/`T5-13`：`_recover()` 逐作业捕获 `LockTimeoutError` 记警告跳过且不改磁盘；`create()` spawn 失败清理记 `logger.warning`；`cancel()`/`_monitor()` 阶段 ② `proc.terminate()` 包 `OSError` 防跳过阶段 ③ |
++| `v1.3`（`2026-12-16 15:50` 两问裁定） | `test_d2_04b_kill_effective_records_exit` 因 L988 仅等 `proc.kill_calls >= 1` 未等 `_monitor` 阶段 ③ L2 落盘（实测 `8.23ms`）导致 8/10 竞态失败；另确定 L1 复用口径 | 已按裁定 1 修订 `§4.1`/`§4.2`/`§5.1`/`§5.2`：准予 `tests/test_web_deploy_ptrade_fix.py` L988 后 +1 行有界等待（原三断言零改），记录阶段 ②~③ 约 `8ms` 过渡窗语义，并按裁定 2 载明复用 L1 工件 |
++
++---
++
++## 一、铁律 18 纯增益判型与铁律 21/22 知识反哺检索留痕（`R1`）
++
++### 1.1 铁律 18 判型声明
++
++- 本提案属于**纯并发安全性恢复与落盘时序修复**：
++  - 不涉及性能优化，不改变既有吞吐假设；
++  - 不改变对外 REST API 路由与响应字段契约（`api/ptrade_deploy.py`、`client.ts`、`DeployPage.vue`、CLI `qs-compile deploy`、PyQt `deploy_tab.py` 零改动）；
++  - 不修改、不放宽 P3-2 阶段分档安全闸（`EARLY_PHASES` vs `KERNEL_PHASES` / `unknown`、`manual_check="required"`、`manual_resolve` 前像/幂等/退出确认）与 `ManifestStore` 守卫（`enforce=True`、`job_id` + `attempt` 身份校验、`TERMINAL_STATES` 不可逆）；
++  - 不触碰表 6.1 ` M` 保护文件，不修改具体策略源码、不修改 `v1.0` 冻结目录、不修改 Rust 代码、Step ①–④ 不触碰 `QuantStudio-trading`。
++
++### 1.2 知识反哺检索留痕（`R1`）
++
++- 检索范围：结构化条目库 `QuantStudio/knowledge/{contracts,db,iron-rules,ops,platform,playbooks,probes,ptrade-deploy,qmt}`、交接基线 `T5-PTRADE-DEPLOY-LOCK-EVAL-20261209.md` 与 `R2-EXPORT-CANCEL-SHORT-PLAN.md`，以及通用库 `knowleage_base/11-方法论与工程体系/MOC-方法论与工程体系.md`（检索日期：`2026-12-16`）。
++
++```text
++知识反哺：[命中] R2-EXPORT-CANCEL-SHORT-PLAN §9–§10（docs/evidence/web-agent/n23-review-fix-20261125/R2-EXPORT-CANCEL-SHORT-PLAN.md，2026-12-16）
++知识反哺：[命中] T5-PTRADE-DEPLOY-LOCK-EVAL M1②（qs-r23-20261208-002201/.../handover/T5-PTRADE-DEPLOY-LOCK-EVAL-20261209.md，2026-12-16）
++知识反哺：[命中] PD-2026-0007（ptrade-deploy/D2/PD-2026-0007.md，2026-12-16）
++知识反哺：[命中] OPS-2026-0003（ops/D5/OPS-2026-0003.md，2026-12-16）
++知识反哺：[命中] 时点防错与安全闸 fail-closed 边界（knowleage_base/11-方法论与工程体系/MOC-方法论与工程体系.md，2026-12-16）
++```
++
++- **被采纳要点（依据 / 参考）**：
++  1. **三段式取消与统一锁内仲裁**（`R2-EXPORT-CANCEL-SHORT-PLAN §9.3–§9.4, §10.3`）：所有写入必须走锁内「以磁盘为唯一权威」的四步仲裁（`job_id` → `attempt` → 终态 → 取消/超时意图）；`cancel()` 必须按「① 锁内判态并落意图 → ② 锁外 `terminate/kill/wait` → ③ 回锁重读磁盘提交」执行；严禁持 L2 锁等待子进程退出，且全局锁序严格单向无环（绝不在持 L2 锁内部回取 `self._lock`）。
++  2. **每作业 `LockScope` 实例缓存与 OS 文件锁同一性区分**（`T5-PTRADE-DEPLOY-LOCK-EVAL §3`）：跨进程互斥靠 `FileLock` 物理路径（`job_dir/.manifest_locks/l2-*.lock`）担保；但 `LockScope._local = threading.local()` 保存在实例上（`lock_scope.py:114-121`），因此同进程必须通过 `self._lock_scopes[job_id]` 缓存唯一 `LockScope` 实例，防止同线程嵌套取锁破坏 `depth` 计数并自死锁。
++  3. **覆盖全写点与反盲区校验**（`OPS-2026-0003`）：不能只修 `cancel()` 单点；必须枚举 `ptrade_deploy_svc.py` 全部 `7` 处写点与 `1` 处只读点逐条封口，并对 P3-2 独有的 `phase.json` / `manual_check` / `resolve()` / `_monitor()` 超时语义做专项保真，不机械照搬 `export_svc`（`R2 §2` 已证不同构）。
++  4. **单生产文件最小完备收敛**（`PD-2026-0007` 回归经验）：`ptrade_deploy_child.py`（L64/L158/L169）与 `ManifestStore`（`artifact_manifest.py:345-420`）已持 L2 锁并在锁内校验 `job_id` + `attempt`；仅父进程 `ptrade_deploy_svc.py` 缺失 L2 锁与取消先落盘仲裁，本批将生产改动收敛到单个文件，同时做并发真窗口竞态验证。
++
++---
++
++## 二、主仓现状核实、候选树差异披露与全量写点清单
++
++### 2.1 主仓现场事实核实（基于 `430bdea1` 实测）
++
++1. **目标文件干净无碰撞**：`quantstudio/web/services/ptrade_deploy_svc.py`（670 行）在主仓 `git status` 为完全干净状态，不在 `未完成与独立登记清单.md` 表 6.1 ` M` 保护集合中。
++2. **主仓 L2 锁现状盘点与候选树差异披露（`C1` 纠偏）**：
++   - **主仓既有 `ManifestStore` / `LockScope` 使用实况**：经 2026-12-16 全量检索主仓 `quantstudio/` 源码，已有 `7` 处模块使用 `ManifestStore`（其内部 `artifact_manifest.py:345, 372` 持有作业/清单级 L2 `LockScope`）：`quantstudio/core/adapters.py`、`quantstudio/strategy_compiler/qmt_deploy.py`、`quantstudio/web/jobs/export_child.py`、`quantstudio/web/jobs/ptrade_convert_child.py`、`quantstudio/web/jobs/ptrade_deploy_child.py`、`quantstudio/web/jobs/qmt_convert_child.py`、`quantstudio/web/jobs/qmt_deploy_child.py`；另有 `4` 处直接引用 `LockScope`：`quantstudio/core/artifact_manifest.py`、`quantstudio/strategy_compiler/qmt_deploy.py`、`quantstudio/web/jobs/ptrade_convert_child.py`、`quantstudio/web/jobs/ptrade_deploy_child.py`（注：`quantstudio/pipeline/writers.py:816, 849` 为不同类的进程内表级 `RLock` 包装 `_LockScope`，不提供跨进程文件锁）。
++   - **主仓父进程 Web 服务层缺失实况**：与子进程侧形成对照，主仓 `quantstudio/web/services/` 全部 `13` 个服务模块（含 `ptrade_deploy_svc.py`、`export_svc.py`、`ptrade_convert_svc.py`、`qmt_svc.py` 等）目前均未接入 `LockScope`；`T5-PTRADE-DEPLOY-LOCK-EVAL §2.2`（2026-12-09 对照候选树 `qs-r23-20261208-002201` 提交 `7450094f`）曾标注 `export_svc.py` 与 `ptrade_convert_svc.py`「已修」，而主仓截至 `430bdea1` 实测尚未合入该 R-2 v3 改造。
++   - **处置边界（`C5` / 细则 ③）**：本提案严格遵守 `D4 = 选型 A` 与 `M2-S3`/`OI-03` 既定范围，**仅改造 `ptrade_deploy_svc.py`**，不越权修改 `export_svc.py`、`ptrade_convert_svc.py` 或 QMT 同族 `qmt_svc.py`（三者均作为后续独立提案在第四节显式登记）。
++
++### 2.2 `ptrade_deploy_svc.py` 全量写点（W1–W7）与只读点（R1）实测清单
++
++| 编号 | 位置（行号） | 写入目标 / 动作 | 当前持锁 | 跨进程 L2 锁 | 实测并发缺陷与竞态后果 |
++|---|---|---|---|---|---|
++| `W1` | `_persist()`（L80-86） | `atomic_json(job.json)` | 仅 `self._persist_lock` | **无** | 与 `ptrade_deploy_child`（持 `ManifestStore` L2 锁读 `job.json`）及 `manual_resolve` 无共同互斥锁 |
++| `W2` | `create()`（L168-232） | `ACTIVE` 冲突检查（L168-176）→ 建目录并预留写 `job.json`（L207-208）→ `spawn`（L211）→ 补登 `pid`/`create_time` 并覆写 `job.json`（L225-228） | `L168` `with self._lock:` **提前结束于 L176**；`L208`/`L215`/`L228` 仅 `_persist_lock` | **无** | ① 冲突检查到预留落盘之间未持有同一 `self._lock`，并发 `create()` 可绕过同 `target_key`/`source_sha256` 互斥；② L224 注释写「回锁补登 pid，若期间已取消保留终态」，但实际既未持锁也未重读磁盘——直接把内存中 `state="running", intent="none"` 整份覆写，**可抹除窗口期内并发写入的 `intent="cancel"` 或终态** |
++| `W3` | `_monitor()` 超时分支（L241-265） | `proc.terminate/kill/wait`（L244-257）→ 设 `job["intent"] = "timeout"`（L258）→ `_phase_guard()` → `_persist(job)`（L263） | **无 `self._lock`**，仅 `_persist_lock` | **无** | 超时先 `terminate/wait` 才设内存 `intent="timeout"`，期间 `_finish()` 或并发 `cancel()` 可能先完成或改写状态；末尾直接落盘内存 `job` 存在相互覆盖风险 |
++| `W4` | `_finish()`（L309-347） | 持 `self._lock` → 若 `job.intent in ("cancel","timeout")` 写 `exit_code` 并 `_persist(job)`（L312-316）；否则验产物后读盘 `prev_state`、`check_transition`、写 `done`/`err` 或 `_record_late_completion` | `self._lock` + `_persist_lock` | **无** | ① 判据 `L312` 读的是内存 `job` 参数而非锁内磁盘权威；② L314 在已取消情况下仍调用 `_persist(job)` **回写 `job.json`**，既违背「迟到结果不得改写 `job.json`」纪律，也会改变 `job.json` 原始字节从而破坏 `manual_resolve` 的 `before_snapshot_sha256`；③ L317 读 `manifest.json` 与子进程 `finalize_job`（L157）之间无跨进程 L2 锁 |
++| `W5` | `_recover()` / `_reconcile()`（L394-483） | 构造阶段扫描磁盘，对 `cancelled`/`timeout`（L406-418）及非终态（L421-483）执行复核并 `_persist(job)` | **无**（在 `__init__` 内），仅 `_persist_lock` | **无** | 启动恢复期若残余子进程仍在最后一次 `ManifestStore.finalize_job` 写入窗口，父子无跨进程 L2 锁协调 |
++| `W6` | `resolve()`（L572-617） | `self._lock` 内读 `job`、判 `_exit_confirmed`、调用 `manual_resolve.resolve()`（`manual_resolve.py:376, 408` 写 `pre_resolve_snapshot.json` 与 `job.json`）、回填 `self._jobs[job_id]` | `self._lock`（未持 `_persist_lock`） | **无** | `manual_resolve.py` 直接 `_atomic_write(job.json)`，不持 `_persist_lock` 也不持 L2 锁；若残余监控线程或子进程并行触发写/读，缺少跨进程 L2 串行保护 |
++| `W7` | `cancel()`（L619-660） | 调 `status()`（L620）→ 改 `stored["intent"] = "cancel"`（L634，**仅写内存不落盘**）→ `proc.terminate/kill/wait`（L638-652）→ `_phase_guard` → `_persist(job)`（L658） | **全程无 `self._lock`**，仅末尾 `_persist_lock` | **无** | **最高风险（同 R-2 核心竞态）**：① 在 `proc.wait()` 完成之前磁盘 `job.json` 仍为 `intent="none"`，子进程与 `_finish()` 看到无取消意图可照常提交 `state="done"`；② 全程不持 `self._lock`，并发 `cancel()` 与 `_finish()`/`_monitor()` 同时修改同一 `job` 字典并覆写磁盘 |
++| `R1` | `status()`（L484-525） | 读 `self._jobs` / `job.json` 与 `manifest.json`，不调用 `_persist()` | 无 | 无 | 不写盘（符合只读契约）；但 L496-504 直接原地修改内存 `self._jobs[job_id]` 引用字典的 `state`/`error`，并发 `status()` 与 `_finish()` 存在内存字典竞态 |
++
++---
++
++## 三、核心设计方案（同构对接 `ManifestStore` + 无环锁序 + 统一仲裁 + P3-2 分档保真）
++
++### 3.1 父子同源跨进程 L2 锁与每作业单实例缓存
++
++与子进程 `ptrade_deploy_child.py`（L63-65, L157-169）及 `artifact_manifest.py`（L345-350, L372）**100% 同锁根、同锁键、同锁级**：
++
++```python
++# 1. 每作业唯一 LockScope 实例缓存（由叶锁 self._scopes_lock 保护）
++#    lock_root = job_dir / ".manifest_locks"
++#    lock_name = f"manifest:{self._manifest_path(job_id).resolve()}"
++#    锁级别   = LockLevel.L2（default_timeout = 10.0）
++```
++
++- **同进程可重入保障与无运行期淘汰策略（`C5`）**：`LockScope` 的 `_local = threading.local()` 记录 `stack` 与 `held[key].depth`（`lock_scope.py:114-121, 150-152`）。通过 `self._lock_scopes[job_id]` 缓存同一作业的唯一 `LockScope` 实例，保证同一线程内嵌套调用 `_job_lock(job_id)` 时由 `depth` 正确重入，不触发 `FileLock` 自死锁。**运行期不对 `self._lock_scopes` 执行自动淘汰**，避免在驱逐窗口期并发线程新建 `LockScope` 破坏同一线程 `depth` 重入同一性；单条目仅保存轻量锁路径与线程局部栈，在部署作业低频规模下内存可控；仅在 `shutdown()` 中等待全部监控线程 `join` 完成后执行 `self._lock_scopes.clear()`。
++- **跨进程互斥保障**：父进程 `PTradeDeployManager` 与子进程 `ptrade_deploy_child`（通过 `ManifestStore`）生成的路径均为 `<job_dir>/.manifest_locks/l2-manifest_<slug>-<sha1>.lock`，指向同一个操作系统文件锁。
++- **取锁前存在性硬门（`C2`）**：鉴于 `LockScope.acquire()` 会调用 `path.parent.mkdir(parents=True, exist_ok=True)`（`lock_scope.py:169`）且 `_lock_scope_for()` 会准备锁目录，任何外部可见入口（`cancel` / `resolve`）在调用 `_job_lock(job_id)` **之前**必须先校验 `job_id` 格式、路径 containment、`job_dir.is_dir()` 及至少存在 `job.json` 或 `manifest.json`，严禁先取锁从而为不存在的 `job_id` 凭空创建 `<job_id>` 或 `.manifest_locks` 目录。
++- **`production_readonly=True` 严格只读边界（`C4`）**：
++  - 保留 `_recover()` 在 `self.production_readonly` 为 `True` 时的早退（`ptrade_deploy_svc.py:396-397`）；
++  - `__init__`（L61-62 不建 `deploy_dir`）、`_persist()`（L81-82 早退）、`resolve()`（L581-582 抛 `403`）、`create()` 入口与 `cancel()` 入口均严格禁止写盘；在 `_lock_scope_for()` 与 `_job_lock()` 内部同样加只读防线（`self.production_readonly` 为 `True` 时绝不 `mkdir`，直接抛 `PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建作业锁", status=403)`），确保只读模式下**任何路径（含 `create`/`cancel`/`resolve`/`_recover`）均不得创建 `deploy_dir`、`job_dir` 或 `.manifest_locks`**。
++- **L2 锁异常映射契约（`C5`）**：
++  - 同步入口（`create` / `cancel` / `resolve`）捕获 `LockScopeError`（含 `LockTimeoutError` / `LockOrderError`），一律经 `quantstudio.core.job_contract.http_status(exc.code)`（`job_contract.py:47-51`）映射并抛出 `PTradeDeployError(exc.code, str(exc), status=http_status(exc.code), detail=exc.detail)`（其中 `LOCK_TIMEOUT` / `LOCK_HELD` / `LOCK_ORDER_VIOLATION` 均映射 HTTP **`409`**）；
++  - 后台线程（`_finish()` / `_monitor()`）捕获 `LockTimeoutError` 时，严禁覆写 `job.json` 或将状态误判为 `done`/`cancelled`，记录结构化 `warning` 日志并保留进程句柄交由后续探测/恢复流程接管。
++
++### 3.2 全局严格偏序防死锁契约（静态无环证明）
++
++全体方法严格遵守单一偏序，**绝不允许逆序获取或持锁等待外部进程退出**：
++
++```text
++层级 1：self._lock              （管理器级结构互斥：防并发 create 冲突 / resolve 与创建协调）
++   ↓
++层级 2：_job_lock(job_id)       （作业级 OS 文件锁 LockLevel.L2：父子跨进程互斥）
++   ↓
++层级 3：叶锁（互不嵌套，叶锁内永不调用 _job_lock 或 self._lock）
++   ├── self._scopes_lock        （仅保护 self._lock_scopes 字典 lookup/insert）
++   ├── self._persist_lock       （仅保护 atomic_json(job.json) 写盘）
++   └── self._audit_lock         （仅保护 late_completion.jsonl 追加）
++```
++
++**锁外操作红线**：以下动作**严禁**在任何锁（`self._lock` / `_job_lock` / 叶锁）内执行：
++1. `self.spawn(cmd, env)`（子进程创建及 `psutil.Process` 探活）；
++2. `proc.terminate()`、`proc.kill()`、`proc.wait(timeout=...)`（阻塞等待子进程写 `manifest.json` 并退出；若持 `_job_lock` 等待，将把正欲持 L2 锁执行 `finalize_job` 的子进程活活堵死至超时）。
++
++**逐方法持锁轨迹核验表**：
++
++| 方法 / 分支 | 持锁轨迹（按时间顺序） | 是否曾逆序 / 持锁等待 |
++|---|---|---|
++| `_lock_scope_for(job_id)` | `[self._scopes_lock]`（纯字典操作，O(1) 释放） | 否（叶锁，内部无其他锁） |
++| `_persist(job, _locked=False)` | `_locked=True`：`[self._persist_lock]`；`_locked=False`：`[_job_lock → self._persist_lock]` | 否（不可由叶锁调入） |
++| `_record_late_completion(...)` | `[self._audit_lock]`（纯 jsonl 读/追加，不写 `job.json`） | 否（叶锁） |
++| `create()` | `self.production_readonly` 先拦 `403`（不建锁）；否则阶段 ① `[self._lock → _job_lock → self._persist_lock]`（冲突检查 + `mkdir` + 预留 `job.json` 同锁原子完成）→ 阶段 ② 锁外 `spawn` → 阶段 ③ `[_job_lock → self._persist_lock]`（只合并 `pid`/`create_time`，失败回滚亦走 `_job_lock`） | 否（`LockScopeError` 转 `PTradeDeployError` `409`） |
++| `cancel()` | `production_readonly` 拦 `403` → 取锁前校验 `_job_dir` 存在且含 `job.json` 或 `manifest.json`（均无抛 `404` 不建目录）→ 阶段 ① `[_job_lock → self._persist_lock]` → 阶段 ② 锁外 `terminate`/`kill`/`wait` → 阶段 ③ `[_job_lock → self._persist_lock]` | 否（`LockTimeoutError` 转 `409`） |
++| `_monitor()` 超时 | 阶段 ① `[_job_lock → self._persist_lock]`（查磁盘是否已终态或已 `intent="cancel"`；否则落 `intent="timeout"`）→ 阶段 ② 锁外 `terminate`/`kill`/`wait` → 阶段 ③ `[_job_lock → self._persist_lock]`（重读磁盘、若已终态让位、否则 `_phase_guard(TIMEOUT)` 并落盘） | 否（捕获 `LockTimeoutError` 不覆写 `job.json`） |
++| `_finish()` | **不取 `self._lock`**；仅 `[_job_lock → (_persist_lock 或 _audit_lock)]` | 否（捕获 `LockTimeoutError` 不覆写 `job.json`） |
++| `_recover()` / `_reconcile()` | 若 `self.production_readonly` 为 `True` 立即早退（保留 `svc:396-397`，零建目录/锁）；否则对每个需要改写的作业持 `[_job_lock → self._persist_lock]` | 否 |
++| `resolve()` | `production_readonly` 拦 `403` → 取锁前校验格式/containment/`job_dir.is_dir()` → `[self._lock → _job_lock]` 内校验 `_exit_confirmed` 并调用 `manual_resolve.resolve(...)` | 否（`LockTimeoutError` 转 `409`） |
++| `status()` | 无锁只读（操作 `dict(job)` 浅拷贝，不修改 `self._jobs` 原对象，不落盘、不建锁） | 否 |
++
++### 3.3 统一锁内磁盘权威仲裁 `_arbitrate(job_id, *, attempt)`
++
++`_arbitrate()` **必须在已持有 `_job_lock(job_id)` 时调用**，以磁盘 `job.json` 为唯一权威，按固定四步顺序判别（顺序即正确性）：
++
++1. **身份匹配**：`disk = read_json(self._job_path(job_id))` 必须为非空 `dict` 且 `str(disk.get("job_id")) == str(job_id)`；否则返回 `("reject_identity", disk or {})`。
++2. **执行尝试匹配（含 `C3` legacy 无 `attempt` 兼容规则）**：
++   - 分支 A（常规记录）：当 `disk` 中存在非 `None` 的 `attempt` 时，必须严格满足 `str(disk.get("attempt")) == str(attempt)`；不匹配则返回 `("reject_attempt", disk)`；
++   - 分支 B（legacy 无 `attempt` 磁盘记录，兼容既有测试夹具 `tests/test_web_deploy_ptrade_fix.py:603, 692, 907, 1446`）：当 `disk` 缺失 `"attempt"` 键或值为 `None` 时——仅当本次传入的 `attempt in (None, 0)` 时兼容性放行第 2 步，**且必须继续执行第 3 步（终态守卫）与第 4 步（`intent`/`manual_check` 守卫），绝不跳过任何下游守卫**；若本次传入 `attempt` 为非零代次（如 `>= 1`）而磁盘无 `attempt`，仍 fail-closed 返回 `("reject_attempt", disk)`。
++   - 契约守恒：`create()` 建单继续显式落盘 `"attempt": 0`，维持与 `ManifestStore.write(enforce=True)` 补证三完全兼容。
++3. **终态不可逆守卫**：`disk.get("state") in TERMINAL`（即 `done` / `err` / `cancelled` / `timeout`）→ 返回 `("reject_terminal", disk)`。
++4. **取消/超时意图否决守卫**：`disk.get("intent") in ("cancel", "timeout")` 或 `disk.get("manual_check") == "required"`（保留既有 `D2-11` 安全闸：已被判为须人工检查的作业不得被迟到成功自动翻绿）→ 返回 `("reject_intent", disk)`。
++5. 四步全过 → 返回 `("commit", disk)`。
++
++**迟到结果零改写纪律**：当 `_finish()` 收到非 `"commit"` 决定时：
++- **严禁写入 `job.json`**（一字不改，完整保留 `intent`、`manual_check` 与 `before_snapshot_sha256` 原始字节）；
++- 仅经 `_record_late_completion(disk or job, rc, err, rejected_by=decision)` 在 `late_completion.jsonl` 按 `job_id:attempt` 去重追加审计记录；
++- 同步将 `self._jobs[job_id] = dict(disk)`（若 `disk` 非空）并弹出 `self._procs[job_id]`。
++
++### 3.4 七写点详细改造与 P3-2 阶段分档保真规则
++
++#### 3.4.1 `cancel(job_id)` 三段式（核心修复点，闭合 `C2`/`C4`/`C5`/`C6`）
++
++- **前置检验（全部在获取 `_job_lock(job_id)` 之前完成，`C2`/`C4`）**：
++  1. 若 `self.production_readonly` 为 `True` → 直接抛出 `PTradeDeployError("FORBIDDEN", "生产只读模式禁止取消 PTrade 部署", status=403)`；
++  2. 调用 `job_dir = self._job_dir(job_id)`（非法 `job_id` 格式立即抛 `404 NOT_FOUND`）并确认 `job_dir.resolve().is_relative_to(self.deploy_dir.resolve())`；
++  3. 核查 `job_dir.is_dir()` 且至少存在 `job.json` 或 `manifest.json` 之一；若两者皆不存在 → **在取锁前直接抛 `PTradeDeployError("NOT_FOUND", "任务不存在", status=404)`**，确保绝不为不存在的 `job_id` 创建 `<job_id>` 或 `.manifest_locks` 目录。
++- **阶段 ①（锁内判态并立即落意图）**：
++  ```text
++  with self._job_lock(job_id):   # 捕获 LockScopeError -> 按 http_status(exc.code) 映 409 PTradeDeployError
++      disk = read_json(job_path)
++      if disk 非空 and disk.get("state") in TERMINAL:
++          raise PTradeDeployError("CONFLICT", "任务已终态", status=409)
++      if not disk:
++          # 仅 manifest.json 存在而无权威 job.json（孤儿记录，C2 唯一确定结果）-> fail-closed
++          raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
++      proc = self._procs.get(job_id)
++      if proc is None:
++          raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
++      merged = dict(disk)
++      merged["intent"] = "cancel"
++      merged.setdefault("cancel_requested_at", now_iso)
++      self._persist(merged, _locked=True)
++      self._jobs[job_id] = merged
++  ```
++- **阶段 ②（锁外信号升级链）**：完全保留既有 `terminate()` → `wait(confirm_window)` → 若 `TimeoutExpired` 升级 `kill()` → `wait(confirm_window)` 逻辑，取得 `exit_code`（未退出则 `None`）。
++- **阶段 ③（回锁重读磁盘 + P3-2 阶段分档裁决）**：
++  ```text
++  with self._job_lock(job_id):   # 捕获 LockScopeError -> 按 http_status(exc.code) 映 409 PTradeDeployError
++      disk = read_json(job_path) or dict(merged)
++      if exit_code is not None:
++          self._procs.pop(job_id, None)   # [C6 新增行为标注] 现 svc:659 一律 pop；按细则 ② 批复改为未确认退出时保留句柄，供后续 probe_liveness/二次取消探测
++      if disk.get("state") in TERMINAL:
++          # 并发在落意图极早窗口已合法落入 done/err，终态不可改写：保留既定终态
++          return dict(disk)
++      out = dict(disk)
++      out["intent"] = "cancel"
++      out.setdefault("cancel_requested_at", merged["cancel_requested_at"])
++      self._phase_guard(out, default_reason="CANCELLED_UNCONFIRMED",
++                        exit_code=exit_code, exit_confirmed=(exit_code is not None))
++      out["manual_check_path"] = self._manual_path(out)
++      self._persist(out, _locked=True)
++      self._jobs[job_id] = out
++      return dict(out)
++  ```
++  - **关键保真**：当 `phase in EARLY_PHASES`（`started`/`backup_started`/`backup_done`）且 `exit_code is not None` 时，`_phase_guard` 仍落 `state="cancelled", manual_check="none"`；当 `phase in KERNEL_PHASES` 或 `phase == "unknown"` 或 `exit_code is None` 时，强制 `state="unconfirmed", manual_check="required"`，100% 兼容 `test_d2_02`、`test_d2_02b`、`test_d2_03`、`test_d2_09`、`test_d2_10`、`test_d2_11`。
++
++#### 3.4.2 `_monitor(job, proc)` 超时三段式
++
++- 当 `time.monotonic() >= deadline`：
++  - **阶段 ①**：持 `_job_lock(job_id)` 重读 `disk`。若 `disk.get("state") in TERMINAL` 或 `disk.get("intent") == "cancel"`（说明 `cancel()` 或 `_finish()` 已抢先掌管），则由监控线程直接退出（不重复发送 `terminate`、不把 `cancel` 改写为 `timeout`）；否则落盘 `intent="timeout"` 与 `timeout_requested_at`；
++  - **阶段 ②**：锁外执行 `terminate` / `kill` / `wait`；
++  - **阶段 ③**：持 `_job_lock(job_id)` 重读 `disk`，若期间已入终态则让位并仅视 `exit_code is not None` 清 `_procs`；否则执行 `_phase_guard(out, default_reason="TIMEOUT", exit_code=exit_code, exit_confirmed=(exit_code is not None))` 落盘，100% 兼容 `test_d2_04a`、`test_d2_04b`。
++
++#### 3.4.3 `create()` 原子预留与回锁补登 `pid`（含 `C4`/`C5` 边界说明）
++
++- **只读优先检查（`C4`）**：`create()` 入口在创建目录或取任何锁前先判断 `if self.production_readonly: raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建 PTrade 部署", status=403)`，确保只读模式下零创建 `job_dir` 与 `.manifest_locks`。
++- **并发建单范围声明（`C5`）**：`create()` 的 `ACTIVE` 冲突检查（`target_key` / `source_sha256`）仍使用进程内 `self._lock`（保障单 Web worker 进程内原子互斥并同步在 `_job_lock(job_id)` 内写入初始 `job.json` 含 `attempt: 0`、`intent: "none"`）；**跨多进程并发建单互斥（多个 Web 进程同时针对同一 `target_key` 建单）不在本批作业级（`job_id` 粒度）L2 锁覆盖范围内**（未来若开放多 worker 需另立管理器级目标锁）。
++- `self.spawn(cmd, env)` 在 `self._lock` 外执行（防止 spawn 慢阻塞全管理器）。
++- `spawn` 失败或成功后的 `job.json` 更新，一律进入 `_job_lock(job_id)` 重读 `disk`：
++  - **补登 `pid` / `create_time` 时**：只更新 `pid` 与 `create_time` 两键并登记 `self._procs[job_id] = proc`，**严禁覆盖**窗口内可能已由 `cancel()` 写入的 `intent`、`state`、`manual_check`、`exit_code`。
++  - **已知并发边界（Step ③ 建议 1）**：若极罕见地同时触发 `spawn()` 失败与回锁 `LockScopeError`（如 `LockTimeoutError`），记录 `logger.warning` 后不再崩溃上层清理流程；磁盘若残留 `running` 预留记录，将由下次 `_recover()` 自动转为 `recovery_pending`。
++
++#### 3.4.4 `_finish()`、`_recover()`、`resolve()`、`status()` 与 `shutdown()`
++
++- **`_finish(job, rc)`**：不持 `self._lock`，直接持 `_job_lock(job_id)` → 调 `_arbitrate(job_id, attempt=job.get("attempt", 0))` → 非 `"commit"` 时不写 `job.json`，只记录 `late_completion.jsonl` → 若 `"commit"` 则验 `manifest.json` 与产物 SHA-256，调用 `check_transition(disk.get("state"), new_state, writer="auto")`，在同锁内完成 `_persist(merged, _locked=True)`。若获取 `_job_lock` 抛出 `LockTimeoutError`，捕获后记结构化 `warning` 日志且不修改 `job.json`。
++- **`_recover()` / `_reconcile()`（`C4` / Step ③ `C2`）**：**明确保留 `if self.production_readonly: return` 早退逻辑**（`ptrade_deploy_svc.py:396-397`），保证只读模式初始化零触盘、零建 `.manifest_locks`；非只读模式下对每个需要写入的作业持 `_job_lock(jid)` 复核并落盘——**且逐作业包裹 `except LockTimeoutError` 记 `logger.warning` 后跳过该作业（零修改其 `job.json`）并继续恢复其余作业**，防止外部长期持锁导致 `PTradeDeployManager.__init__` 与 Web 服务启动失败；既有终态与阶段 `unknown`/内核规则完全保留。
++- **阶段 ② `proc.terminate()` 容错（Step ③ 建议 2）**：`cancel()` 与 `_monitor()` 超时处理阶段 ② 的 `proc.terminate()` 独立捕获 `OSError`，确保进程在发信号瞬间已退出时仍继续执行 `proc.wait(...)` 与阶段 ③ 回锁收口，绝不跳过阶段 ③。
++- **`resolve()`**：保持 `with self._lock:` 外层及前置格式/目录/只读检查，并在调 `self._exit_confirmed` 与 `mr.resolve(...)` 前加上 `with self._job_lock(job_id):`（`LockScopeError` 按 `http_status` 映射 `409`），与子进程/监控线程彻底串行；不修改 `quantstudio/ptrade_deploy/manual_resolve.py`。
++- **`status()`**：对 `self._jobs.get(job_id)` 改为操作浅拷贝 `view_job = dict(raw_job)`（仅合并 `manifest` / `snapshot_sha256` / `_with_integrity_view` 供只读返回），绝不原地改写 `self._jobs` 引用字典，也不写磁盘、不建锁。
++- **`shutdown()`**：等待监控线程 `join(timeout=3)` 完成后清空 `_threads`、`_procs` 并执行 `self._lock_scopes.clear()`。
++
++### 3.5 `ptrade_deploy_svc` 专用状态优先级判定表（区别于 `export_svc`）
++
++| 序号 | 磁盘现 `state` | 磁盘现 `intent` | `phase.json` 分档 | 进程退出 / 事件 | 裁定后结果 | 说明 |
++|---|---|---|---|---|---|---|
++| 1 | 任一终态（`done`/`err`/`cancelled`/`timeout`） | 任意 | 任意 | `_finish()` 到达 | **保持原 `state`，不写 `job.json`** | `_arbitrate` 终态不可逆，仅追加 `late_completion.jsonl` |
++| 2 | `running` / `unconfirmed` / `recovery_pending` | `cancel` / `timeout` 已落盘 | 任意 | `_finish()` 到达 | **保持原 `state`，不写 `job.json`** | **取消/超时意图一经锁内落盘即否决自动完成**（核心判据） |
++| 3 | `running` | `none` | — | `_finish()` 先抢得锁并验产物通过 | `done` + `manual_check="none"` | 正常完成；此后并发 `cancel()` 回锁见终态不覆盖、仅抛/返回既定终态 |
++| 4 | `running` / `unconfirmed` | `cancel`（本函数刚落） | `EARLY_PHASES` | `exit_code is not None`（退出确认） | `cancelled` + `manual_check="none"` | 尚未进内核且确证已退出，安全释放 |
++| 5 | `running` / `unconfirmed` | `cancel` | `KERNEL_PHASES` 或 `unknown` | 任意（含退出确认与超时） | `unconfirmed` + `manual_check="required"` | 已进内核或阶段不明，fail-closed 须人工核验后经 `resolve()` 解除 |
++| 6 | `running` | `none` | `EARLY_PHASES` | `cancel` 时 `terminate`/`kill` 均超时（`exit_code is None`） | `unconfirmed` + `manual_check="required"` + 保留 `_procs` | 退出未确认，绝不声称已取消，保留进程句柄供后续探测 |
++| 7 | `unconfirmed` | 任意 | `KERNEL_PHASES` | 人工调用 `resolve(confirm=True, ...)` | 持 `self._lock → L2` 走 `mr.resolve()` 落 `err` + `manual_check="none"` | 原 `job.json` 前像哈希与 `pre_resolve_snapshot.json` 受 L2 锁保护 |
++
++---
++
++## 四、写域清单、明确不做清单与 Step ② 已裁定细则
++
++### 4.1 精确写域清单（Step ③ 仅允许触碰以下文件）
++
++| 序号 | 路径 | 变更类型 | 说明 |
++|---|---|---|---|
++| 1 | `quantstudio/web/services/ptrade_deploy_svc.py` | 修改（唯一生产文件） | 补齐 `_lock_scopes` / `_job_lock` / `_arbitrate`、三段式 `cancel()`/`_monitor()`、原子 `create()`、锁内 `_finish()`/`_recover()`/`resolve()` 与无副作用 `status()` 浅拷贝 |
++| 2 | `tests/test_m2_s3_ptrade_deploy_l2_lock.py` | 新增测试文件 | `15` 类并发竞态、真跨进程 OS 文件锁、重入同一性、P3-2 保真与防死锁验证测试 |
++| 3 | `docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md` | 本方案文档（Step ① 已落盘未跟踪） | 随 Step ⑤ 一并入库（已按 Step ②/③/④ 裁定同步升版至 `v1.3`） |
++| 4 | `tests/test_web_deploy_ptrade_fix.py` | **单点豁免**修改（仅 +1 行，裁定 1 批准） | 仅在 `test_d2_04b_kill_effective_records_exit` L988 后新增 1 行有界 `_wait(lambda: mgr.status(jid).get("exit_code") == -9 and mgr.status(jid).get("manual_check") == "required", 6.0)`。三个原断言（`kill_calls >= 1`、`exit_code == -9`、`manual_check == "required"`）零改动。根因：`ptrade_deploy_svc.py:359-388` 阶段 ③ 持 L2 `FileLock` 读盘持久化（实测约 `8.23ms`）才更新 `self._jobs[job_id]`，原 L988 仅等 `kill_calls >= 1` 在该 ~8ms 过渡窗内采样竞态（与同文件 L528 `test_d2_04a` 已用 `_wait` 等状态落定一致）。回退方式：单行移除该新增 `_wait` 即可 100% 还原。 |
++
++### 4.2 明确不做清单（硬红线）
++
++- 不修改 `quantstudio/web/services/export_svc.py`、`quantstudio/web/services/ptrade_convert_svc.py` 以及 QMT 同族 `quantstudio/web/services/qmt_svc.py`（主仓 `QmtManager` 统一承载 QMT 转换与部署，无独立 `qmt_convert_svc.py`；三者留作后续独立提案）；
++- 不改变 `create()` 跨多进程并发建单的互斥范围（跨进程建单目标锁留作多 worker 专项）；
++- 不修改 `quantstudio/core/artifact_manifest.py`、`quantstudio/core/lock_scope.py`、`quantstudio/web/jobs/ptrade_deploy_child.py`、`quantstudio/ptrade_deploy/manual_resolve.py` 或 `quantstudio/web/api/ptrade_deploy.py`；
++- 除 `2026-12-16 15:50` 裁定 1 **单点豁免** `tests/test_web_deploy_ptrade_fix.py` `test_d2_04b_kill_effective_records_exit` L988 后新增 1 行有界等待（原三断言零改）外，不修改或放宽任何其他 `tests/test_web_deploy_ptrade.py`、`tests/test_web_deploy_ptrade_fix.py` 与 `tests/test_ptrade_manual_resolve.py` 断言；
++- 不触碰表 6.1 ` M` 保护文件、策略源码、`v1.0` 冻结目录与任何 `.rs` 文件；
++- Step ①–④ 阶段严禁写入 `QuantStudio-trading`，全程严禁执行 `git push`。
++
++### 4.3 三项 Step ② 已裁定细则（已固化至 `v1.1`）
++
++| 细则号 | 议题 | 已裁定结论（`2026-12-16 02:10`） | 依据与约束 |
++|---|---|---|---|
++| **细则 1** | **是否保持单生产文件改动，不扩域修改 `ptrade_deploy_child.py` / `artifact_manifest.py`** | **同意单生产文件 `ptrade_deploy_svc.py`** | `ptrade_deploy_child.py` 已在 L64/L158/L169 通过 `ManifestStore(enforce=True, job_path=...)` 持相同 L2 锁写入 `manifest.json` 并在锁内读 `job.json` 校验 `job_id + attempt + check_transition`；父进程补齐同键 L2 锁与取消先落盘后，双方构成完整跨进程闭环 |
++| **细则 2** | **`cancel()` / `_monitor()` 阶段 ③ 超时未确认退出（`exit_code is None`）时是否保留 `self._procs[job_id]`** | **同意未确认保留 `_procs`（新增行为变更）** | 现主仓 `ptrade_deploy_svc.py:659` 一律 `pop`，本轮显式改按主仓同族 **`quantstudio/web/services/ptrade_convert_svc.py:429-431`** 口径：`exit_code is None` 时保留 `self._procs[job_id]` 供后续 `probe_liveness`/二次取消探测，仅确认退出时弹出（已入 `T5-06` 验证） |
++| **细则 3** | **主仓未合入 L2 锁的同族 Web 服务（`export_svc.py` / `ptrade_convert_svc.py` / `qmt_svc.py`）处置** | **有条件同意另立项（不并入 `M2-S3`）** | 将 `export_svc.py`、`ptrade_convert_svc.py` 与 QMT 同族 **`qmt_svc.py`（`QmtManager` 统一承载 QMT 转换与部署）**一并登记为后续独立提案，严守 `D4 = 选型 A` 与 `OI-03` 单生产文件边界 |
++
++---
++
++## 五、Step ③/④ 硬验收门（15 类验证与修前必红反证）及回退方案
++
++### 5.1 新增专项测试集规格（`tests/test_m2_s3_ptrade_deploy_l2_lock.py`，`15` 类用例 `T5-01`–`T5-15`）
++
++| 编号 | 用例主题 | 修前基点预期 | 独立验证内容与硬断言 |
++|---|---|---|---|
++| `T5-01` | `LockScope` 每作业单实例同一性与同线程重入 | **修前必红**（无 `_lock_scopes` / `_lock_scope_for`） | 断言 `mgr._lock_scope_for(jid) is mgr._lock_scope_for(jid)`；同线程嵌套 `with mgr._job_lock(jid):` 两次不报 `LockOrderError`、不超时 `LockTimeoutError`，且外层退出后 `.lock` 可被另一对象立即获得 |
++| `T5-02` | 父子同根同键真 OS 跨进程 `FileLock` 互斥 | **修前必红**（`_persist` 不持 L2 锁） | 用 `subprocess` 或独立 `ManifestStore(job_dir / "manifest.json").lock_scope` 在子进程持 L2 锁期间，断言父进程 `_persist()` / `_finish()` / `cancel()` 真实阻塞等待；锁释放后顺序完成且键名与锁根逐位匹配 |
++| `T5-03` | **`cancel()` `proc.wait()` 真窗口 × `_finish()` 竞态（核心复现）** | **修前必红**（修前 `intent` 未在 `wait()` 前落盘且无仲裁） | 构造可控进程在 `terminate()` 调用时先读取磁盘 `job.json`：断言此刻磁盘已为 `intent == "cancel"`；并在 `wait()` 返回前并发触发子进程 `manifest.state="done"` + `_finish(job, 0)`，断言 `job.json` 终态不被 `done` 覆盖且 `late_completion.jsonl` 记下迟到事件、`job.json` 原字段不被 `_finish` 覆写 |
++| `T5-04` | 完成先提交（磁盘已 `done`）后调用 `cancel()` | 基线应过（须防退化） | 并发线程先在 L2 锁内落盘 `done`，断言 `cancel()` 抛出 `PTradeDeployError("CONFLICT", status=409)`，且**绝不调用** `proc.terminate()` / `proc.kill()` |
++| `T5-05` | `attempt` 错配拒绝写回（`STATE_ATTEMPT_MISMATCH`） | **修前必红**（`_finish` 不查 `attempt`） | 将磁盘 `job.json` 的 `attempt` 置为 `1`，传 `attempt=0` 的旧监控线程调用 `_finish()`，断言不改写 `job.json` 状态且写入 `late_completion.jsonl`（带 `rejected_by="reject_attempt"`） |
++| `T5-06` | P3-2 阶段分档保真与**新增行为：未确认退出保留 `_procs`** | 部分与既有行为一致；**保留 `_procs` 为修前必红新增行为**（现 `svc:659` 一律 `pop`） | 验证 `EARLY_PHASES`（`started`/`backup_done`）+ 确认退出 → `cancelled` + `manual_check="none"` 且 `_procs.pop`；`KERNEL_PHASES`/`unknown` → `unconfirmed` + `manual_check="required"`；当 `terminate`/`kill` 均超时（`exit_code is None`）时，断言 `job_id in mgr._procs` 保留句柄 |
++| `T5-07` | `_monitor()` 超时三段式先落意图 + 让位并发 `cancel()` | **修前必红**（修前超时无锁直接改内存并覆写） | 超时触发时若并发已落 `intent="cancel"` 或终态，`_monitor` 不覆写 `cancel` 为 `timeout`；正常超时先落 `intent="timeout"` 再锁外 `terminate/kill/wait` |
++| `T5-08` | `create()` 原子互斥检查 + 回锁补登 `pid` 保留并发状态 | **修前必红**（修前 L224 无锁直接覆写 `job`） | 并发两线程创建同 `target_key` 仅一笔成功另一笔 `409 CONFLICT`；`spawn()` 返回前磁盘被置 `intent="cancel"` 时，补登 `pid` 仅更新 `pid`/`create_time` 不抹除 `intent` |
++| `T5-09` | `resolve()` 持 `self._lock → L2` 保护前像快照与 `manual_resolve` 原子提交 | **修前必红**（新行为：基线 `resolve()` 无 `_job_lock` / L2 串行保护，仅持 `_lock` 不受跨进程锁阻塞） | 在外部持同一作业 L2 锁时调用 `resolve()` 验证受跨进程锁串行保护；释放后正常生成 `pre_resolve_snapshot.json` 且终态为 `err`、`manual_check="none"` |
++| `T5-10` | 高并发多线程交叉压测零死锁 | **修前必红**（新行为：压测含新锁顺序及无锁 `status()` / `_arbitrate` 收敛断言） | 多线程交错运行 `create()`、`status()`、`cancel()`、`_finish()`、`_monitor()` 超时与 `resolve()`（含真实临时目录文件锁），全量在时限内无 `LockOrderError`、无 `LockTimeoutError` 完成 |
++| `T5-11` | legacy 无 `attempt` 磁盘记录兼容规则（`C3`） | **修前必红**（新行为：基线无 `_arbitrate`、`intent="cancel"` 仍被 `_finish` 覆写且无 `late_completion.jsonl`） | 构造无 `attempt` 键的 `job.json`：传 `attempt=0` 调用 `_finish()` 兼容放行第 2 步并受第 3/4 步终态/意图守卫拦截（如 `intent="cancel"` 仍拒写）；传 `attempt=1` 则在第 2 步以 `reject_attempt` 拒绝并记审计 |
++| `T5-12` | `production_readonly=True` 全路径零写盘/零建 `.manifest_locks`（`C4`） | **修前必红**（现 `create`/`cancel` 未全部前置只读拦截） | 在 `production_readonly=True` 下构造管理器并依次调用 `_recover()`、`create()`、`cancel()`、`resolve()`、`status()`、`_persist()`：写入口全部抛 `403 FORBIDDEN`，磁盘零创建 `deploys`、`<id>` 或 `.manifest_locks` 目录 |
++| `T5-13` | `_recover()` / `_reconcile()` 持作业级 L2 锁串行、只读早退与超时跳过（`C4`/`C6`/Step ③ `C2`） | **修前必红**（现 `_recover` 不持 L2 锁） | ① `production_readonly=True` 时 `_recover()` 早退不建 `.manifest_locks`；② 外部短持 L2 锁时等待锁释放后再落 `recovery_pending`；③ 外部长持锁触发 `LockTimeoutError` 时记录警告、保留被锁作业 `job.json` 零修改且不崩 `__init__`，并继续恢复其余未锁作业 |
++| `T5-14` | 不存在 `job_id` 与孤儿记录调 `cancel()` 边界（`C2`） | **修前必红**（直接取锁会建目录） | ① 不存在或格式非法 `job_id` 调 `cancel()` 抛出 `404 NOT_FOUND`，断言 `deploys/<job_id>` 与 `.manifest_locks` **完全未创建**；② 仅存 `manifest.json` 无 `job.json` 的孤儿记录调 `cancel()` 确定抛 `409 NOT_FOUND` |
++| `T5-15` | 外部持 L2 锁超时触发 `LockTimeoutError` 映射与现场保护（`C5`） | **修前必红**（现无 L2 锁超时期望映射） | 外部线程长持某作业 L2 锁至超过锁超时：同步调 `cancel()` / `resolve()` 抛出 `PTradeDeployError("LOCK_TIMEOUT", status=409)` 且 `job.json` 原字节 SHA-256 不变；后台 `_finish()` 超时不崩溃且不覆写 `job.json` |
++
++### 5.2 回归门禁与回退方案
++
++1. **隔离 LF 验收**：基于合并后主仓 `main`（`430bdea1`）按 `-c core.autocrlf=false -c core.eol=lf` 建独立 LF 隔离 worktree 施工（确保不污染主仓工作树），Step ③/④ 必过门禁：
++   - 修前反证：`tests/test_m2_s3_ptrade_deploy_l2_lock.py` 在 `430bdea1` 基点执行实测 **`14 failed, 2 passed`**（`11` 项预期缺陷红 `T5-01`/`02`/`03`/`05`/`06b`/`07`/`08`/`12`/`13`/`14`/`15` + `3` 项新行为/锁验证红 `T5-09`/`10`/`11`；仅既有行为兼容项 `T5-04`/`T5-06a` 通过）；
++   - 修后全绿：`tests/test_m2_s3_ptrade_deploy_l2_lock.py`（`15` 类 `16` 项）全过；`tests/test_web_deploy_ptrade_fix.py::test_d2_04b_kill_effective_records_exit` 按裁定 1 补 1 行等待后要求连续 `10/10` 全绿（并记录 `_monitor` 阶段 ②~③ 约 `8ms` 过渡窗内无锁 `status()` 可能短暂返回 `manual_check="none"` 属监控线程异步提交固有过渡态）；在库既有部署与三端回归 `tests/test_web_deploy_ptrade_fix.py` + `tests/test_ptrade_manual_resolve.py` + `tests/test_m2_s1_handoff_manifest.py` + `tests/test_m2_s2_three_end_behavior_parity.py` + `tests/test_three_end_policy_contract.py` **零失败**（注：`tests/test_web_deploy_ptrade.py` 在 `430bdea1` 未入库，故在库关联回归为上述 `5` 套）；
++   - `S54` 与 `E_iso` 双层（Layer 1 vs Layer 2）：`net_added == 0`（对已有他线 `eb25b467` 单条 `test_sync_config_and_preloaded_cost` 与全量既有存量失败如实分栏归因，绝不刷绿）；经 `2026-12-16 15:50` 裁定 2 批准，Layer 1（`430bdea1` 全量 `5527` 项及 `S54`）在同解释器/同环境与基点未变前提下原样复用已核工件，不重跑；
++   - 运行后核验 `data/fm_export` 与 `data/qs_export` 未新增（使用 `QS_FM_EXPORT=0`、`QS_ONDEMAND_EXPORT=0`、`QUANTSTUDIO_DATA_ROOT=<tmp>`）。
++2. **回退方案**：本提案生产代码改造仅限 `quantstudio/web/services/ptrade_deploy_svc.py` 单文件，且零修改数据结构格式与 REST 契约；一旦发现任何回归，按单路径回退该文件即可 100% 无损恢复，不涉及任何持久化迁移或版本不兼容。
+diff --git a/quantstudio/web/services/ptrade_deploy_svc.py b/quantstudio/web/services/ptrade_deploy_svc.py
+index 922a79a2..fd685afd 100644
+--- a/quantstudio/web/services/ptrade_deploy_svc.py
++++ b/quantstudio/web/services/ptrade_deploy_svc.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
++import logging
+ import os
+ import re
+ import subprocess
+@@ -10,6 +11,7 @@ import sys
+ import threading
+ import time
+ import uuid
++from contextlib import contextmanager
+ from pathlib import Path
+ from typing import Callable, Optional
+ 
+@@ -18,9 +20,13 @@ import psutil
+ from quantstudio.core.artifact_manifest import (
+     Liveness, StateTransitionError, check_transition, probe_liveness)
+ from quantstudio.core.job_contract import http_status
++from quantstudio.core.lock_scope import (
++    LockLevel, LockScope, LockScopeError, LockTimeoutError)
+ from quantstudio.core.path_policy import PathPolicyError, web_policy
+ from .qmt_common import REPO, read_json, atomic_json, sha256
+ 
++logger = logging.getLogger(__name__)
++
+ PTRADE_EXPORT = REPO / "output" / "ptrade_export"
+ DEMO_ROOT = REPO / "Demo_account_Real_account"
+ TERMINAL = frozenset({"done", "err", "cancelled", "timeout"})
+@@ -45,7 +51,8 @@ class PTradeDeployManager:
+     def __init__(self, data_root: Path | str, *,
+                  spawn: Callable[[list[str], dict], subprocess.Popen] | None = None,
+                  timeout: float = 600.0, confirm_window: float = 10.0,
+-                 production_readonly: bool = False):
++                 production_readonly: bool = False,
++                 lock_timeout: float = 10.0):
+         self.data_root = Path(data_root)
+         self.deploy_dir = self.data_root / "web_agent_ptrade_deploy"
+         self.deploys_dir = self.deploy_dir / "deploys"
+@@ -53,8 +60,12 @@ class PTradeDeployManager:
+         self.timeout = float(timeout)
+         self.confirm_window = float(confirm_window)
+         self.production_readonly = bool(production_readonly)
++        self.lock_timeout = float(lock_timeout)
+         self._lock = threading.Lock()
+         self._persist_lock = threading.Lock()
++        self._scopes_lock = threading.Lock()
++        self._audit_lock = threading.Lock()
++        self._lock_scopes: dict[str, LockScope] = {}
+         self._jobs: dict[str, dict] = {}
+         self._procs: dict[str, subprocess.Popen] = {}
+         self._threads: list[threading.Thread] = []
+@@ -63,6 +74,65 @@ class PTradeDeployManager:
+         # P3-2：恢复索引必须先完成，才允许开放创建入口
+         self._recover()
+ 
++    # ---------- 作业级跨进程 L2 锁与统一仲裁 ----------
++    def _lock_scope_for(self, job_id: str) -> LockScope:
++        if self.production_readonly:
++            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建作业锁", status=403)
++        with self._scopes_lock:
++            scope = self._lock_scopes.get(job_id)
++            if scope is None:
++                manifest_path = self._manifest_path(job_id)
++                lock_root = manifest_path.parent / ".manifest_locks"
++                lock_root.mkdir(parents=True, exist_ok=True)
++                scope = LockScope(lock_root=lock_root, default_timeout=self.lock_timeout,
++                                  l0_task_id=f"manifest:{manifest_path.name}")
++                self._lock_scopes[job_id] = scope
++            return scope
++
++    def _job_lock_name(self, job_id: str) -> str:
++        # 与 ManifestStore._lock_name() 完全同源，保证父子锁键一致
++        return f"manifest:{self._manifest_path(job_id).resolve()}"
++
++    def _job_lock(self, job_id: str, timeout: float | None = None):
++        wait_s = self.lock_timeout if timeout is None else float(timeout)
++        return self._lock_scope_for(job_id).hold(
++            LockLevel.L2, self._job_lock_name(job_id), timeout=wait_s)
++
++    @contextmanager
++    def _acquire_job_lock_or_raise(self, job_id: str, timeout: float | None = None):
++        try:
++            with self._job_lock(job_id, timeout=timeout) as handle:
++                yield handle
++        except LockScopeError as exc:
++            raise PTradeDeployError(
++                exc.code, str(exc), status=http_status(exc.code), detail=exc.detail
++            ) from exc
++
++    def _arbitrate(self, job_id: str, *, attempt) -> tuple[str, dict]:
++        """必须在已持有 _job_lock(job_id) 时调用，以磁盘 job.json 为唯一权威。
++
++        判据顺序固定：① job_id 一致 → ② attempt 一致（含 legacy 兼容）→
++        ③ 非终态 → ④ 无取消/超时意图及人工检查阻塞。
++        """
++        disk = read_json(self._job_path(job_id))
++        if not isinstance(disk, dict) or not disk:
++            return "reject_identity", {}
++        if str(disk.get("job_id")) != str(job_id):
++            return "reject_identity", disk
++        have = disk.get("attempt")
++        if have is not None:
++            if str(have) != str(attempt):
++                return "reject_attempt", disk
++        else:
++            # C3：兼容 legacy 无 attempt 磁盘记录（仅 attempt in (None, 0) 放行第 2 步，第 3/4 步仍拦截）
++            if attempt not in (None, 0):
++                return "reject_attempt", disk
++        if disk.get("state") in TERMINAL:
++            return "reject_terminal", disk
++        if disk.get("intent") in ("cancel", "timeout") or disk.get("manual_check") == "required":
++            return "reject_intent", disk
++        return "commit", disk
++
+     def _job_dir(self, job_id: str) -> Path:
+         if not _JOB_ID_RE.fullmatch(str(job_id)):
+             raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
+@@ -77,13 +147,18 @@ class PTradeDeployManager:
+     def _manifest(self, job_id: str) -> Optional[dict]:
+         return read_json(self._manifest_path(job_id))
+ 
+-    def _persist(self, job: dict) -> None:
++    def _persist(self, job: dict, *, _locked: bool = False) -> None:
+         if self.production_readonly:
+             return
+         path = self._job_path(job["job_id"])
+         path.parent.mkdir(parents=True, exist_ok=True)
+-        with self._persist_lock:
+-            atomic_json(path, job)
++        if _locked:
++            with self._persist_lock:
++                atomic_json(path, job)
++            return
++        with self._job_lock(job["job_id"]):
++            with self._persist_lock:
++                atomic_json(path, job)
+ 
+     def _iter_persisted(self) -> list[dict]:
+         if not self.deploys_dir.is_dir():
+@@ -128,6 +203,8 @@ class PTradeDeployManager:
+                keep_versions: int | None = None) -> dict:
+         from quantstudio.ptrade_deploy.config import PROFILES
+         from quantstudio.ptrade_deploy.deliver import safe_dir_name
++        if self.production_readonly:
++            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建 PTrade 部署任务", status=403)
+         policy = web_policy(source_roots=(PTRADE_EXPORT,), output_roots=(DEMO_ROOT,))
+         try:
+             product = policy.ensure_source(product_path, suffix=".py")
+@@ -165,6 +242,7 @@ class PTradeDeployManager:
+             target_key = str(target_dir.resolve())
+         except OSError:
+             target_key = str(target_dir)
++
+         with self._lock:
+             for job in list(self._jobs.values()) + self._iter_persisted():
+                 if job.get("state") not in ACTIVE:
+@@ -174,45 +252,48 @@ class PTradeDeployManager:
+                     raise PTradeDeployError("CONFLICT", "目标目录存在未终态部署任务", status=409)
+                 if job.get("params", {}).get("source_sha256") == digest:
+                     raise PTradeDeployError("CONFLICT", "相同产物存在未终态部署任务", status=409)
+-        job_id = uuid.uuid4().hex[:16]
+-        job_dir = self._job_dir(job_id)
+-        job_dir.mkdir(parents=True, exist_ok=False)
+-        manifest = self._manifest_path(job_id)
+-        cmd = [sys.executable, "-m", "quantstudio.web.jobs.ptrade_deploy_child",
+-               "--job-id", job_id, "--product", str(product), "--name", name,
+-               "--profile", profile, "--job-dir", str(job_dir),
+-               "--manifest", str(manifest)]
+-        if keep_versions is not None:
+-            cmd += ["--keep-versions", str(keep_versions)]
+-        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+-
+-        # ---- Q7：**先预留再 spawn** ----
+-        # 修前：spawn（上一步）→ 登记 pid → 持久化，窗口内子进程的
+-        # enforce=True 守卫会因「权威记录缺失」而拒绝写入（或旧实现下首写放行）。
+-        # 同时 `attempt` 必须显式落盘：补证三规定「权威缺 attempt」即拒写，
+-        # 不能让内核通用默认值兜底（真实链路 create() 曾漏此字段）。
+-        job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
+-               "intent": "none", "attempt": 0, "manual_check": "none",
+-               "target": {"dir": str(target_dir), "name_safe": name_safe,
+-                          "output_root": str(DEMO_ROOT)},
+-               "target_key": target_key,
+-               "source": {"path": str(product), "sha256": digest},
+-               "params": {"product_path": str(product), "name": name,
+-                          "name_safe": name_safe,
+-                          "source_sha256": digest, "profile": profile,
+-                          "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
+-               "pid": None, "create_time": None,
+-               "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+-               "finished_at": None, "exit_code": None, "error": None}
+-        self._jobs[job_id] = job
+-        self._persist(job)
++            job_id = uuid.uuid4().hex[:16]
++            job_dir = self._job_dir(job_id)
++            job_dir.mkdir(parents=True, exist_ok=False)
++            manifest = self._manifest_path(job_id)
++            cmd = [sys.executable, "-m", "quantstudio.web.jobs.ptrade_deploy_child",
++                   "--job-id", job_id, "--product", str(product), "--name", name,
++                   "--profile", profile, "--job-dir", str(job_dir),
++                   "--manifest", str(manifest)]
++            if keep_versions is not None:
++                cmd += ["--keep-versions", str(keep_versions)]
++            env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
++
++            # ---- Q7：**先预留再 spawn**（同一 self._lock + L2 锁内落盘）----
++            job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
++                   "intent": "none", "attempt": 0, "manual_check": "none",
++                   "target": {"dir": str(target_dir), "name_safe": name_safe,
++                              "output_root": str(DEMO_ROOT)},
++                   "target_key": target_key,
++                   "source": {"path": str(product), "sha256": digest},
++                   "params": {"product_path": str(product), "name": name,
++                              "name_safe": name_safe,
++                              "source_sha256": digest, "profile": profile,
++                              "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
++                   "pid": None, "create_time": None,
++                   "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
++                   "finished_at": None, "exit_code": None, "error": None}
++            with self._acquire_job_lock_or_raise(job_id):
++                self._jobs[job_id] = job
++                self._persist(job, _locked=True)
+ 
+         try:
+             proc = self.spawn(cmd, env)
+         except Exception:
+-            job.update({"state": "err", "error": "SPAWN_FAILED",
+-                        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+-            self._persist(job)
++            try:
++                with self._job_lock(job_id):
++                    disk = read_json(self._job_path(job_id))
++                    base = dict(disk) if isinstance(disk, dict) and disk else dict(job)
++                    base.update({"state": "err", "error": "SPAWN_FAILED",
++                                 "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
++                    self._persist(base, _locked=True)
++            except LockScopeError as exc:
++                logger.warning("create spawn-failed cleanup lock error for %s: %s", job_id, exc)
+             self._jobs.pop(job_id, None)
+             raise
+ 
+@@ -221,17 +302,24 @@ class PTradeDeployManager:
+         except psutil.Error:
+             create_time = 0.0
+ 
+-        # 回锁补登 pid/create_time；若期间已被取消，保留其终态不回退
+-        job["pid"] = proc.pid
+-        job["create_time"] = create_time
+-        self._procs[job_id] = proc
+-        self._persist(job)
+-        t = threading.Thread(target=self._monitor, args=(job, proc), daemon=True)
++        # 回锁重读磁盘：只补登同次尝试的 pid/create_time，绝不覆写并发落盘的 intent/state
++        with self._acquire_job_lock_or_raise(job_id):
++            disk = read_json(self._job_path(job_id))
++            if not isinstance(disk, dict) or not disk:
++                raise PTradeDeployError("CONFLICT", "建单回锁时作业记录缺失", status=409)
++            merged = dict(disk)
++            merged["pid"] = proc.pid
++            merged["create_time"] = create_time
++            self._persist(merged, _locked=True)
++            self._jobs[job_id] = merged
++            self._procs[job_id] = proc
++        t = threading.Thread(target=self._monitor, args=(dict(merged), proc), daemon=True)
+         self._threads.append(t)
+         t.start()
+-        return job
++        return dict(merged)
+ 
+     def _monitor(self, job: dict, proc: subprocess.Popen) -> None:
++        job_id = str(job["job_id"])
+         deadline = time.monotonic() + self.timeout
+         while True:
+             rc = proc.poll()
+@@ -239,10 +327,31 @@ class PTradeDeployManager:
+                 self._finish(job, rc)
+                 return
+             if time.monotonic() >= deadline:
+-                # P3-2：terminate 无效必须升级 kill；两者都无效不得声称已终止
++                # 阶段 ①：锁内查磁盘是否已终态或已 cancel；否则先落 intent="timeout" 再锁外发信号
++                try:
++                    with self._job_lock(job_id):
++                        disk = read_json(self._job_path(job_id))
++                        if not isinstance(disk, dict) or not disk:
++                            return
++                        if disk.get("state") in TERMINAL or disk.get("intent") == "cancel":
++                            self._jobs[job_id] = dict(disk)
++                            return
++                        staged = dict(disk)
++                        staged["intent"] = "timeout"
++                        staged.setdefault("timeout_requested_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
++                        self._persist(staged, _locked=True)
++                        self._jobs[job_id] = staged
++                except LockTimeoutError as exc:
++                    logger.warning("monitor timeout stage1 lock timeout for %s: %s", job_id, exc)
++                    return
++
++                # 阶段 ②：锁外 terminate -> wait -> kill -> wait（绝不持锁阻塞等待子进程）
+                 exit_code = None
+                 try:
+-                    proc.terminate()
++                    try:
++                        proc.terminate()
++                    except OSError:
++                        pass
+                     exit_code = proc.wait(timeout=self.confirm_window)
+                 except subprocess.TimeoutExpired:
+                     kill = getattr(proc, "kill", None)
+@@ -255,13 +364,30 @@ class PTradeDeployManager:
+                             exit_code = proc.wait(timeout=self.confirm_window)
+                         except subprocess.TimeoutExpired:
+                             exit_code = None
+-                job["intent"] = "timeout"
+-                self._phase_guard(job, default_reason="TIMEOUT",
+-                                  exit_code=exit_code,
+-                                  exit_confirmed=exit_code is not None)
+-                job["manual_check_path"] = self._manual_path(job)
+-                self._persist(job)
+-                self._procs.pop(job["job_id"], None)
++
++                # 阶段 ③：回锁重读磁盘权威；已入终态让位，否则执行 _phase_guard 并落盘
++                try:
++                    with self._job_lock(job_id):
++                        if exit_code is not None:
++                            self._procs.pop(job_id, None)
++                        disk = read_json(self._job_path(job_id))
++                        if not isinstance(disk, dict) or not disk:
++                            logger.warning("monitor timeout stage3 missing job.json for %s", job_id)
++                            return
++                        if disk.get("state") in TERMINAL:
++                            self._jobs[job_id] = dict(disk)
++                            return
++                        out = dict(disk)
++                        if out.get("intent") != "cancel":
++                            out["intent"] = "timeout"
++                        self._phase_guard(out, default_reason="TIMEOUT",
++                                          exit_code=exit_code,
++                                          exit_confirmed=exit_code is not None)
++                        out["manual_check_path"] = self._manual_path(out)
++                        self._persist(out, _locked=True)
++                        self._jobs[job_id] = out
++                except LockTimeoutError as exc:
++                    logger.warning("monitor timeout stage3 lock timeout for %s: %s", job_id, exc)
+                 return
+             time.sleep(0.3)
+ 
+@@ -307,44 +433,54 @@ class PTradeDeployManager:
+             job["error"] = job.get("error") or default_reason
+ 
+     def _finish(self, job: dict, rc: int) -> None:
+-        with self._lock:
+-            # P3-2 终态守卫：取消/超时意图或已进入非运行态时，完成证据不得覆盖
+-            if job.get("intent") in ("cancel", "timeout"):
+-                job["exit_code"] = rc
+-                self._persist(job)
+-                self._procs.pop(job["job_id"], None)
+-                return
+-            manifest = self._manifest(job["job_id"]) or {}
+-            ok = rc == 0 and manifest.get("state") == "done"
+-            if ok:
+-                for art in manifest.get("artifacts", []):
+-                    p = Path(str(art.get("path")))
+-                    if not p.is_absolute():
+-                        p = self._job_dir(job["job_id"]) / p
+-                    if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != art.get("sha256"):
+-                        ok = False
+-                        break
+-            err = manifest.get("error")
+-            if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
+-                ok = False
+-            # R-2 缺陷 A 同族修复（v2.4 §3.2）：终态不可被自动完成路径改写
+-            disk = read_json(self._job_path(job["job_id"])) or {}
+-            prev_state = disk.get("state") if isinstance(disk, dict) else None
+-            new_state = "done" if ok else "err"
+-            try:
+-                check_transition(prev_state, new_state, writer="auto")
+-            except StateTransitionError:
+-                if prev_state in ("cancelled", "timeout"):
+-                    self._record_late_completion(job, rc, err)
+-                self._procs.pop(job["job_id"], None)
+-                return
+-            job["exit_code"] = rc
+-            job["state"] = new_state
+-            job["manual_check"] = "none"
+-            job["error"] = None if ok else (err or "DEPLOY_FAILED")
+-            job["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+-            self._persist(job)
+-            self._procs.pop(job["job_id"], None)
++        job_id = str(job["job_id"])
++        attempt = job.get("attempt", 0)
++        try:
++            with self._job_lock(job_id):
++                decision, disk = self._arbitrate(job_id, attempt=attempt)
++                if decision != "commit":
++                    # 迟到/被取消/尝试不匹配：绝不改写 job.json，只记审计事件
++                    self._record_late_completion(disk or job, rc, None, rejected_by=decision)
++                    if isinstance(disk, dict) and disk:
++                        self._jobs[job_id] = dict(disk)
++                    self._procs.pop(job_id, None)
++                    return
++
++                manifest = self._manifest(job_id) or {}
++                ok = rc == 0 and manifest.get("state") == "done"
++                if ok:
++                    for art in manifest.get("artifacts", []):
++                        p = Path(str(art.get("path")))
++                        if not p.is_absolute():
++                            p = self._job_dir(job_id) / p
++                        if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != art.get("sha256"):
++                            ok = False
++                            break
++                err = manifest.get("error")
++                if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
++                    ok = False
++
++                prev_state = disk.get("state")
++                new_state = "done" if ok else "err"
++                try:
++                    check_transition(prev_state, new_state, writer="auto")
++                except StateTransitionError:
++                    if prev_state in ("cancelled", "timeout"):
++                        self._record_late_completion(disk, rc, err, rejected_by="reject_terminal")
++                    self._procs.pop(job_id, None)
++                    return
++                merged = dict(disk)
++                merged["exit_code"] = rc
++                merged["state"] = new_state
++                merged["manual_check"] = "none"
++                merged["error"] = None if ok else (err or "DEPLOY_FAILED")
++                merged["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
++                self._persist(merged, _locked=True)
++                self._jobs[job_id] = merged
++                self._procs.pop(job_id, None)
++        except LockTimeoutError as exc:
++            logger.warning("_finish lock timeout for %s: %s", job_id, exc)
++            self._record_late_completion(job, rc, None, rejected_by="lock_timeout")
+ 
+     def _alive(self, job: dict) -> bool:
+         """R-2 修复（v2.4 §3.7）：改用统一三态判定。
+@@ -364,30 +500,34 @@ class PTradeDeployManager:
+         """
+         return self._liveness(job) is Liveness.EXITED
+ 
+-    def _record_late_completion(self, job: dict, rc, err) -> None:
++    def _record_late_completion(self, job: dict, rc, err, *,
++                                rejected_by: str | None = None) -> None:
+         """迟到完成审计事件（v2.4 §3.11）：不写 job.json，独立 jsonl，按尝试去重。"""
+         try:
+             path = self._job_dir(job["job_id"]) / "late_completion.jsonl"
+             path.parent.mkdir(parents=True, exist_ok=True)
+             key = f'{job.get("job_id")}:{job.get("attempt", 0)}'
+-            if path.is_file():
+-                for line in path.read_text(encoding="utf-8").splitlines():
+-                    try:
+-                        rec = json.loads(line)
+-                    except ValueError:
+-                        continue
+-                    if f'{rec.get("job_id")}:{rec.get("attempt", 0)}' == key:
+-                        return
+-            rec = {
+-                "job_id": job.get("job_id"),
+-                "attempt": job.get("attempt", 0),
+-                "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+-                "exit_code": rc,
+-                "error": err if isinstance(err, str) else None,
+-                "note": "作业已取消/超时后子进程自然完成；状态保持原终态，产物不进入成功路径",
+-            }
+-            with path.open("a", encoding="utf-8") as fh:
+-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
++            with self._audit_lock:
++                if path.is_file():
++                    for line in path.read_text(encoding="utf-8").splitlines():
++                        try:
++                            rec = json.loads(line)
++                        except ValueError:
++                            continue
++                        if f'{rec.get("job_id")}:{rec.get("attempt", 0)}' == key:
++                            return
++                rec = {
++                    "job_id": job.get("job_id"),
++                    "attempt": job.get("attempt", 0),
++                    "observed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
++                    "exit_code": rc,
++                    "error": err if isinstance(err, str) else None,
++                    "note": "作业已取消/超时后子进程自然完成；状态保持原终态，产物不进入成功路径",
++                }
++                if rejected_by is not None:
++                    rec["rejected_by"] = rejected_by
++                with path.open("a", encoding="utf-8") as fh:
++                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+         except OSError:
+             pass
+ 
+@@ -408,17 +548,31 @@ class PTradeDeployManager:
+                 phase = self._read_phase(jid)
+                 if job.get("intent") in ("cancel", "timeout") and (
+                         phase is None or phase in KERNEL_PHASES):
+-                    self._phase_guard(
+-                        job,
+-                        default_reason=str(job.get("error") or "CANCELLED_UNCONFIRMED"),
+-                        exit_confirmed=self._exit_confirmed(job))
+-                    self._persist(job)
++                    try:
++                        with self._job_lock(jid):
++                            disk = read_json(self._job_path(jid))
++                            target = dict(disk) if isinstance(disk, dict) and disk else dict(job)
++                            self._phase_guard(
++                                target,
++                                default_reason=str(target.get("error") or "CANCELLED_UNCONFIRMED"),
++                                exit_confirmed=self._exit_confirmed(target))
++                            self._persist(target, _locked=True)
++                            self._jobs[jid] = target
++                    except LockTimeoutError as exc:
++                        logger.warning("_recover terminal-recheck lock timeout for %s, skipping: %s", jid, exc)
+                 else:
+                     job.setdefault("manual_check", "none")
+                 continue
+-            self._reconcile(job)
+-
+-    def _reconcile(self, job: dict) -> None:
++            try:
++                with self._job_lock(jid):
++                    disk = read_json(self._job_path(jid))
++                    target = dict(disk) if isinstance(disk, dict) and disk else dict(job)
++                    self._reconcile(target, _locked=True)
++                    self._jobs[jid] = target
++            except LockTimeoutError as exc:
++                logger.warning("_recover reconcile lock timeout for %s, skipping: %s", jid, exc)
++
++    def _reconcile(self, job: dict, *, _locked: bool = False) -> None:
+         jid = str(job["job_id"])
+         manifest = self._manifest(jid) or {}
+         intent = job.get("intent") or "none"
+@@ -432,7 +586,7 @@ class PTradeDeployManager:
+             job["state"] = "err"
+             job["error"] = merr
+             job["manual_check"] = "required"
+-            self._persist(job)
++            self._persist(job, _locked=_locked)
+             return
+ 
+         if intent in ("cancel", "timeout"):
+@@ -446,7 +600,7 @@ class PTradeDeployManager:
+                 default_reason="CANCELLED_UNCONFIRMED" if intent == "cancel" else "TIMEOUT",
+                 exit_confirmed=confirmed)
+             job.setdefault("manual_check_path", self._manual_path(job))
+-            self._persist(job)
++            self._persist(job, _locked=_locked)
+             return
+ 
+         if alive:
+@@ -455,7 +609,7 @@ class PTradeDeployManager:
+             else:
+                 job["state"] = "running"
+                 job.setdefault("manual_check", "none")
+-            self._persist(job)
++            self._persist(job, _locked=_locked)
+             return
+ 
+         if phase in KERNEL_PHASES:
+@@ -463,7 +617,7 @@ class PTradeDeployManager:
+             job["manual_check"] = "required"
+             job["error"] = job.get("error") or "PROCESS_LOST"
+             job.setdefault("manual_check_path", self._manual_path(job))
+-            self._persist(job)
++            self._persist(job, _locked=_locked)
+             return
+ 
+         if mstate == "done":
+@@ -479,11 +633,11 @@ class PTradeDeployManager:
+             job["manual_check"] = "required"
+         if phase is not None:
+             job["phase"] = phase
+-        self._persist(job)
++        self._persist(job, _locked=_locked)
+ 
+     def status(self, job_id: str) -> dict:
+-        job = self._jobs.get(job_id) or read_json(self._job_path(job_id))
+-        if job is None:
++        raw_job = self._jobs.get(job_id) or read_json(self._job_path(job_id))
++        if raw_job is None:
+             manifest = self._manifest(job_id)
+             if manifest is None:
+                 raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
+@@ -492,6 +646,9 @@ class PTradeDeployManager:
+                    "manual_check": "required",
+                    "params": {}, "error": manifest.get("error"),
+                    "manual_check_path": manifest.get("manual_check_path")}
++        else:
++            # R1：绝不原地污染内存 self._jobs[job_id] 引用
++            job = dict(raw_job)
+         manifest = self._manifest(job_id) or {}
+         if job.get("state") == "running":
+             if self._alive(job):
+@@ -594,49 +751,68 @@ class PTradeDeployManager:
+             raise PTradeDeployError("NOT_FOUND", "作业不存在", status=404)
+ 
+         with self._lock:
+-            job = self._jobs.get(job_id)
+-            if job is None:
+-                job = read_json(self._job_path(job_id)) or {}
++            with self._acquire_job_lock_or_raise(job_id):
++                job = read_json(self._job_path(job_id)) or self._jobs.get(job_id) or {}
+                 if job:
+                     self._jobs[job_id] = job
+-            exit_confirmed = self._exit_confirmed(job) if job else False
+-            # ↑ 老师第 19/23 轮：job 为 None（记录缺失）= 身份未确认，
+-            #   原写 `else True` 等于「没有记录就认定已退出」，会越过人工检查。
+-            try:
+-                mr.resolve(
+-                    job_dir, job_id=job_id, disposition=disposition, by=by,
+-                    basis=basis, before_snapshot_sha256=before_snapshot_sha256,
+-                    confirm=confirm, exit_confirmed=exit_confirmed)
+-            except mr.ResolveError as exc:
+-                raise PTradeDeployError(exc.code, exc.message,
+-                                        status=exc.status, detail=exc.detail)
+-            # 内核已原子落盘；回填内存副本并清进程句柄
+-            fresh = read_json(self._job_path(job_id)) or {}
+-            self._jobs[job_id] = fresh
+-            self._procs.pop(job_id, None)
++                exit_confirmed = self._exit_confirmed(job) if job else False
++                # ↑ 老师第 19/23 轮：job 为 None（记录缺失）= 身份未确认，
++                #   原写 `else True` 等于「没有记录就认定已退出」，会越过人工检查。
++                try:
++                    mr.resolve(
++                        job_dir, job_id=job_id, disposition=disposition, by=by,
++                        basis=basis, before_snapshot_sha256=before_snapshot_sha256,
++                        confirm=confirm, exit_confirmed=exit_confirmed)
++                except mr.ResolveError as exc:
++                    raise PTradeDeployError(exc.code, exc.message,
++                                            status=exc.status, detail=exc.detail)
++                # 内核已原子落盘；回填内存副本并清进程句柄
++                fresh = read_json(self._job_path(job_id)) or {}
++                self._jobs[job_id] = fresh
++                self._procs.pop(job_id, None)
+         return self.status(job_id)
+ 
+     def cancel(self, job_id: str) -> dict:
+-        job = self.status(job_id)
+-        if job.get("state") in TERMINAL:
+-            raise PTradeDeployError("CONFLICT", "任务已终态", status=409)
+-        proc = self._procs.get(job_id)
+-        if proc is None:
+-            raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
+-
+-        # P3-2：必须改**存储中的作业对象**——status() 返回的是合并视图（副本），
+-        # 在副本上改 intent 会丢失，这正是「取消被后续写入覆盖」的根因。
+-        stored = self._jobs.get(job_id)
+-        if stored is None:
+-            stored = read_json(self._job_path(job_id)) or {}
+-            self._jobs[job_id] = stored
+-        stored.setdefault("job_id", job_id)
+-        stored["intent"] = "cancel"
+-        job = stored
++        # C2/C4：取锁前校验只读、格式/越界与目录文件存在性（绝不为不存在 job_id 建目录）
++        if self.production_readonly:
++            raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止取消 PTrade 部署", status=403)
++        job_dir = self._job_dir(job_id)
++        try:
++            root = self.deploy_dir.resolve()
++            if not job_dir.resolve().is_relative_to(root):
++                raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
++        except (OSError, ValueError):
++            raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
++        job_path = self._job_path(job_id)
++        manifest_path = self._manifest_path(job_id)
++        if not job_dir.is_dir() or (not job_path.is_file() and not manifest_path.is_file()):
++            raise PTradeDeployError("NOT_FOUND", "任务不存在", status=404)
+ 
++        # 阶段 ①：持 L2 锁以磁盘权威判终态、校验真实进程句柄并立即落取消意图
++        with self._acquire_job_lock_or_raise(job_id):
++            disk = read_json(job_path)
++            if isinstance(disk, dict) and disk.get("state") in TERMINAL:
++                raise PTradeDeployError("CONFLICT", "任务已终态", status=409)
++            if not isinstance(disk, dict) or not disk:
++                # C2：仅 manifest.json 存在的孤儿记录（无权威 job.json），统一 fail-closed 抛 409
++                raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
++            proc = self._procs.get(job_id)
++            if proc is None:
++                raise PTradeDeployError("NOT_FOUND", "任务进程不可达", status=409)
++            merged = dict(disk)
++            merged.setdefault("job_id", job_id)
++            merged["intent"] = "cancel"
++            merged.setdefault("cancel_requested_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
++            self._persist(merged, _locked=True)
++            self._jobs[job_id] = merged
++
++        # 阶段 ②：锁外 terminate -> wait -> kill -> wait（绝不持 L2 锁阻塞等待子进程）
+         exit_code = None
+         try:
+-            proc.terminate()
++            try:
++                proc.terminate()
++            except OSError:
++                pass
+             exit_code = proc.wait(timeout=self.confirm_window)
+         except subprocess.TimeoutExpired:
+             # terminate 无效必须升级 kill；不得据此声称已终止
+@@ -651,19 +827,35 @@ class PTradeDeployManager:
+                 except subprocess.TimeoutExpired:
+                     exit_code = None
+ 
+-        self._phase_guard(job, default_reason="CANCELLED_UNCONFIRMED",
+-                          exit_code=exit_code,
+-                          exit_confirmed=exit_code is not None)
+-        job["manual_check_path"] = self._manual_path(job)
+-        self._persist(job)
+-        self._procs.pop(job_id, None)
+-        return job
++        # 阶段 ③：回锁重读磁盘权威；不凭内存重建缺失记录，保留 P3-2 阶段分档
++        with self._acquire_job_lock_or_raise(job_id):
++            if exit_code is not None:
++                # C6 细则 ②：仅确认退出时弹出；exit_code is None 时保留 _procs 句柄供后续探测
++                self._procs.pop(job_id, None)
++            disk = read_json(job_path)
++            if not isinstance(disk, dict) or not disk:
++                raise PTradeDeployError("CONFLICT", "取消回锁时作业记录缺失，拒绝重建", status=409)
++            if disk.get("state") in TERMINAL:
++                self._jobs[job_id] = dict(disk)
++                return dict(disk)
++            out = dict(disk)
++            out["intent"] = "cancel"
++            out.setdefault("cancel_requested_at", merged["cancel_requested_at"])
++            self._phase_guard(out, default_reason="CANCELLED_UNCONFIRMED",
++                              exit_code=exit_code,
++                              exit_confirmed=exit_code is not None)
++            out["manual_check_path"] = self._manual_path(out)
++            self._persist(out, _locked=True)
++            self._jobs[job_id] = out
++            return dict(out)
+ 
+     def shutdown(self) -> None:
+         for t in list(self._threads):
+             t.join(timeout=3)
+         self._threads.clear()
+         self._procs.clear()
++        with self._scopes_lock:
++            self._lock_scopes.clear()
+ 
+     def _default_spawn(self, cmd: list[str], env: dict) -> subprocess.Popen:
+         return subprocess.Popen(cmd, cwd=str(REPO), env=env,
+diff --git a/tests/test_m2_s3_ptrade_deploy_l2_lock.py b/tests/test_m2_s3_ptrade_deploy_l2_lock.py
+new file mode 100644
+index 00000000..d39b0abb
+--- /dev/null
++++ b/tests/test_m2_s3_ptrade_deploy_l2_lock.py
+@@ -0,0 +1,955 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-004 (M2-S3 / OI-03 / T5): ptrade_deploy_svc cross-process L2 lock & cancel ordering tests."""
++from __future__ import annotations
++
++import hashlib
++import inspect
++import json
++import logging
++import subprocess
++import sys
++import threading
++import time
++from pathlib import Path
++
++import pytest
++
++from quantstudio.core.artifact_manifest import ManifestStore
++from quantstudio.core.lock_scope import LockLevel, LockScope
++from quantstudio.web.services import ptrade_deploy_svc as svc
++from quantstudio.web.services.ptrade_deploy_svc import (
++    PTradeDeployError,
++    PTradeDeployManager,
++)
++
++GEN_TS_FRESH = "2099-01-01T00:00:00"
++
++
++def _sha256_bytes(data: bytes) -> str:
++    return hashlib.sha256(data).hexdigest()
++
++
++def _sha256_file(path: Path) -> str:
++    return _sha256_bytes(Path(path).read_bytes())
++
++
++def _mk_product(export_root: Path, sub: str = "demo", fname: str = "demo_ptrade.py",
++                body: bytes | None = None) -> Path:
++    d = export_root / sub
++    d.mkdir(parents=True, exist_ok=True)
++    p = d / fname
++    p.write_bytes(body if body is not None else f"# ptrade sample {sub}/{fname}\n".encode("utf-8"))
++    (d / f"{fname}.gen.json").write_text(
++        json.dumps({"gen_ts": GEN_TS_FRESH}), encoding="utf-8"
++    )
++    return p
++
++
++class ControllableProc:
++    def __init__(self, pid: int = 999801, *, terminate_hook=None, kill_hook=None):
++        self.pid = pid
++        self.returncode = None
++        self.terminate_calls = 0
++        self.kill_calls = 0
++        self._ev = threading.Event()
++        self._terminate_hook = terminate_hook
++        self._kill_hook = kill_hook
++
++    def exit_with(self, rc: int) -> None:
++        self.returncode = rc
++        self._ev.set()
++
++    def poll(self):
++        return self.returncode if self._ev.is_set() else None
++
++    def wait(self, timeout=None):
++        if self._ev.wait(timeout):
++            return self.returncode
++        raise subprocess.TimeoutExpired(cmd="fake", timeout=timeout or 0)
++
++    def terminate(self):
++        self.terminate_calls += 1
++        if callable(self._terminate_hook):
++            self._terminate_hook(self)
++
++    def kill(self):
++        self.kill_calls += 1
++        if callable(self._kill_hook):
++            self._kill_hook(self)
++
++
++def _setup_env(tmp_path: Path, monkeypatch, *, spawn=None, timeout: float = 999.0,
++               confirm_window: float = 0.2, production_readonly: bool = False,
++               lock_timeout: float = 10.0) -> dict:
++    import inspect
++
++    export_root = tmp_path / "products"
++    demo_root = tmp_path / "Demo_account_Real_account"
++    demo_root.mkdir(parents=True, exist_ok=True)
++    product = _mk_product(export_root)
++    monkeypatch.setattr(svc, "PTRADE_EXPORT", export_root, raising=True)
++    monkeypatch.setattr(svc, "DEMO_ROOT", demo_root, raising=True)
++    data_root = tmp_path / "data"
++    kwargs = {
++        "spawn": spawn or (lambda c, e: ControllableProc()),
++        "timeout": timeout,
++        "confirm_window": confirm_window,
++        "production_readonly": production_readonly,
++    }
++    if "lock_timeout" in inspect.signature(PTradeDeployManager.__init__).parameters:
++        kwargs["lock_timeout"] = lock_timeout
++    mgr = PTradeDeployManager(data_root, **kwargs)
++    return {
++        "mgr": mgr,
++        "product": product,
++        "export_root": export_root,
++        "demo_root": demo_root,
++        "data_root": data_root,
++    }
++
++
++def _write_phase(job_dir: Path, job_id: str, phase: str) -> None:
++    (job_dir / "phase.json").write_text(
++        json.dumps({"job_id": job_id, "phase": phase, "at": "2026-12-16T00:00:00"}),
++        encoding="utf-8",
++    )
++
++
++def _write_valid_target_and_manifest(job_dir: Path, demo_root: Path, job_id: str,
++                                     *, sub: str = "demo", state: str = "done") -> list[dict]:
++    out = demo_root / sub
++    out.mkdir(parents=True, exist_ok=True)
++    arts = []
++    for fname, body in (
++        (f"{sub}_trade.py", b"# trade\n"),
++        ("report.md", b"# report\n"),
++        ("runbook.md", b"# runbook\n"),
++        (f"{sub}_trade.py.gen.json", b'{"gen_ts":"2099-01-01T00:00:00"}'),
++    ):
++        fp = out / fname
++        fp.write_bytes(body)
++        arts.append({"name": fp.name, "path": str(fp), "sha256": _sha256_bytes(body)})
++    manifest_doc = {
++        "manifest_version": 1,
++        "job_id": job_id,
++        "kind": "ptrade_deploy",
++        "state": state,
++        "stages": {f"P{i}": {"status": "PASS", "reason": None, "details": None} for i in range(7)},
++        "artifacts": arts,
++        "backup": None,
++        "archive": None,
++        "manual_check_path": None,
++        "error": None if state == "done" else {"code": "DEPLOY_FAILED", "message": "err"},
++    }
++    (job_dir / "manifest.json").write_text(
++        json.dumps(manifest_doc, ensure_ascii=False), encoding="utf-8"
++    )
++    return arts
++
++
++def _read_jsonl(path: Path) -> list[dict]:
++    if not path.is_file():
++        return []
++    out = []
++    for line in path.read_text(encoding="utf-8").splitlines():
++        if line.strip():
++            out.append(json.loads(line))
++    return out
++
++
++# ---------------------------------------------------------------------------
++# T5-01: LockScope per-job identity & same-thread reentrancy
++# ---------------------------------------------------------------------------
++def test_t5_01_lock_scope_identity_and_reentrant_same_thread(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch)
++    mgr = ctx["mgr"]
++    job = mgr.create(product_path=str(ctx["product"]))
++    jid = job["job_id"]
++    try:
++        s1 = mgr._lock_scope_for(jid)
++        s2 = mgr._lock_scope_for(jid)
++        assert s1 is s2
++        assert isinstance(s1, LockScope)
++
++        with mgr._job_lock(jid):
++            with mgr._job_lock(jid):
++                assert s1.current_levels() == [int(LockLevel.L2)]
++            assert s1.current_levels() == [int(LockLevel.L2)]
++        assert s1.current_levels() == []
++
++        store = ManifestStore(mgr._manifest_path(jid))
++        assert s1.lock_root.resolve() == store.lock_scope.lock_root.resolve()
++        assert mgr._job_lock_name(jid) == store._lock_name()
++        with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=0.5):
++            pass
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-02: Real OS cross-process FileLock mutual exclusion
++# ---------------------------------------------------------------------------
++def test_t5_02_cross_process_os_filelock_mutual_exclusion(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch)
++    mgr = ctx["mgr"]
++    job = mgr.create(product_path=str(ctx["product"]))
++    jid = job["job_id"]
++    manifest_path = mgr._manifest_path(jid)
++    job_path = mgr._job_path(jid)
++    ready_file = tmp_path / "child_ready.txt"
++    observed_file = tmp_path / "child_observed.json"
++
++    try:
++        child_code = (
++            "import json, time\n"
++            "from pathlib import Path\n"
++            "from quantstudio.core.artifact_manifest import ManifestStore\n"
++            "from quantstudio.core.lock_scope import LockLevel\n"
++            f"mpath = Path({str(manifest_path)!r})\n"
++            f"jpath = Path({str(job_path)!r})\n"
++            f"ready = Path({str(ready_file)!r})\n"
++            f"obs = Path({str(observed_file)!r})\n"
++            "store = ManifestStore(mpath)\n"
++            "with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):\n"
++            "    ready.write_text('held', encoding='utf-8')\n"
++            "    time.sleep(0.55)\n"
++            "    cur = json.loads(jpath.read_text(encoding='utf-8'))\n"
++            "    obs.write_text(json.dumps({'mark_while_held': cur.get('probe_mark'), 'released_at': time.monotonic()}), encoding='utf-8')\n"
++        )
++        child = subprocess.Popen(
++            [sys.executable, "-c", child_code],
++            cwd=str(Path(__file__).resolve().parents[1]),
++        )
++        deadline = time.monotonic() + 5.0
++        while not ready_file.is_file():
++            if time.monotonic() > deadline:
++                child.kill()
++                pytest.fail("child process never acquired L2 lock")
++            time.sleep(0.02)
++
++        t_start = time.monotonic()
++        time.sleep(0.10)  # Ensure parent attempts _persist while child is holding lock
++        updated = dict(job)
++        updated["probe_mark"] = "parent_wrote"
++        mgr._persist(updated)
++        t_end = time.monotonic()
++
++        rc = child.wait(timeout=5.0)
++        assert rc == 0
++        obs = json.loads(observed_file.read_text(encoding="utf-8"))
++        assert obs["mark_while_held"] is None, "parent bypassed OS L2 lock while child held it"
++        assert (t_end - t_start) >= 0.35
++        assert json.loads(job_path.read_text(encoding="utf-8")).get("probe_mark") == "parent_wrote"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-03: cancel() proc.wait() real window vs _finish() race
++# ---------------------------------------------------------------------------
++def test_t5_03_cancel_wait_window_vs_finish_race(tmp_path: Path, monkeypatch):
++    observed: dict = {}
++
++    def on_terminate(p):
++        jd = observed["job_dir"]
++        disk_before_wait = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++        observed["intent_when_terminating"] = disk_before_wait.get("intent")
++        _write_phase(jd, observed["job_id"], "kernel_started")
++        _write_valid_target_and_manifest(jd, observed["demo_root"], observed["job_id"], state="done")
++        # Simulate _monitor/_finish racing during proc.wait() before exit_with()
++        t = threading.Thread(
++            target=lambda: observed["mgr"]._finish(dict(observed["job"]), 0),
++            daemon=True,
++        )
++        t.start()
++        t.join(timeout=3.0)
++        disk_during_wait = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++        observed["state_after_racing_finish"] = disk_during_wait.get("state")
++        p.exit_with(0)
++
++    proc = ControllableProc(terminate_hook=on_terminate)
++    ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        jd = mgr._job_dir(jid)
++        observed.update({
++            "mgr": mgr,
++            "job": job,
++            "job_id": jid,
++            "job_dir": jd,
++            "demo_root": ctx["demo_root"],
++        })
++
++        res = mgr.cancel(jid)
++        assert observed["intent_when_terminating"] == "cancel"
++        assert observed["state_after_racing_finish"] != "done"
++        assert res.get("intent") == "cancel"
++        assert res.get("state") == "unconfirmed"
++        assert res.get("manual_check") == "required"
++
++        disk_final = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++        assert disk_final.get("state") != "done"
++        assert disk_final.get("intent") == "cancel"
++        events = _read_jsonl(jd / "late_completion.jsonl")
++        assert events and events[0].get("rejected_by") == "reject_intent"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-04: done already committed -> cancel() rejects 409 without terminate/kill
++# ---------------------------------------------------------------------------
++def test_t5_04_finish_done_first_rejects_cancel_without_signals(tmp_path: Path, monkeypatch):
++    proc = ControllableProc()
++    ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        jd = mgr._job_dir(jid)
++        _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="done")
++        mgr._finish(dict(job), 0)
++        assert mgr.status(jid)["state"] == "done"
++
++        with pytest.raises(PTradeDeployError) as exc:
++            mgr.cancel(jid)
++        assert exc.value.code == "CONFLICT"
++        assert exc.value.status == 409
++        assert proc.terminate_calls == 0
++        assert proc.kill_calls == 0
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-05: attempt mismatch rejected and logged to late_completion.jsonl
++# ---------------------------------------------------------------------------
++def test_t5_05_attempt_mismatch_rejected_and_logged(tmp_path: Path, monkeypatch):
++    proc = ControllableProc()
++    ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        jd = mgr._job_dir(jid)
++        disk = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++        disk["attempt"] = 1
++        (jd / "job.json").write_text(json.dumps(disk), encoding="utf-8")
++        _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="done")
++
++        mgr._finish({**job, "attempt": 0}, 0)
++        after = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++        assert after.get("state") == "running"
++        assert after.get("attempt") == 1
++        events = _read_jsonl(jd / "late_completion.jsonl")
++        assert events and events[0].get("rejected_by") == "reject_attempt"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-06a & T5-06b: P3-2 phase_guard fidelity + new unconfirmed _procs keep
++# ---------------------------------------------------------------------------
++def test_t5_06a_p3_2_phase_guard_fidelity(tmp_path: Path, monkeypatch):
++    procs = [
++        ControllableProc(pid=999811, terminate_hook=lambda p: p.exit_with(-15)),
++        ControllableProc(pid=999812, terminate_hook=lambda p: p.exit_with(-15)),
++        ControllableProc(pid=999813, terminate_hook=lambda p: p.exit_with(-15)),
++    ]
++    idx = {"i": 0}
++
++    def spawn(_c, _e):
++        p = procs[idx["i"]]
++        idx["i"] += 1
++        return p
++
++    ctx = _setup_env(tmp_path, monkeypatch, spawn=spawn)
++    mgr = ctx["mgr"]
++    try:
++        # 1. Early phase + confirmed exit -> cancelled + manual_check=none + popped
++        p_early = _mk_product(ctx["export_root"], "early", "e_ptrade.py")
++        j1 = mgr.create(product_path=str(p_early))
++        _write_phase(mgr._job_dir(j1["job_id"]), j1["job_id"], "backup_done")
++        r1 = mgr.cancel(j1["job_id"])
++        assert r1["state"] == "cancelled"
++        assert r1["manual_check"] == "none"
++        assert j1["job_id"] not in mgr._procs
++
++        # 2. Kernel phase + confirmed exit -> unconfirmed + manual_check=required
++        p_kernel = _mk_product(ctx["export_root"], "kern", "k_ptrade.py")
++        j2 = mgr.create(product_path=str(p_kernel))
++        _write_phase(mgr._job_dir(j2["job_id"]), j2["job_id"], "kernel_started")
++        r2 = mgr.cancel(j2["job_id"])
++        assert r2["state"] == "unconfirmed"
++        assert r2["manual_check"] == "required"
++
++        # 3. Unknown (no phase.json) + confirmed exit -> unconfirmed + manual_check=required
++        p_unk = _mk_product(ctx["export_root"], "unk", "u_ptrade.py")
++        j3 = mgr.create(product_path=str(p_unk))
++        r3 = mgr.cancel(j3["job_id"])
++        assert r3["state"] == "unconfirmed"
++        assert r3["manual_check"] == "required"
++    finally:
++        mgr.shutdown()
++
++
++def test_t5_06b_unconfirmed_cancel_keeps_proc_handle(tmp_path: Path, monkeypatch):
++    # terminate & kill both hang -> exit_code is None -> NEW behavior keeps _procs[job_id]
++    proc = ControllableProc(pid=999814)
++    ctx = _setup_env(tmp_path, monkeypatch, spawn=lambda c, e: proc, confirm_window=0.05)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        _write_phase(mgr._job_dir(jid), jid, "started")
++        res = mgr.cancel(jid)
++        assert res["state"] == "unconfirmed"
++        assert res["manual_check"] == "required"
++        assert jid in mgr._procs
++        assert mgr._procs[jid] is proc
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-07: _monitor() timeout three-phase + yields to concurrent cancel()
++# ---------------------------------------------------------------------------
++def test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel(tmp_path: Path, monkeypatch):
++    # Case A: Normal timeout persists intent="timeout" BEFORE terminate/wait
++    seen: dict = {}
++
++    def on_term_a(p):
++        disk = json.loads((seen["jd"] / "job.json").read_text(encoding="utf-8"))
++        seen["intent_at_term"] = disk.get("intent")
++        seen["ev"].set()
++        p.exit_with(-9)
++
++    proc_a = ControllableProc(pid=999821, terminate_hook=on_term_a)
++    ctx_a = _setup_env(tmp_path / "a", monkeypatch, spawn=lambda c, e: proc_a,
++                       timeout=0.15, confirm_window=0.1)
++    mgr_a = ctx_a["mgr"]
++    try:
++        seen["ev"] = threading.Event()
++        job_a = mgr_a.create(product_path=str(ctx_a["product"]))
++        seen["jd"] = mgr_a._job_dir(job_a["job_id"])
++        assert seen["ev"].wait(timeout=3.0)
++        assert seen["intent_at_term"] == "timeout"
++    finally:
++        mgr_a.shutdown()
++
++    # Case B: Cancel intent already on disk before _monitor hits deadline -> monitor yields
++    proc_b = ControllableProc(pid=999822)
++    ctx_b = _setup_env(tmp_path / "b", monkeypatch, spawn=lambda c, e: proc_b,
++                       timeout=0.35, confirm_window=0.1)
++    mgr_b = ctx_b["mgr"]
++    try:
++        job_b = mgr_b.create(product_path=str(ctx_b["product"]))
++        jid_b = job_b["job_id"]
++        jd_b = mgr_b._job_dir(jid_b)
++        store_b = ManifestStore(mgr_b._manifest_path(jid_b))
++        with store_b.lock_scope.hold(LockLevel.L2, store_b._lock_name(), timeout=3.0):
++            disk_b = json.loads((jd_b / "job.json").read_text(encoding="utf-8"))
++            disk_b["intent"] = "cancel"
++            (jd_b / "job.json").write_text(json.dumps(disk_b), encoding="utf-8")
++        time.sleep(0.55)
++        after_b = json.loads((jd_b / "job.json").read_text(encoding="utf-8"))
++        assert after_b.get("intent") == "cancel"
++        assert proc_b.terminate_calls == 0
++    finally:
++        mgr_b.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-08: create() concurrent mutex + pid backfill preserves concurrent cancel
++# ---------------------------------------------------------------------------
++def test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel(
++    tmp_path: Path, monkeypatch
++):
++    # Subcase A: Two concurrent create() calls race on barrier -> 1 ok, 1 CONFLICT(409)
++    ctx_a = _setup_env(tmp_path / "race", monkeypatch)
++    mgr_a = ctx_a["mgr"]
++    barrier = threading.Barrier(2)
++    results = []
++    errors = []
++
++    def worker():
++        barrier.wait(timeout=3.0)
++        try:
++            results.append(mgr_a.create(product_path=str(ctx_a["product"])))
++        except PTradeDeployError as exc:
++            errors.append(exc)
++
++    try:
++        t1 = threading.Thread(target=worker)
++        t2 = threading.Thread(target=worker)
++        t1.start()
++        t2.start()
++        t1.join(timeout=5.0)
++        t2.join(timeout=5.0)
++        assert len(results) == 1
++        assert len(errors) == 1 and errors[0].code == "CONFLICT" and errors[0].status == 409
++    finally:
++        mgr_a.shutdown()
++
++    # Subcase B: During spawn(), concurrent cancel marks disk; backfill must NOT wipe intent/state
++    holder: dict = {}
++
++    def spawn_with_race(cmd, env):
++        # Extract --job-dir from cmd
++        jd = Path(cmd[cmd.index("--job-dir") + 1])
++        jpath = jd / "job.json"
++        store = ManifestStore(jd / "manifest.json")
++        with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=3.0):
++            disk = json.loads(jpath.read_text(encoding="utf-8"))
++            disk["intent"] = "cancel"
++            disk["state"] = "unconfirmed"
++            disk["manual_check"] = "required"
++            jpath.write_text(json.dumps(disk), encoding="utf-8")
++        return ControllableProc(pid=424242)
++
++    ctx_b = _setup_env(tmp_path / "backfill", monkeypatch, spawn=spawn_with_race)
++    mgr_b = ctx_b["mgr"]
++    holder["mgr"] = mgr_b
++    try:
++        job = mgr_b.create(product_path=str(ctx_b["product"]))
++        disk_after = json.loads((mgr_b._job_dir(job["job_id"]) / "job.json").read_text(encoding="utf-8"))
++        assert disk_after["pid"] == 424242
++        assert disk_after["intent"] == "cancel"
++        assert disk_after["state"] == "unconfirmed"
++        assert disk_after["manual_check"] == "required"
++    finally:
++        mgr_b.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-09: resolve() holds self._lock -> L2 and preserves pre-resolve snapshot
++# ---------------------------------------------------------------------------
++def test_t5_09_resolve_holds_l2_lock_and_preserves_contract(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        jd = mgr._job_dir(jid)
++        arts = _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="err")
++
++        # Mark unconfirmed + manual_check=required + dead pid with create_time > 0 -> EXITED
++        store = ManifestStore(mgr._manifest_path(jid))
++        with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=3.0):
++            disk = json.loads((jd / "job.json").read_text(encoding="utf-8"))
++            disk.update({
++                "state": "unconfirmed",
++                "manual_check": "required",
++                "error": "CANCELLED_UNCONFIRMED",
++                "pid": 999899,
++                "create_time": 1.0,
++                "artifacts": arts,
++            })
++            (jd / "job.json").write_text(json.dumps(disk), encoding="utf-8")
++            mgr._jobs[jid] = disk
++            mgr._procs.pop(jid, None)
++
++        before_sha = mgr.status(jid)["snapshot_sha256"]
++
++        ext_ready = threading.Event()
++        ext_release_at = {}
++
++        def ext_holder():
++            with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):
++                ext_ready.set()
++                time.sleep(0.30)
++                ext_release_at["t"] = time.monotonic()
++
++        t_ext = threading.Thread(target=ext_holder, daemon=True)
++        t_ext.start()
++        assert ext_ready.wait(timeout=3.0)
++
++        t0 = time.monotonic()
++        resolved = mgr.resolve(
++            jid,
++            disposition="keep_and_fix",
++            by="reviewer",
++            basis="verified target outputs are intact and safe",
++            before_snapshot_sha256=before_sha,
++            confirm=True,
++        )
++        t1 = time.monotonic()
++        t_ext.join(timeout=3.0)
++
++        assert (t1 - t0) >= 0.20
++        assert (jd / "pre_resolve_snapshot.json").is_file()
++        assert resolved["state"] == "err"
++        assert resolved["manual_check"] == "none"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-10: Multithread concurrent stress -> zero deadlock / LockOrderError
++# ---------------------------------------------------------------------------
++def test_t5_10_multithread_concurrent_stress_no_deadlock(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch, confirm_window=0.05)
++    mgr = ctx["mgr"]
++    exc_list: list[BaseException] = []
++    lock = threading.Lock()
++
++    try:
++        jids = []
++        for idx in range(4):
++            prod = _mk_product(ctx["export_root"], f"s{idx}", f"s{idx}_ptrade.py")
++            j = mgr.create(product_path=str(prod))
++            jids.append(j["job_id"])
++            _write_phase(mgr._job_dir(j["job_id"]), j["job_id"], "kernel_started")
++            _write_valid_target_and_manifest(
++                mgr._job_dir(j["job_id"]), ctx["demo_root"], j["job_id"], sub=f"s{idx}", state="done"
++            )
++
++        def stress_worker(jid: str, i: int):
++            try:
++                for _ in range(5):
++                    mgr.status(jid)
++                    if i % 2 == 0:
++                        try:
++                            mgr.cancel(jid)
++                        except PTradeDeployError:
++                            pass
++                    else:
++                        mgr._finish({"job_id": jid, "attempt": 0}, 0)
++            except BaseException as exc:  # noqa: BLE001
++                with lock:
++                    exc_list.append(exc)
++
++        threads = [
++            threading.Thread(target=stress_worker, args=(jids[i % len(jids)], i))
++            for i in range(12)
++        ]
++        for t in threads:
++            t.start()
++        for t in threads:
++            t.join(timeout=15.0)
++            assert not t.is_alive(), "stress thread deadlocked"
++        assert not exc_list, f"unexpected stress errors: {exc_list!r}"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-11: Legacy job without attempt field compatibility (C3)
++# ---------------------------------------------------------------------------
++def test_t5_11_legacy_job_without_attempt_compatibility(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch)
++    mgr = ctx["mgr"]
++    try:
++        # 1. Legacy record (no attempt) with intent="cancel", passed attempt=0 -> still rejected by guard 4
++        jd1 = mgr.deploys_dir / "leg01"
++        jd1.mkdir(parents=True, exist_ok=True)
++        (jd1 / "job.json").write_text(json.dumps({
++            "job_id": "leg01", "kind": "ptrade_deploy", "state": "running", "intent": "cancel",
++        }), encoding="utf-8")
++        _write_valid_target_and_manifest(jd1, ctx["demo_root"], "leg01", sub="leg01", state="done")
++        mgr._finish({"job_id": "leg01", "attempt": 0}, 0)
++        assert json.loads((jd1 / "job.json").read_text(encoding="utf-8"))["state"] == "running"
++        assert _read_jsonl(jd1 / "late_completion.jsonl")[0]["rejected_by"] == "reject_intent"
++
++        # 2. Legacy record (no attempt) with intent="none", passed attempt=1 -> rejected by step 2
++        jd2 = mgr.deploys_dir / "leg02"
++        jd2.mkdir(parents=True, exist_ok=True)
++        (jd2 / "job.json").write_text(json.dumps({
++            "job_id": "leg02", "kind": "ptrade_deploy", "state": "running", "intent": "none",
++        }), encoding="utf-8")
++        _write_valid_target_and_manifest(jd2, ctx["demo_root"], "leg02", sub="leg02", state="done")
++        mgr._finish({"job_id": "leg02", "attempt": 1}, 0)
++        assert json.loads((jd2 / "job.json").read_text(encoding="utf-8"))["state"] == "running"
++        assert _read_jsonl(jd2 / "late_completion.jsonl")[0]["rejected_by"] == "reject_attempt"
++
++        # 3. Legacy record (no attempt) with state="running", intent="none", attempt=0 -> commits done
++        jd3 = mgr.deploys_dir / "leg03"
++        jd3.mkdir(parents=True, exist_ok=True)
++        (jd3 / "job.json").write_text(json.dumps({
++            "job_id": "leg03", "kind": "ptrade_deploy", "state": "running", "intent": "none",
++        }), encoding="utf-8")
++        _write_valid_target_and_manifest(jd3, ctx["demo_root"], "leg03", sub="leg03", state="done")
++        mgr._finish({"job_id": "leg03", "attempt": 0}, 0)
++        assert json.loads((jd3 / "job.json").read_text(encoding="utf-8"))["state"] == "done"
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-12: production_readonly=True zero writes & zero .manifest_locks (C4)
++# ---------------------------------------------------------------------------
++def test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch, production_readonly=True)
++    mgr = ctx["mgr"]
++    try:
++        assert not mgr.deploy_dir.exists()
++        mgr._recover()
++        assert not mgr.deploy_dir.exists()
++
++        with pytest.raises(PTradeDeployError) as exc_c:
++            mgr.create(product_path=str(ctx["product"]))
++        assert exc_c.value.status == 403 and exc_c.value.code == "FORBIDDEN"
++
++        with pytest.raises(PTradeDeployError) as exc_x:
++            mgr.cancel("job_ro_1")
++        assert exc_x.value.status == 403 and exc_x.value.code == "FORBIDDEN"
++
++        with pytest.raises(PTradeDeployError) as exc_r:
++            mgr.resolve(
++                "job_ro_1",
++                disposition="keep_and_fix",
++                by="op",
++                basis="readonly should fail",
++                before_snapshot_sha256="0" * 64,
++                confirm=True,
++            )
++        assert exc_r.value.status == 403 and exc_r.value.code == "FORBIDDEN"
++
++        with pytest.raises(PTradeDeployError) as exc_s:
++            mgr.status("job_ro_1")
++        assert exc_s.value.status == 404
++
++        mgr._persist({"job_id": "job_ro_1", "state": "running"})
++        assert not mgr.deploy_dir.exists()
++        assert list(ctx["data_root"].rglob(".manifest_locks")) == []
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-13: _recover() holds job L2 lock and production_readonly early-returns
++# ---------------------------------------------------------------------------
++def test_t5_13_recover_holds_l2_lock_and_readonly_early_returns(tmp_path: Path, monkeypatch, caplog):
++    export_root = tmp_path / "products"
++    demo_root = tmp_path / "Demo_account_Real_account"
++    demo_root.mkdir(parents=True, exist_ok=True)
++    product = _mk_product(export_root)
++    monkeypatch.setattr(svc, "PTRADE_EXPORT", export_root, raising=True)
++    monkeypatch.setattr(svc, "DEMO_ROOT", demo_root, raising=True)
++
++    data_root = tmp_path / "data"
++    jid = "recjob01"
++    jd = data_root / "web_agent_ptrade_deploy" / "deploys" / jid
++    jd.mkdir(parents=True, exist_ok=True)
++    (jd / "job.json").write_text(json.dumps({
++        "job_id": jid,
++        "kind": "ptrade_deploy",
++        "state": "running",
++        "intent": "none",
++        "attempt": 0,
++        "manual_check": "none",
++        "pid": 999998,
++        "create_time": 1.0,
++        "params": {"product_path": str(product), "name": "demo"},
++    }), encoding="utf-8")
++
++    # 1. readonly manager must early-return without touching lock dir or job.json
++    ro_mgr = PTradeDeployManager(data_root, production_readonly=True)
++    ro_mgr.shutdown()
++    assert not (jd / ".manifest_locks").exists()
++    assert json.loads((jd / "job.json").read_text(encoding="utf-8"))["state"] == "running"
++
++    # 2. rw manager _recover() must wait for external L2 lock before persisting recovery_pending
++    store = ManifestStore(jd / "manifest.json")
++    ext_ready = threading.Event()
++
++    def hold_lock():
++        with store.lock_scope.hold(LockLevel.L2, store._lock_name(), timeout=5.0):
++            ext_ready.set()
++            time.sleep(0.40)
++
++    t = threading.Thread(target=hold_lock, daemon=True)
++    t.start()
++    assert ext_ready.wait(timeout=3.0)
++    t0 = time.monotonic()
++    mgr = PTradeDeployManager(data_root)
++    t1 = time.monotonic()
++    try:
++        t.join(timeout=3.0)
++        assert (t1 - t0) >= 0.25
++        assert mgr.status(jid)["state"] == "recovery_pending"
++    finally:
++        mgr.shutdown()
++
++    # 3. _recover() must catch LockTimeoutError per job, log warning, keep locked job intact, and still recover unlocked jobs
++    data_root2 = tmp_path / "data_lock_timeout"
++    jd_locked = data_root2 / "web_agent_ptrade_deploy" / "deploys" / "recjob_locked"
++    jd_unlocked = data_root2 / "web_agent_ptrade_deploy" / "deploys" / "recjob_unlocked"
++    jd_locked.mkdir(parents=True, exist_ok=True)
++    jd_unlocked.mkdir(parents=True, exist_ok=True)
++    for j_id, j_dir, p_id in (("recjob_locked", jd_locked, 999997), ("recjob_unlocked", jd_unlocked, 999996)):
++        (j_dir / "job.json").write_text(json.dumps({
++            "job_id": j_id,
++            "kind": "ptrade_deploy",
++            "state": "running",
++            "intent": "none",
++            "attempt": 0,
++            "manual_check": "none",
++            "pid": p_id,
++            "create_time": 1.0,
++            "params": {"product_path": str(product), "name": "demo"},
++        }), encoding="utf-8")
++
++    before_locked_bytes = (jd_locked / "job.json").read_bytes()
++    store2 = ManifestStore(jd_locked / "manifest.json")
++    ext2_ready = threading.Event()
++    ext2_done = threading.Event()
++
++    def hold_lock_long():
++        with store2.lock_scope.hold(LockLevel.L2, store2._lock_name(), timeout=5.0):
++            ext2_ready.set()
++            ext2_done.wait(timeout=5.0)
++
++    t2 = threading.Thread(target=hold_lock_long, daemon=True)
++    t2.start()
++    assert ext2_ready.wait(timeout=3.0)
++    init_kw = {}
++    if "lock_timeout" in inspect.signature(PTradeDeployManager.__init__).parameters:
++        init_kw["lock_timeout"] = 0.15
++    mgr2 = None
++    try:
++        with caplog.at_level(logging.WARNING):
++            mgr2 = PTradeDeployManager(data_root2, **init_kw)
++        assert (jd_locked / "job.json").read_bytes() == before_locked_bytes
++        assert mgr2.status("recjob_unlocked")["state"] == "recovery_pending"
++        assert any(
++            "recjob_locked" in rec.getMessage() and "lock timeout" in rec.getMessage().lower()
++            for rec in caplog.records
++        )
++    finally:
++        ext2_done.set()
++        t2.join(timeout=3.0)
++        if mgr2 is not None:
++            mgr2.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-14: Non-existent job_id creates no dir; orphan returns 409 & never rebuilds
++# ---------------------------------------------------------------------------
++def test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch)
++    mgr = ctx["mgr"]
++    try:
++        # 1. Missing valid-format job_id -> 404, zero directories created
++        with pytest.raises(PTradeDeployError) as exc1:
++            mgr.cancel("missing_job_01")
++        assert exc1.value.status == 404 and exc1.value.code == "NOT_FOUND"
++        assert not (mgr.deploys_dir / "missing_job_01").exists()
++
++        # 2. Invalid format -> 404
++        with pytest.raises(PTradeDeployError) as exc2:
++            mgr.cancel("../bad_id")
++        assert exc2.value.status == 404
++
++        # 3. Orphan manifest-only dir (even if _procs has stale handle) -> 409 NOT_FOUND, no job.json
++        orphan_dir = mgr.deploys_dir / "orphan01"
++        orphan_dir.mkdir(parents=True, exist_ok=True)
++        (orphan_dir / "manifest.json").write_text(
++            json.dumps({"manifest_version": 1, "job_id": "orphan01", "state": "running"}),
++            encoding="utf-8",
++        )
++        mgr._procs["orphan01"] = ControllableProc()
++        with pytest.raises(PTradeDeployError) as exc3:
++            mgr.cancel("orphan01")
++        assert exc3.value.status == 409 and exc3.value.code == "NOT_FOUND"
++        assert not (orphan_dir / "job.json").exists()
++
++        # 4. If job.json disappears during stage 2 wait(), stage 3 must NOT rebuild from memory
++        def vanish_on_term(p):
++            jpath = mgr._job_path(vanish_id)
++            if jpath.exists():
++                jpath.unlink()
++            p.exit_with(0)
++
++        ctx["mgr"]._default_spawn = lambda c, e: ControllableProc()
++        mgr.spawn = lambda c, e: ControllableProc(terminate_hook=vanish_on_term)
++        j_vanish = mgr.create(product_path=str(ctx["product"]))
++        vanish_id = j_vanish["job_id"]
++        with pytest.raises(PTradeDeployError) as exc4:
++            mgr.cancel(vanish_id)
++        assert exc4.value.status == 409
++        assert not mgr._job_path(vanish_id).exists()
++    finally:
++        mgr.shutdown()
++
++
++# ---------------------------------------------------------------------------
++# T5-15: L2 LockTimeoutError maps to HTTP 409 & background _finish logs without crash
++# ---------------------------------------------------------------------------
++def test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk(tmp_path: Path, monkeypatch):
++    ctx = _setup_env(tmp_path, monkeypatch, lock_timeout=0.2)
++    mgr = ctx["mgr"]
++    try:
++        job = mgr.create(product_path=str(ctx["product"]))
++        jid = job["job_id"]
++        jd = mgr._job_dir(jid)
++        _write_valid_target_and_manifest(jd, ctx["demo_root"], jid, state="done")
++
++        prod2 = _mk_product(ctx["export_root"], "res2", "res2_ptrade.py")
++        job2 = mgr.create(product_path=str(prod2))
++        jid2 = job2["job_id"]
++        jd2 = mgr._job_dir(jid2)
++        arts2 = _write_valid_target_and_manifest(jd2, ctx["demo_root"], jid2, sub="res2", state="err")
++        d2 = json.loads((jd2 / "job.json").read_text(encoding="utf-8"))
++        d2.update({
++            "state": "unconfirmed",
++            "manual_check": "required",
++            "error": "CANCELLED_UNCONFIRMED",
++            "pid": 999898,
++            "create_time": 1.0,
++            "artifacts": arts2,
++        })
++        (jd2 / "job.json").write_text(json.dumps(d2), encoding="utf-8")
++        mgr._jobs[jid2] = d2
++        mgr._procs.pop(jid2, None)
++        snap_sha2 = mgr.status(jid2)["snapshot_sha256"]
++
++        store1 = ManifestStore(mgr._manifest_path(jid))
++        store2 = ManifestStore(mgr._manifest_path(jid2))
++        ext_ready = threading.Event()
++        ext_done = threading.Event()
++
++        def blocker():
++            with store1.lock_scope.hold(LockLevel.L2, store1._lock_name(), timeout=5.0):
++                with store2.lock_scope.hold(LockLevel.L2, store2._lock_name(), timeout=5.0):
++                    ext_ready.set()
++                    ext_done.wait(timeout=5.0)
++
++        t = threading.Thread(target=blocker, daemon=True)
++        t.start()
++        assert ext_ready.wait(timeout=3.0)
++        try:
++            before_bytes = (jd / "job.json").read_bytes()
++            before_bytes2 = (jd2 / "job.json").read_bytes()
++
++            with pytest.raises(PTradeDeployError) as exc_cancel:
++                mgr.cancel(jid)
++            assert exc_cancel.value.code == "LOCK_TIMEOUT"
++            assert exc_cancel.value.status == 409
++            assert (jd / "job.json").read_bytes() == before_bytes
++
++            with pytest.raises(PTradeDeployError) as exc_res:
++                mgr.resolve(
++                    jid2,
++                    disposition="keep_and_fix",
++                    by="reviewer",
++                    basis="testing lock timeout handling",
++                    before_snapshot_sha256=snap_sha2,
++                    confirm=True,
++                )
++            assert exc_res.value.code == "LOCK_TIMEOUT"
++            assert exc_res.value.status == 409
++            assert (jd2 / "job.json").read_bytes() == before_bytes2
++
++            # Background _finish must catch LockTimeoutError cleanly, preserve job.json, and log event
++            mgr._finish(dict(job), 0)
++            assert (jd / "job.json").read_bytes() == before_bytes
++            events = _read_jsonl(jd / "late_completion.jsonl")
++            assert any(ev.get("rejected_by") == "lock_timeout" for ev in events)
++        finally:
++            ext_done.set()
++            t.join(timeout=3.0)
++    finally:
++        mgr.shutdown()
+diff --git a/tests/test_web_deploy_ptrade_fix.py b/tests/test_web_deploy_ptrade_fix.py
+index e12e8fed..c8785547 100644
+--- a/tests/test_web_deploy_ptrade_fix.py
++++ b/tests/test_web_deploy_ptrade_fix.py
+@@ -986,6 +986,7 @@ def test_d2_04b_kill_effective_records_exit(tmp_path, monkeypatch):
+     jid = job["job_id"]
+ 
+     assert _wait(lambda: proc.kill_calls >= 1, 6.0), "未升级到 kill"
++    assert _wait(lambda: mgr.status(jid).get("exit_code") == -9 and mgr.status(jid).get("manual_check") == "required", 6.0), f"kill 生效后阶段③未落盘: {mgr.status(jid)!r}"
+     st = mgr.status(jid)
+     assert st.get("exit_code") == -9, f"kill 生效后未记录退出码: {st.get('exit_code')!r}"
+     assert st.get("manual_check") == "required", \

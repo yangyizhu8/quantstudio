@@ -1,0 +1,70 @@
+COMMIT=cd65322f812ac8aeb1b748cf0b42bc0a4803b492
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-004-step3\quantstudio\__init__.py
+=== 16 L2 LOCK & CANCEL ORDERING TESTS (EXIT=0) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\qs-rfp-m2-004-step3
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 16 items
+
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_01_lock_scope_identity_and_reentrant_same_thread PASSED [  6%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_02_cross_process_os_filelock_mutual_exclusion PASSED [ 12%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_03_cancel_wait_window_vs_finish_race PASSED [ 18%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_04_finish_done_first_rejects_cancel_without_signals PASSED [ 25%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_05_attempt_mismatch_rejected_and_logged PASSED [ 31%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_06a_p3_2_phase_guard_fidelity PASSED [ 37%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_06b_unconfirmed_cancel_keeps_proc_handle PASSED [ 43%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_07_monitor_timeout_persists_intent_and_yields_to_cancel PASSED [ 50%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_08_create_concurrent_conflict_and_pid_backfill_preserves_cancel PASSED [ 56%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_09_resolve_holds_l2_lock_and_preserves_contract PASSED [ 62%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_10_multithread_concurrent_stress_no_deadlock PASSED [ 68%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_11_legacy_job_without_attempt_compatibility PASSED [ 75%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_12_production_readonly_zero_writes_and_zero_lock_dirs PASSED [ 81%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_13_recover_holds_l2_lock_and_readonly_early_returns PASSED [ 87%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_14_cancel_missing_no_dir_and_orphan_409_no_rebuild PASSED [ 93%]
+tests/test_m2_s3_ptrade_deploy_l2_lock.py::test_t5_15_l2_lock_timeout_maps_409_and_finish_preserves_disk PASSED [100%]
+
+============================= 16 passed in 48.72s =============================
+
+=== 5 TRACKED EXISTING SUITES (132 TESTS, EXIT=0) ===
+........................................................................ [ 54%]
+............................................................             [100%]
+============================== warnings summary ===============================
+tests/test_web_deploy_ptrade_fix.py::test_d5_01_keep_versions_float_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_02_keep_versions_string_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_03_keep_versions_bool_regression
+tests/test_web_deploy_ptrade_fix.py::test_d5_04_unknown_fields_rejected
+tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_invalid_keep_versions_blocked_three_end
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_valid_snapshot_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_snapshot_mismatch_conflict_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_missing_confirm_or_basis_rejected_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_web_verify_only_no_side_effect
+  D:\miniQMT策略实盘\qs-rfp-m2-004-step3\quantstudio\web\app.py:183: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/test_web_deploy_ptrade_fix.py::test_d5_01_keep_versions_float_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_02_keep_versions_string_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_03_keep_versions_bool_regression
+tests/test_web_deploy_ptrade_fix.py::test_d5_04_unknown_fields_rejected
+tests/test_m2_s2_three_end_behavior_parity.py::test_d1_deploy_invalid_keep_versions_blocked_three_end
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_valid_snapshot_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_snapshot_mismatch_conflict_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d2_manual_resolve_missing_confirm_or_basis_rejected_parity
+tests/test_m2_s2_three_end_behavior_parity.py::test_d3_delivery_web_verify_only_no_side_effect
+  C:\Users\Administrator\AppData\Local\Programs\Python\Python311\Lib\site-packages\fastapi\applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+132 passed, 18 warnings in 36.32s

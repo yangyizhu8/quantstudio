@@ -1,0 +1,91 @@
+{
+  "commit": "cd65322f812ac8aeb1b748cf0b42bc0a4803b492",
+  "worktree": {
+    "source_mode": "worktree",
+    "inventory_source": "worktree",
+    "all_passed": true,
+    "coverage": {
+      "total_discovered": 144,
+      "covered_count": 144,
+      "exempt_count": 3,
+      "uncovered_count": 0
+    },
+    "discovered_counts": {
+      "cli_scripts": 4,
+      "cli_subcommands": 12,
+      "cli_modules": 1,
+      "cli_only_skills": 1,
+      "pyqt_tabs": 12,
+      "gui_helpers": 1,
+      "web_api_modules": 15,
+      "web_routes": 62,
+      "web_service_modules": 13,
+      "web_job_modules": 9,
+      "webapp_pages": 13,
+      "webapp_exempt_components": 1
+    },
+    "checks": {
+      "check1_bidirectional_diff": {
+        "passed": true,
+        "diffs": {}
+      },
+      "check2_shared_registries": {
+        "passed": true,
+        "errors": []
+      },
+      "check3_security_gates": {
+        "passed": true,
+        "errors": []
+      },
+      "check4_ops_2026_0003_hygiene": {
+        "passed": true,
+        "errors": []
+      }
+    },
+    "errors": []
+  },
+  "head": {
+    "source_mode": "head",
+    "inventory_source": "head",
+    "all_passed": true,
+    "coverage": {
+      "total_discovered": 144,
+      "covered_count": 144,
+      "exempt_count": 3,
+      "uncovered_count": 0
+    },
+    "discovered_counts": {
+      "cli_scripts": 4,
+      "cli_subcommands": 12,
+      "cli_modules": 1,
+      "cli_only_skills": 1,
+      "pyqt_tabs": 12,
+      "gui_helpers": 1,
+      "web_api_modules": 15,
+      "web_routes": 62,
+      "web_service_modules": 13,
+      "web_job_modules": 9,
+      "webapp_pages": 13,
+      "webapp_exempt_components": 1
+    },
+    "checks": {
+      "check1_bidirectional_diff": {
+        "passed": true,
+        "diffs": {}
+      },
+      "check2_shared_registries": {
+        "passed": true,
+        "errors": []
+      },
+      "check3_security_gates": {
+        "passed": true,
+        "errors": []
+      },
+      "check4_ops_2026_0003_hygiene": {
+        "passed": true,
+        "errors": []
+      }
+    },
+    "errors": []
+  }
+}
