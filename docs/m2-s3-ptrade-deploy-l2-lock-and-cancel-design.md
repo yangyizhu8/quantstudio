@@ -2,9 +2,9 @@
 
 | 属性 | 值 |
 |---|---|
-| 文档版本 | `v1.2`（响应 `2026-12-16 09:20` Step ③ 有条件通过，闭环 `C1`、`C2` 与 2 条非阻断建议） |
+| 文档版本 | `v1.3`（响应 `2026-12-16 15:50` 两问裁定：增补 `test_d2_04b` 单点豁免、阶段 ②~③ ~8ms 过渡窗说明及 Layer 1 复用口径） |
 | 提案编号 | `RFP-M2-004`（对应结构性任务 `M2-S3` / 台账 `OI-03` / 移交任务 `T5`） |
-| 流程阶段 | **Step ③ 闭合 / Step ④ 隔离 LF 验收定稿（待 Step ⑤ 用户裁定后入库 `main`）** |
+| 流程阶段 | **Step ③ 闭合（Commit A）+ Step ④ 单点豁免修订（Commit A2）/ 隔离 LF 验收（待 Step ⑤ 用户裁定后入库 `main`）** |
 | 上位基线 | `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v1.0 ACTIVE`（`§4.2`、`§6.1`、`§8 M2`）、`T5-PTRADE-DEPLOY-LOCK-EVAL-20261209.md` 与用户批复 `D4 = 选型 A` |
 | 主仓基点 | `430bdea10c8c33dba899eab355d4682e4a5c7fa2`（`RFP-M2-003` Step ⑤ 本地合入后 `main`） |
 | 前置解锁 | `N3` 硬前置已闭环（T1 合并进主仓已完成，`runner.py` M3 第三刀断奶 `7b74cfe4` 已落盘） |
@@ -27,6 +27,7 @@
 | 细则 ① / ② / ③ 裁定 | ① 同意单生产文件；② 同意未确认保留 `_procs`；③ 有条件同意另立项（含 QMT 同族） | 已全额固化于 `§3.4.1`、`§4.1`、`§4.2`、`§4.3` |
 | `v1.2`（Step ③ `C1`） | `§5.1`/`§5.2` 将 `T5-09`–`T5-11` 标为 `须全绿`，与基点实际 `14F/2P`（`11` 预期缺陷红 + `3` 新行为红）冲突；同步标注 `test_web_deploy_ptrade.py` 在 `430bdea1` 未入库 | 已更新 `§5.1`、`§5.2`：标明 `T5-09`–`T5-11` 为 `修前必红（新行为）`，载明修前 `14F/2P`（`11` 预期 + `3` 新行为）与在库 `5` 套回归边界 |
 | `v1.2`（Step ③ `C2` + 2 条建议） | `_recover()` 持 `_job_lock(jid)` 未捕获 `LockTimeoutError`，外部长持锁将致 `PTradeDeployManager.__init__` 崩溃；`create()` spawn 失败清理缺日志；`proc.terminate()` 未包 `OSError` | 已更新 `§3.4.3`/`§3.4.4`/`T5-13`：`_recover()` 逐作业捕获 `LockTimeoutError` 记警告跳过且不改磁盘；`create()` spawn 失败清理记 `logger.warning`；`cancel()`/`_monitor()` 阶段 ② `proc.terminate()` 包 `OSError` 防跳过阶段 ③ |
+| `v1.3`（`2026-12-16 15:50` 两问裁定） | `test_d2_04b_kill_effective_records_exit` 因 L988 仅等 `proc.kill_calls >= 1` 未等 `_monitor` 阶段 ③ L2 落盘（实测 `8.23ms`）导致 8/10 竞态失败；另确定 L1 复用口径 | 已按裁定 1 修订 `§4.1`/`§4.2`/`§5.1`/`§5.2`：准予 `tests/test_web_deploy_ptrade_fix.py` L988 后 +1 行有界等待（原三断言零改），记录阶段 ②~③ 约 `8ms` 过渡窗语义，并按裁定 2 载明复用 L1 工件 |
 
 ---
 
@@ -255,14 +256,15 @@
 |---|---|---|---|
 | 1 | `quantstudio/web/services/ptrade_deploy_svc.py` | 修改（唯一生产文件） | 补齐 `_lock_scopes` / `_job_lock` / `_arbitrate`、三段式 `cancel()`/`_monitor()`、原子 `create()`、锁内 `_finish()`/`_recover()`/`resolve()` 与无副作用 `status()` 浅拷贝 |
 | 2 | `tests/test_m2_s3_ptrade_deploy_l2_lock.py` | 新增测试文件 | `15` 类并发竞态、真跨进程 OS 文件锁、重入同一性、P3-2 保真与防死锁验证测试 |
-| 3 | `docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md` | 本方案文档（Step ① 已落盘未跟踪） | 随 Step ⑤ 一并入库（如有 Step ② 修订则同步升版） |
+| 3 | `docs/m2-s3-ptrade-deploy-l2-lock-and-cancel-design.md` | 本方案文档（Step ① 已落盘未跟踪） | 随 Step ⑤ 一并入库（已按 Step ②/③/④ 裁定同步升版至 `v1.3`） |
+| 4 | `tests/test_web_deploy_ptrade_fix.py` | **单点豁免**修改（仅 +1 行，裁定 1 批准） | 仅在 `test_d2_04b_kill_effective_records_exit` L988 后新增 1 行有界 `_wait(lambda: mgr.status(jid).get("exit_code") == -9 and mgr.status(jid).get("manual_check") == "required", 6.0)`。三个原断言（`kill_calls >= 1`、`exit_code == -9`、`manual_check == "required"`）零改动。根因：`ptrade_deploy_svc.py:359-388` 阶段 ③ 持 L2 `FileLock` 读盘持久化（实测约 `8.23ms`）才更新 `self._jobs[job_id]`，原 L988 仅等 `kill_calls >= 1` 在该 ~8ms 过渡窗内采样竞态（与同文件 L528 `test_d2_04a` 已用 `_wait` 等状态落定一致）。回退方式：单行移除该新增 `_wait` 即可 100% 还原。 |
 
 ### 4.2 明确不做清单（硬红线）
 
 - 不修改 `quantstudio/web/services/export_svc.py`、`quantstudio/web/services/ptrade_convert_svc.py` 以及 QMT 同族 `quantstudio/web/services/qmt_svc.py`（主仓 `QmtManager` 统一承载 QMT 转换与部署，无独立 `qmt_convert_svc.py`；三者留作后续独立提案）；
 - 不改变 `create()` 跨多进程并发建单的互斥范围（跨进程建单目标锁留作多 worker 专项）；
 - 不修改 `quantstudio/core/artifact_manifest.py`、`quantstudio/core/lock_scope.py`、`quantstudio/web/jobs/ptrade_deploy_child.py`、`quantstudio/ptrade_deploy/manual_resolve.py` 或 `quantstudio/web/api/ptrade_deploy.py`；
-- 不修改或放宽既有 `tests/test_web_deploy_ptrade.py`、`tests/test_web_deploy_ptrade_fix.py` 与 `tests/test_ptrade_manual_resolve.py` 断言；
+- 除 `2026-12-16 15:50` 裁定 1 **单点豁免** `tests/test_web_deploy_ptrade_fix.py` `test_d2_04b_kill_effective_records_exit` L988 后新增 1 行有界等待（原三断言零改）外，不修改或放宽任何其他 `tests/test_web_deploy_ptrade.py`、`tests/test_web_deploy_ptrade_fix.py` 与 `tests/test_ptrade_manual_resolve.py` 断言；
 - 不触碰表 6.1 ` M` 保护文件、策略源码、`v1.0` 冻结目录与任何 `.rs` 文件；
 - Step ①–④ 阶段严禁写入 `QuantStudio-trading`，全程严禁执行 `git push`。
 
@@ -302,7 +304,7 @@
 
 1. **隔离 LF 验收**：基于合并后主仓 `main`（`430bdea1`）按 `-c core.autocrlf=false -c core.eol=lf` 建独立 LF 隔离 worktree 施工（确保不污染主仓工作树），Step ③/④ 必过门禁：
    - 修前反证：`tests/test_m2_s3_ptrade_deploy_l2_lock.py` 在 `430bdea1` 基点执行实测 **`14 failed, 2 passed`**（`11` 项预期缺陷红 `T5-01`/`02`/`03`/`05`/`06b`/`07`/`08`/`12`/`13`/`14`/`15` + `3` 项新行为/锁验证红 `T5-09`/`10`/`11`；仅既有行为兼容项 `T5-04`/`T5-06a` 通过）；
-   - 修后全绿：`tests/test_m2_s3_ptrade_deploy_l2_lock.py`（`15` 类 `16` 项）全过；在库既有部署与三端回归 `tests/test_web_deploy_ptrade_fix.py` + `tests/test_ptrade_manual_resolve.py` + `tests/test_m2_s1_handoff_manifest.py` + `tests/test_m2_s2_three_end_behavior_parity.py` + `tests/test_three_end_policy_contract.py` **零失败**（注：`tests/test_web_deploy_ptrade.py` 在 `430bdea1` 未入库，故在库关联回归为上述 `5` 套）；
-   - `S54` 与 `E_iso` 双层（Layer 1 vs Layer 2）：`net_added == 0`（对已有他线 `eb25b467` 单条 `test_sync_config_and_preloaded_cost` 与全量既有存量失败如实分栏归因，绝不刷绿）；
+   - 修后全绿：`tests/test_m2_s3_ptrade_deploy_l2_lock.py`（`15` 类 `16` 项）全过；`tests/test_web_deploy_ptrade_fix.py::test_d2_04b_kill_effective_records_exit` 按裁定 1 补 1 行等待后要求连续 `10/10` 全绿（并记录 `_monitor` 阶段 ②~③ 约 `8ms` 过渡窗内无锁 `status()` 可能短暂返回 `manual_check="none"` 属监控线程异步提交固有过渡态）；在库既有部署与三端回归 `tests/test_web_deploy_ptrade_fix.py` + `tests/test_ptrade_manual_resolve.py` + `tests/test_m2_s1_handoff_manifest.py` + `tests/test_m2_s2_three_end_behavior_parity.py` + `tests/test_three_end_policy_contract.py` **零失败**（注：`tests/test_web_deploy_ptrade.py` 在 `430bdea1` 未入库，故在库关联回归为上述 `5` 套）；
+   - `S54` 与 `E_iso` 双层（Layer 1 vs Layer 2）：`net_added == 0`（对已有他线 `eb25b467` 单条 `test_sync_config_and_preloaded_cost` 与全量既有存量失败如实分栏归因，绝不刷绿）；经 `2026-12-16 15:50` 裁定 2 批准，Layer 1（`430bdea1` 全量 `5527` 项及 `S54`）在同解释器/同环境与基点未变前提下原样复用已核工件，不重跑；
    - 运行后核验 `data/fm_export` 与 `data/qs_export` 未新增（使用 `QS_FM_EXPORT=0`、`QS_ONDEMAND_EXPORT=0`、`QUANTSTUDIO_DATA_ROOT=<tmp>`）。
 2. **回退方案**：本提案生产代码改造仅限 `quantstudio/web/services/ptrade_deploy_svc.py` 单文件，且零修改数据结构格式与 REST 契约；一旦发现任何回归，按单路径回退该文件即可 100% 无损恢复，不涉及任何持久化迁移或版本不兼容。

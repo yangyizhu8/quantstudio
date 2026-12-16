@@ -986,6 +986,7 @@ def test_d2_04b_kill_effective_records_exit(tmp_path, monkeypatch):
     jid = job["job_id"]
 
     assert _wait(lambda: proc.kill_calls >= 1, 6.0), "未升级到 kill"
+    assert _wait(lambda: mgr.status(jid).get("exit_code") == -9 and mgr.status(jid).get("manual_check") == "required", 6.0), f"kill 生效后阶段③未落盘: {mgr.status(jid)!r}"
     st = mgr.status(jid)
     assert st.get("exit_code") == -9, f"kill 生效后未记录退出码: {st.get('exit_code')!r}"
     assert st.get("manual_check") == "required", \
