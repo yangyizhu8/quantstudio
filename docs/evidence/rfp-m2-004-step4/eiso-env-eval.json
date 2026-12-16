@@ -1,0 +1,38 @@
+{
+  "python_version": "3.11.9",
+  "pip_freeze": {
+    "archive_path": "docs/evidence/rfp-m2-004-step4/pip-freeze-l2.txt",
+    "double_run_self_check_passed": true,
+    "recipe": {
+      "encoding": "utf-8",
+      "newline": "LF",
+      "sort": "none",
+      "editable_policy": "strip_vcs_sha_to_egg"
+    },
+    "package_count": 432,
+    "raw_sha256": "12555ACEC9FA7D346591CAD7F18BE1ABAD696079BFD4116EA95D82BDEF3A068E",
+    "normalized_sha256": "620247621FA4E6DDA6B4D415C1F86D3826FD2008298E9C4C4A3E37D40F685A8F"
+  },
+  "core_autocrlf_git_config": "true",
+  "pip_freeze_matches_baseline": true,
+  "eiso_gate_raw": {
+    "net_added": 0,
+    "env_signature_ok": false,
+    "unwaived_verdict": false,
+    "waived_acceptance": false,
+    "waiver_reason": null,
+    "baseline_artifact_id": "PIP-FREEZE-20261210-R15.txt",
+    "baseline_norm_sha256": "620247621FA4E6DDA6B4D415C1F86D3826FD2008298E9C4C4A3E37D40F685A8F",
+    "baseline_ledger_ref": "OI-19"
+  },
+  "eiso_gate_waived": {
+    "net_added": 0,
+    "env_signature_ok": false,
+    "unwaived_verdict": false,
+    "waived_acceptance": true,
+    "waiver_reason": "隔离 worktree 以 -c core.autocrlf=false -c core.eol=lf 检出且 4 个交付文件及 Step 4 证据文件磁盘与 Git Blob 实测均纯 LF 无 BOM；共享系统 gitconfig 为 core.autocrlf=true，故如实记 env_signature_ok=False / unwaived_verdict=False；净新增失败=0。",
+    "baseline_artifact_id": "PIP-FREEZE-20261210-R15.txt",
+    "baseline_norm_sha256": "620247621FA4E6DDA6B4D415C1F86D3826FD2008298E9C4C4A3E37D40F685A8F",
+    "baseline_ledger_ref": "OI-19"
+  }
+}

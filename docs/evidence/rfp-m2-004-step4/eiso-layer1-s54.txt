@@ -1,0 +1,130 @@
+COMMIT=430bdea10c8c33dba899eab355d4682e4a5c7fa2
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-004-s4-l1-wt\quantstudio\__init__.py
+FILE_COUNT=54
+EXIT_CODE=1
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 28%]
+..............F......................................................... [ 37%]
+........................................................................ [ 46%]
+..............................................s......................... [ 56%]
+..........ss.......sssss.s.sss.......................................... [ 65%]
+........................................................................ [ 75%]
+........................................................................ [ 84%]
+........................................................................ [ 93%]
+...............................................                          [100%]
+================================== FAILURES ===================================
+___ test_sync_config_and_preloaded_cost[SPEC-T3-OBS-001-scope-and-overhead] ___
+
+tag = 'scope-and-overhead'
+
+    @pytest.mark.parametrize("tag", ["scope-and-overhead"], ids=_sync_id)
+    def test_sync_config_and_preloaded_cost(tag):
+        import json
+        import os
+        import time
+        import tracemalloc
+        from collections import Counter
+    
+        cfg = Path(__file__).resolve().parents[1] / "config/profiles/mcp_only"
+        raw = json.loads((cfg / "collector_tasks.json").read_text(encoding="utf-8-sig"))["tasks"]
+        # Only pass an explicitly projected, non-sensitive task inventory to the API.
+        tasks = [
+            dict(
+                {
+                    k: v
+                    for k, v in t.items()
+                    if k
+                    in ("name", "source", "freq", "table", "enabled", "mode", "dataset_kind", "passthrough")
+                },
+                profile="mcp_only",
+                generation="g1",
+                cutover_id="cut1",
+                tz="Asia/Shanghai",
+            )
+            for t in raw
+        ]
+        aliases = dict(
+            index_constituents="index_weight",
+            balance_statement="stock_balancesheet",
+            cashflow_statement="stock_cashflow",
+            stock_daily_valuation="stock_daily_basic",
+            fin_indicator="stock_fina_indicator",
+            income_statement="stock_income",
+            industry_classification="sw_classify",
+            trade_calendar="trade_cal",
+            stock_dividend="stock_dividend_full",
+            stock_float_share="stock_daily_basic",
+        )
+        policy = _sync_policy()
+        # Independent, synthetic source list for the unmatched branch. Actual 109-table
+        # reconciliation is checked against the approved local scope evidence outside pytest.
+        sources = {aliases.get(t["table"], t["table"]) for t in tasks}
+        policy.update(aliases=aliases, cloud_tables=sources | {"unmapped_fixture"})
+        policy["tables"] = {t["table"]: {} for t in tasks}
+        prefetched = {
+            _sync_test_key(t): dict(
+                key=_sync_test_key(t),
+                evidence_id="prefetched",
+                observed_at=_SYNC_CLOCK,
+                stable=True,
+                version_before="v",
+                version_after="v",
+                scope_verified=True,
+                watermark_count=0,
+            )
+            for t in tasks
+        }
+        was_tracing = tracemalloc.is_tracing()
+        if not was_tracing:
+            tracemalloc.start()
+        try:
+            start = time.monotonic_ns()
+            ret = S.diagnose_sync(
+                tasks,
+                read_facts=prefetched,
+                policy=policy,
+                as_of=_SYNC_CLOCK,
+                budget=dict(_SYNC_BUDGET, max_requests=len(tasks) + 1),
+            )
+            elapsed = time.monotonic_ns() - start
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            if not was_tracing:
+                tracemalloc.stop()
+        rows = {x["source_table"]: x for x in ret["scope"]["by_source"]}
+        assert rows["unmapped_fixture"]["state"] == "NO_DIRECT_TASK"
+        assert set(rows["stock_daily_basic"]["targets"]) == {"stock_float_share", "stock_daily_valuation"}
+>       assert "mcp_etf_daily_backfill_20260907_20261016" in rows["etf_daily"]["temporary_full"]
+E       AssertionError: assert 'mcp_etf_daily_backfill_20260907_20261016' in []
+
+tests\test_delivery_stats.py:810: AssertionError
+============================== warnings summary ===============================
+tests/test_web_deploy_ptrade_fix.py::test_d5_01_keep_versions_float_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_02_keep_versions_string_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_03_keep_versions_bool_regression
+tests/test_web_deploy_ptrade_fix.py::test_d5_04_unknown_fields_rejected
+  D:\miniQMT策略实盘\_rfp-m2-004-s4-l1-wt\quantstudio\web\app.py:183: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/test_web_deploy_ptrade_fix.py::test_d5_01_keep_versions_float_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_02_keep_versions_string_rejected
+tests/test_web_deploy_ptrade_fix.py::test_d5_03_keep_versions_bool_regression
+tests/test_web_deploy_ptrade_fix.py::test_d5_04_unknown_fields_rejected
+  C:\Users\Administrator\AppData\Local\Programs\Python\Python311\Lib\site-packages\fastapi\applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_delivery_stats.py::test_sync_config_and_preloaded_cost[SPEC-T3-OBS-001-scope-and-overhead]
+1 failed, 754 passed, 12 skipped, 8 warnings in 95.39s (0:01:35)
