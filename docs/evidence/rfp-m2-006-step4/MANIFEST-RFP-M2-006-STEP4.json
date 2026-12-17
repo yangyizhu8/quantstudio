@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-006",
+  "step": "Step 4 Acceptance (Option A Attribution Exemption)",
+  "generated_at": "2026-12-17T21:15:37+08:00",
+  "branch": "rfp-m2-006-m2-s5-install-backup",
+  "base_main_sha": "ade7024b9be16a969d4b73211187fe3a4cbb61d7",
+  "commit_a_sha": "e2c0fa8cea27fef73f10183106e047d86ec9e152",
+  "raw_net_added": 1,
+  "code_related_net_added": 0,
+  "excluded_oi_id": "OI-29",
+  "oi_29_status": "OPEN",
+  "evidence_dir_subdirs": 0,
+  "code_file_count": 3,
+  "evidence_file_count": 13,
+  "markdown_tables_verified": true,
+  "markdown_table_count": 4,
+  "code_files": [
+    {
+      "path": "quantstudio/delivery/import_kernel.py",
+      "size_bytes": 27230,
+      "lines": 682,
+      "crlf_count": 0,
+      "sha256": "08100C142A0414579A090BF4FA9DB46F3374827C3EA6736A9D791871BED4AB5B"
+    },
+    {
+      "path": "tests/test_m2_s5_import_kernel_install_backup.py",
+      "size_bytes": 9905,
+      "lines": 218,
+      "crlf_count": 0,
+      "sha256": "BD194508FCC2FB4FC075C00B3CF763E85B7B56E9A05F6E01D71660555FE01FD5"
+    },
+    {
+      "path": "docs/m2-s5-import-kernel-install-backup-design.md",
+      "size_bytes": 14448,
+      "lines": 159,
+      "crlf_count": 0,
+      "sha256": "A1263C68C1BD3206E17541F0CDB8557480CA26C98CC80BD91D94AD04AA71B2DE"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/RFP-M2-006-STEP4-ACCEPTANCE-REPORT.md",
+      "size_bytes": 9888,
+      "lines": 73,
+      "crlf_count": 0,
+      "sha256": "22BE87FF5F9F4B12CBBE76FC3F976AA2EB365A073B38051545ABD8DFE6FC97C1"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/checker-worktree-and-head.json",
+      "size_bytes": 2067,
+      "lines": 91,
+      "crlf_count": 0,
+      "sha256": "5EDA1F7F2F27F3600C5B74ED78A25F08DEE993B03CBAC3E6EB9B8165BF285052"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-attribution-exemption-oi29.json",
+      "size_bytes": 3237,
+      "lines": 54,
+      "crlf_count": 0,
+      "sha256": "FFD7E54B78F2BDA992414FF321CD1787F0DF4E02218707DA1CA56284E187A2DE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-env-eval.json",
+      "size_bytes": 1311,
+      "lines": 38,
+      "crlf_count": 0,
+      "sha256": "4D8AA8F7E0F86689F4B7476D44F0CDA9775DA35CA64F92AA033B18E4DDFCD5AB"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-layer1-ade7024b.json",
+      "size_bytes": 10904,
+      "lines": 127,
+      "crlf_count": 0,
+      "sha256": "688201C7111572AF2510DA627EF0C270BED42164199C72470D57C8243C100F06",
+      "sampled_at": "2026-12-17T16:10:46+08:00"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-layer1-s54.txt",
+      "size_bytes": 6452,
+      "lines": 131,
+      "crlf_count": 0,
+      "sha256": "2ABFD8F4487449C359D940F2C2F60BBB493460AF7A47AAA8B2DEDDF5013F67FC",
+      "sampled_at": "2026-12-17T15:29:56+08:00"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-layer2-e2c0fa8c.json",
+      "size_bytes": 11491,
+      "lines": 142,
+      "crlf_count": 0,
+      "sha256": "FCB06FF4D3C55D0F8B22C8C30F457028A0FDDA32D846D07BD68833D74B6A90FE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-layer2-s54.txt",
+      "size_bytes": 6449,
+      "lines": 131,
+      "crlf_count": 0,
+      "sha256": "948D31972B2F36225286F608B02C34A5263BCF7280654878B16086987803E7C8"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/oi29-isolated-diagnostic.txt",
+      "size_bytes": 1004,
+      "lines": 13,
+      "crlf_count": 0,
+      "sha256": "EE60C6DFE9A7305AA86F058616C9C3CCB023C9F227E22E77D24F9E052A4EF036"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/pip-freeze-l2.txt",
+      "size_bytes": 8416,
+      "lines": 432,
+      "crlf_count": 0,
+      "sha256": "7A0D14F49DFED1391B714B8D3196771B6675F8DE5B382FF614588F9B5E45EAFE"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/post-fix-green.txt",
+      "size_bytes": 3917,
+      "lines": 52,
+      "crlf_count": 0,
+      "sha256": "9703BFE78D2D410CFF4B703DD8992802C9F61252B1E1768365CF5059659F8D44"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/pre-fix-red-ade7024b.txt",
+      "size_bytes": 6147,
+      "lines": 101,
+      "crlf_count": 0,
+      "sha256": "1A42828515D2421AD775E7F719353C30590F5718300F3E3FFE7B8DB1F1B4883C"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-006-step4/rfp-m2-006-ade7024b-to-e2c0fa8c.diff",
+      "size_bytes": 27408,
+      "lines": 435,
+      "crlf_count": 0,
+      "sha256": "B6600CFCFCB255876CAB9C9960832CED510F5FB2C541B2DA24B62F572B8C606B"
+    }
+  ]
+}

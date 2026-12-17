@@ -1,0 +1,52 @@
+COMMIT=e2c0fa8cea27fef73f10183106e047d86ec9e152
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-006-step3\quantstudio\__init__.py
+=== 6 M2-S5 TESTS (EXIT=0) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\qs-rfp-m2-006-step3
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 6 items
+
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v1_pure_empty_install_keeps_zero_backup PASSED [ 16%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v2_install_with_preexisting_aux_backs_up_and_marks_replaced PASSED [ 33%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v3_install_with_preexisting_aux_rollback_restores_original PASSED [ 50%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v4_update_and_repair_modes_unchanged PASSED [ 66%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v5_dry_run_with_preexisting_makes_no_backup_or_write PASSED [ 83%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v6_same_volume_inode_collision_and_cross_volume_space_stub PASSED [100%]
+
+============================= 6 passed in 15.31s ==============================
+
+=== 21 EXISTING DELIVERY REGRESSION TESTS (EXIT=0) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\qs-rfp-m2-006-step3
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 21 items
+
+tests/test_delivery_import.py::test_sc004_update_happy_path PASSED       [  4%]
+tests/test_delivery_import.py::test_sc007_install_mode_keeps_existing_assets PASSED [  9%]
+tests/test_delivery_import.py::test_sc015_repair_mode_on_zero_byte_db PASSED [ 14%]
+tests/test_delivery_import.py::test_sc016_idempotent_two_imports PASSED  [ 19%]
+tests/test_delivery_import.py::test_sc011_backup_is_rename_with_evidence PASSED [ 23%]
+tests/test_delivery_import.py::test_oi21_same_second_two_imports_unique_backup_dirs PASSED [ 28%]
+tests/test_delivery_journal.py::test_phases_cannot_go_backwards PASSED   [ 33%]
+tests/test_delivery_journal.py::test_plan_recovery_table[lock_acquired-continue-0-3-0] PASSED [ 38%]
+tests/test_delivery_journal.py::test_plan_recovery_table[backup_started-rollback-0-0-1] PASSED [ 42%]
+tests/test_delivery_journal.py::test_plan_recovery_table[backup_done-continue-0-2-0] PASSED [ 47%]
+tests/test_delivery_journal.py::test_plan_recovery_table[overwrite_started-rollback-1-0-1] PASSED [ 52%]
+tests/test_delivery_journal.py::test_plan_recovery_table[overwrite_done-continue-0-0-0] PASSED [ 57%]
+tests/test_delivery_journal.py::test_plan_recovery_table[reverify_started-rollback-1-0-1] PASSED [ 61%]
+tests/test_delivery_journal.py::test_plan_recovery_refuses_continue_while_rolling_back PASSED [ 66%]
+tests/test_delivery_journal.py::test_journal_roundtrip_and_detect_pending PASSED [ 71%]
+tests/test_delivery_journal.py::test_journal_rejects_foreign_data_root PASSED [ 76%]
+tests/test_delivery_journal.py::test_sc014_crash_then_rollback PASSED    [ 80%]
+tests/test_delivery_journal.py::test_sc014_crash_then_continue PASSED    [ 85%]
+tests/test_delivery_journal.py::test_import_refuses_when_journal_present PASSED [ 90%]
+tests/test_delivery_rollback.py::test_sc006_rollback_on_replace_failure PASSED [ 95%]
+tests/test_delivery_rollback.py::test_sc017_enospc_during_staging_rolls_back PASSED [100%]
+
+============================= 21 passed in 37.01s =============================

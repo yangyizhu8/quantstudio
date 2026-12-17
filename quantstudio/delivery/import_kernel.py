@@ -481,8 +481,17 @@ def import_bundle(
     # 磁盘空间（备份前，FR-015）
     bundle_bytes = sum(int(f["bytes"]) for f in manifest_doc.get("files", []))
     same_vol = P.same_volume(root, root)
-    required = P.required_import_bytes(bundle_bytes, same_volume=True,
-                                       backup_bytes=0 if mode == "install" else bundle_bytes)
+    if mode == "install":
+        preexisting_bytes = sum(
+            (root / name).stat().st_size
+            for name in WHITELIST
+            if (root / name).exists()
+        )
+    else:
+        preexisting_bytes = bundle_bytes
+    required = P.required_import_bytes(
+        bundle_bytes, same_volume=same_vol, backup_bytes=preexisting_bytes
+    )
     free = P.disk_free_bytes(root)
     if free < required:
         rep = P.space_report(required, free, root)
@@ -523,9 +532,10 @@ def import_bundle(
     try:
         J.save(journal, root)
 
-        # ⑥ BACKUP（安装模式跳过）
+        # ⑥ BACKUP（安装模式仅在 data_root 完全无 WHITELIST 预存件时跳过）
         backup_info: Dict = {"dir": None, "bytes": 0, "method": "none"}
-        if mode != "install":
+        has_preexisting = any((root / name).exists() for name in WHITELIST)
+        if mode != "install" or has_preexisting:
             _backup(
                 data_root=root, journal=journal, mode=mode,
                 manifest_doc=manifest_doc, progress=progress, warnings=result.warnings,
@@ -538,7 +548,7 @@ def import_bundle(
                 "method": "rename" if P.same_volume(root, backup_dir) else "copy",
             }
         else:
-            # 安装模式：无文件可备份，但仍须把三件登记为"创建"（否则 overwrite 无事可做）
+            # 纯空安装（无任何 WHITELIST 预存件）：不建空备份目录，全部登记为本次创建
             journal.files = [
                 J.JournalFile(
                     target_name=name,

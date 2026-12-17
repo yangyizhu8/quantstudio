@@ -1,0 +1,13 @@
+【辅助诊断件声明】本文件仅作 OI-29 瞬态特征辅助诊断，不替代 eiso-layer2-e2c0fa8c.json，不宣称 net_added=0。
+WORKTREE=D:\miniQMT策略实盘\qs-rfp-m2-006-step3
+COMMIT=e2c0fa8cea27fef73f10183106e047d86ec9e152
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-006-step3\quantstudio\__init__.py
+STATIC_COUPLING_MATCHES(quantstudio.delivery|import_kernel in tests/test_qfq_schema_migration.py)=0
+RUN_1 EXIT=0 SUMMARY= | ============================== 1 passed in 2.98s ==============================
+RUN_2 EXIT=0 SUMMARY= | ============================== 1 passed in 2.78s ==============================
+RUN_3 EXIT=0 SUMMARY= | ============================== 1 passed in 2.81s ==============================
+RUN_4 EXIT=0 SUMMARY= | ============================== 1 passed in 2.62s ==============================
+RUN_5 EXIT=0 SUMMARY= | ============================== 1 passed in 2.97s ==============================
+PASS_COUNT=5/5
+FM_EXPORT_EXISTS=False
+QS_EXPORT_EXISTS=False
