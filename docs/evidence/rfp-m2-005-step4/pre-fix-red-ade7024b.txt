@@ -1,0 +1,352 @@
+BASE_COMMIT=ade7024b9be16a969d4b73211187fe3a4cbb61d7
+COMMIT_A_TEST_SOURCE=494568261e722bbf62652bde821f30535e4029c5
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\quantstudio\__init__.py
+PYTEST_EXIT_CODE=1
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 12 items
+
+tests/test_m2_s4_t3_severity_activation.py::test_t3_01_policy_completeness_and_tier_split FAILED [  8%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_02_c3_1_command_blacklist FAILED [ 16%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_03_c3_2_effective_code_shrinkage FAILED [ 25%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_04_c3_3_public_symbol_or_subcommand_disappeared FAILED [ 33%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_05_c3_4_protected_module_validation_downgrade FAILED [ 41%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_06_incremental_feature_patch_allowed FAILED [ 50%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_07_c1_2_and_c2_1_cross_window_standard_case FAILED [ 58%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_08_p0_two_stage_deduction_and_market_continuous FAILED [ 66%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders FAILED [ 75%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_10_c5_p2_p3_thresholds_and_first_real_event FAILED [ 83%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard FAILED [ 91%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_12_parity_inventory_no_regression PASSED [100%]
+
+================================== FAILURES ===================================
+________________ test_t3_01_policy_completeness_and_tier_split ________________
+
+    def test_t3_01_policy_completeness_and_tier_split():
+        """T3-01: policy 配置完整性与 C1 分档加载。"""
+>       assert POLICY_PATH.is_file(), f"缺少策略配置文件: {POLICY_PATH}"
+E       AssertionError: 缺少策略配置文件: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\config\t3_severity_policy.json
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/config/t3_severity_policy.json').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:74: AssertionError
+______________________ test_t3_02_c3_1_command_blacklist ______________________
+
+    def test_t3_02_c3_1_command_blacklist():
+        """T3-02: C3-1 黑名单回退命令拦截（M4 严守设计 L90，全量拦截 git restore），常规命令放行。"""
+        bad_cmds = [
+            "git reset --hard HEAD",
+            "git reset --soft HEAD~1",
+            "git revert abcdef12",
+            "git checkout -- quantstudio/delivery/import_kernel.py",
+            "git restore docs/README.md",
+            "git restore --staged docs/a.md",
+            "git restore -S docs/a.md",
+            "git clean -fd",
+            "git branch -f main HEAD~1",
+            "git push --force origin main",
+            "git push -f",
+        ]
+        for cmd in bad_cmds:
+>           rc, res = _run_rollback("--command", cmd)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:140: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cwd = None, args = ('--command', 'git reset --hard HEAD')
+@py_assert1 = <bound method Path.is_file of WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py')>
+@py_assert3 = False
+
+    def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
+>       assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
+E       AssertionError: 缺少 C3 检查脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\check_rollback_action.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:32: AssertionError
+__________________ test_t3_03_c3_2_effective_code_shrinkage ___________________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-221/test_t3_03_c3_2_effective_code0')
+
+    def test_t3_03_c3_2_effective_code_shrinkage(tmp_path: Path):
+        """T3-03: C3-2 单文件有效代码异常收缩拦截，纯注释空行清理不误报。"""
+        effective_lines = "\n".join(f"x_{i} = {i} + 1" for i in range(60)) + "\n"
+        comment_lines = "\n".join(f"# comment {i}" if i % 2 == 0 else "" for i in range(70)) + "\n"
+        repo, base_sha = _init_temp_git_repo(
+            tmp_path,
+            {
+                "mod_code.py": "def keep_me():\n    return 1\n" + effective_lines,
+                "mod_comments.py": comment_lines + "def stay():\n    return 2\n",
+            },
+        )
+    
+        # 1) 删除 60 行有效代码，仅加 2 行 -> 命中 C3-2
+        (repo / "mod_code.py").write_bytes(b"def keep_me():\n    return 1\na = 1\nb = 2\n")
+        _git(repo, "add", "mod_code.py")
+        _git(repo, "commit", "-m", "shrink effective code")
+        shrink_sha = _git(repo, "rev-parse", "HEAD")
+    
+>       rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", shrink_sha)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:174: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cwd = None
+args = ('--repo', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-221\\test_t3_03_c3_2_effec...de0\\repo', '--base', '71ed748d066e852e949d4a5457b27bd638f28581', '--head', 'f534c8799024d147d011db88add941f3a6ea7192')
+@py_assert1 = <bound method Path.is_file of WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py')>
+@py_assert3 = False
+
+    def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
+>       assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
+E       AssertionError: 缺少 C3 检查脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\check_rollback_action.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:32: AssertionError
+___________ test_t3_04_c3_3_public_symbol_or_subcommand_disappeared ___________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-221/test_t3_04_c3_3_public_symbol_0')
+
+    def test_t3_04_c3_3_public_symbol_or_subcommand_disappeared(tmp_path: Path):
+        """T3-04: C3-3 非同名公开符号与子命令移除拦截（M3），私有清理与同名签名扩展不误报。"""
+        src = (
+            "def public_api(x):\n"
+            "    return x + 1\n\n"
+            "class FooService:\n"
+            "    pass\n\n"
+            "def _private_helper():\n"
+            "    return 0\n\n"
+            "def build_cli(sub):\n"
+            '    sub.add_parser("deploy")\n'
+        )
+        repo, base_sha = _init_temp_git_repo(tmp_path, {"pkg/api.py": src})
+    
+        # 1) 删除公开符号与 deploy 子命令
+        (repo / "pkg/api.py").write_bytes(b"def _private_helper():\n    return 0\n\ndef build_cli(sub):\n    pass\n")
+        _git(repo, "add", "pkg/api.py")
+        _git(repo, "commit", "-m", "remove public api")
+        bad_sha = _git(repo, "rev-parse", "HEAD")
+    
+>       rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", bad_sha)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:209: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cwd = None
+args = ('--repo', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-221\\test_t3_04_c3_3_publi...l_0\\repo', '--base', 'c177e47e4eda1d57c681e98e0aa2546cfe0bffa1', '--head', '08cffb74fb215004b16a5af1fbc7c4c699b89ee9')
+@py_assert1 = <bound method Path.is_file of WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py')>
+@py_assert3 = False
+
+    def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
+>       assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
+E       AssertionError: 缺少 C3 检查脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\check_rollback_action.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:32: AssertionError
+____________ test_t3_05_c3_4_protected_module_validation_downgrade ____________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-221/test_t3_05_c3_4_protected_modu0')
+
+    def test_t3_05_c3_4_protected_module_validation_downgrade(tmp_path: Path):
+        """T3-05: C3-4 受保护模块校验/仲裁逻辑降级拦截（N1 含直删 raise 与改 return）。"""
+        target_rel = "quantstudio/web/services/ptrade_deploy_svc.py"
+        before = (
+            "def _arbitrate(lock_scope, job):\n"
+            "    if not lock_scope:\n"
+            '        raise ValueError("missing lock")\n'
+            "    return True\n"
+        )
+        repo, base_sha = _init_temp_git_repo(tmp_path, {target_rel: before})
+    
+        # 1) 将 raise 降级为 pass 并注释原 raise
+        after_pass = (
+            "def _arbitrate(lock_scope, job):\n"
+            "    if not lock_scope:\n"
+            "        pass\n"
+            '        # raise ValueError("missing lock")\n'
+            "    return True\n"
+        )
+        (repo / target_rel).write_bytes(after_pass.encode("utf-8"))
+        _git(repo, "add", target_rel)
+        _git(repo, "commit", "-m", "bypass lock validation")
+        bad_sha = _git(repo, "rev-parse", "HEAD")
+>       rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", bad_sha)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:269: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cwd = None
+args = ('--repo', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-221\\test_t3_05_c3_4_prote...du0\\repo', '--base', '53ae7eadd497a38ce6cb6fc21a1b617bbe770350', '--head', '323c4e27903e30e073cbe6cd54d8d818ccf0023d')
+@py_assert1 = <bound method Path.is_file of WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py')>
+@py_assert3 = False
+
+    def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
+>       assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
+E       AssertionError: 缺少 C3 检查脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\check_rollback_action.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:32: AssertionError
+________________ test_t3_06_incremental_feature_patch_allowed _________________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-221/test_t3_06_incremental_feature0')
+
+    def test_t3_06_incremental_feature_patch_allowed(tmp_path: Path):
+        """T3-06: 常规增量补丁与测试追加零误杀放行。"""
+        repo, base_sha = _init_temp_git_repo(
+            tmp_path,
+            {
+                "quantstudio/delivery/verify.py": "def verify_item(x):\n    assert x is not None\n    return True\n",
+                "tests/test_verify.py": "def test_ok():\n    assert True\n",
+            },
+        )
+        (repo / "quantstudio/delivery/verify.py").write_bytes(
+            b"def verify_item(x):\n    assert x is not None\n    return True\n\n"
+            b"def verify_extra(y):\n    if y < 0:\n        raise ValueError('neg')\n    return y\n"
+        )
+        (repo / "tests/test_verify.py").write_bytes(
+            b"def test_ok():\n    assert True\n\n"
+            b"def test_extra_raises():\n    assert 1 + 1 == 2\n"
+        )
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", "incremental guard and test")
+        head_sha = _git(repo, "rev-parse", "HEAD")
+    
+>       rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", head_sha)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:319: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cwd = None
+args = ('--repo', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Administrator\\pytest-221\\test_t3_06_incrementa...re0\\repo', '--base', '1ff326a72b406093c0f0e4b415aec9d753bf0c27', '--head', '9af6f25de471aebd2e97b1bc1c7118542dd54565')
+@py_assert1 = <bound method Path.is_file of WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py')>
+@py_assert3 = False
+
+    def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
+>       assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
+E       AssertionError: 缺少 C3 检查脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\check_rollback_action.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/check_rollback_action.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:32: AssertionError
+_____________ test_t3_07_c1_2_and_c2_1_cross_window_standard_case _____________
+
+    def test_t3_07_c1_2_and_c2_1_cross_window_standard_case():
+        """T3-07: C1-2 (120m 上限回拨) + C2-1 (21:30 P0 240m -> 次工作日 12:30)。"""
+>       tracker = _load_tracker()
+                  ^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:326: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def _load_tracker():
+>       assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
+E       AssertionError: 缺少 SLA 跟踪脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\t3_sla_tracker.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/t3_sla_tracker.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:22: AssertionError
+___________ test_t3_08_p0_two_stage_deduction_and_market_continuous ___________
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-221/test_t3_08_p0_two_stage_deduct0')
+
+    def test_t3_08_p0_two_stage_deduction_and_market_continuous(tmp_path: Path):
+        """T3-08: P0 两段制段 1 扣除（C2 + M2）与盘中连续计费判别性验证（N2）。"""
+>       tracker = _load_tracker()
+                  ^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:386: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def _load_tracker():
+>       assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
+E       AssertionError: 缺少 SLA 跟踪脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\t3_sla_tracker.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/t3_sla_tracker.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:22: AssertionError
+__________ test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders __________
+
+    def test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders():
+        """T3-09: N13 授权挂起三列分离、LONG_SUSPEND 升级、重叠合并与恰满 4h 边界（N2）。"""
+>       tracker = _load_tracker()
+                  ^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:457: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def _load_tracker():
+>       assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
+E       AssertionError: 缺少 SLA 跟踪脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\t3_sla_tracker.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/t3_sla_tracker.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:22: AssertionError
+_____________ test_t3_10_c5_p2_p3_thresholds_and_first_real_event _____________
+
+    def test_t3_10_c5_p2_p3_thresholds_and_first_real_event():
+        """T3-10: C5 P2/P3 补充挂起阈值验证与首条实录 T3-20261216-001 实算。"""
+>       tracker = _load_tracker()
+                  ^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:548: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def _load_tracker():
+>       assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
+E       AssertionError: 缺少 SLA 跟踪脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\t3_sla_tracker.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/t3_sla_tracker.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:22: AssertionError
+________ test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard ________
+
+    def test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard():
+        """T3-11: 激活台账 Schema（含 C3 等待用户授权专列）与占位/禁词扫检。"""
+>       tracker = _load_tracker()
+                  ^^^^^^^^^^^^^^^
+
+tests\test_m2_s4_t3_severity_activation.py:615: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def _load_tracker():
+>       assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
+E       AssertionError: 缺少 SLA 跟踪脚本: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\scripts\t3_sla_tracker.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('D:/miniQMT策略实盘/_rfp-m2-005-006-l1-wt/scripts/t3_sla_tracker.py').is_file
+
+tests\test_m2_s4_t3_severity_activation.py:22: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_01_policy_completeness_and_tier_split
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_02_c3_1_command_blacklist
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_03_c3_2_effective_code_shrinkage
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_04_c3_3_public_symbol_or_subcommand_disappeared
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_05_c3_4_protected_module_validation_downgrade
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_06_incremental_feature_patch_allowed
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_07_c1_2_and_c2_1_cross_window_standard_case
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_08_p0_two_stage_deduction_and_market_continuous
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_10_c5_p2_p3_thresholds_and_first_real_event
+FAILED tests/test_m2_s4_t3_severity_activation.py::test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard
+======================== 11 failed, 1 passed in 3.75s =========================

@@ -1,0 +1,60 @@
+COMMIT=494568261e722bbf62652bde821f30535e4029c5
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-005-step3\quantstudio\__init__.py
+=== 12 M2-S4 TESTS (EXIT=0) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\qs-rfp-m2-005-step3
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 12 items
+
+tests/test_m2_s4_t3_severity_activation.py::test_t3_01_policy_completeness_and_tier_split PASSED [  8%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_02_c3_1_command_blacklist PASSED [ 16%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_03_c3_2_effective_code_shrinkage PASSED [ 25%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_04_c3_3_public_symbol_or_subcommand_disappeared PASSED [ 33%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_05_c3_4_protected_module_validation_downgrade PASSED [ 41%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_06_incremental_feature_patch_allowed PASSED [ 50%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_07_c1_2_and_c2_1_cross_window_standard_case PASSED [ 58%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_08_p0_two_stage_deduction_and_market_continuous PASSED [ 66%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders PASSED [ 75%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_10_c5_p2_p3_thresholds_and_first_real_event PASSED [ 83%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard PASSED [ 91%]
+tests/test_m2_s4_t3_severity_activation.py::test_t3_12_parity_inventory_no_regression PASSED [100%]
+
+============================= 12 passed in 23.52s =============================
+
+=== LEDGER VALIDATION (EXIT=0) ===
+{
+  "ledger": {
+    "ok": true,
+    "headers": [
+      "事件ID",
+      "级别",
+      "关联任务与摘要",
+      "上报→分级确认耗时",
+      "响应耗时",
+      "段1回退耗时(P0)",
+      "修复耗时",
+      "累计挂起时长",
+      "等待用户授权",
+      "SLA 状态"
+    ],
+    "row_count": 1,
+    "rows": [
+      {
+        "事件ID": "T3-20261216-001",
+        "级别": "P2",
+        "关联任务与摘要": "RFP-M2-004` `test_d2_04b` L2 异步落盘采样竞态",
+        "上报→分级确认耗时": "11m`（`15:15:57 → 15:27:00`，`<= 120m`）",
+        "响应耗时": "2m`（`15:50:00 → 15:52:00`，扣挂起）",
+        "段1回退耗时(P0)": "N/A（非 P0）",
+        "修复耗时": "42m`（`15:50:00 → 16:32:16`，扣 `23m` 挂起）",
+        "累计挂起时长": "23m`（`15:27:00 → 15:50:00`）",
+        "等待用户授权": "已结束｜卡点=D-test_d2_04b（裁定1+2）｜基准=15:27:00｜状态=SHORT_WAIT_AUTH（按 P2 补充阈值 240m，未触发升级）｜催办=#0",
+        "SLA 状态": "ON_TIME（已由 scripts/t3_sla_tracker.py 实算复核通过）"
+      }
+    ],
+    "errors": []
+  }
+}
