@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-006",
+  "milestone": "M2-S5",
+  "ruling_ref": "2026-12-17 21:00 用户裁定：M2-S5 Step 4 走选项 A（归因豁免）",
+  "base_main_sha": "ade7024b9be16a969d4b73211187fe3a4cbb61d7",
+  "commit_a_sha": "e2c0fa8cea27fef73f10183106e047d86ec9e152",
+  "immutable_originals": {
+    "eiso_layer2_json": {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-layer2-e2c0fa8c.json",
+      "size_bytes": 11491,
+      "sha256": "FCB06FF4D3C55D0F8B22C8C30F457028A0FDDA32D846D07BD68833D74B6A90FE",
+      "raw_net_added": 1
+    },
+    "eiso_env_eval_json": {
+      "path": "docs/evidence/rfp-m2-006-step4/eiso-env-eval.json",
+      "size_bytes": 1311,
+      "sha256": "4D8AA8F7E0F86689F4B7476D44F0CDA9775DA35CA64F92AA033B18E4DDFCD5AB",
+      "eiso_gate_raw_waived_acceptance": false,
+      "eiso_gate_waived_waived_acceptance": false
+    },
+    "oi29_isolated_diagnostic_txt": {
+      "path": "docs/evidence/rfp-m2-006-step4/oi29-isolated-diagnostic.txt",
+      "size_bytes": 1004,
+      "sha256": "EE60C6DFE9A7305AA86F058616C9C3CCB023C9F227E22E77D24F9E052A4EF036",
+      "diagnostic_pass_count": "5/5"
+    }
+  },
+  "raw_net_added": 1,
+  "code_related_net_added": 0,
+  "excluded_oi_id": "OI-29",
+  "oi_29_status_after_exemption": "OPEN",
+  "excluded_nodeids": [
+    "tests.test_qfq_schema_migration.TestHardCrashRecovery::test_os_exit_after_commit_leaves_pending_and_recovers"
+  ],
+  "attribution_evidence": [
+    "OI-29 已在 OPEN-ITEMS-LEDGER.md 立项为 P2 独立跟踪项（Windows os._exit 尾段 _duckdb DLL_PROCESS_DETACH 静态析构竞态）",
+    "Commit A (e2c0fa8c) 仅包含 3 个文件：quantstudio/delivery/import_kernel.py、tests/test_m2_s5_import_kernel_install_backup.py 与设计文档",
+    "静态耦合检查 tests/test_qfq_schema_migration.py 对 quantstudio.delivery|import_kernel 匹配数为 0",
+    "同隔离分支下对 OI-29 用例连续单跑 5 次结果 5/5 PASS（2.62s-2.98s，见 oi29-isolated-diagnostic.txt）",
+    "OI-29 保持 OPEN 状态，不因本次归因豁免而关单"
+  ],
+  "eiso_gate_if_unrelated_flake_excluded": {
+    "raw_net_added": 1,
+    "code_related_net_added": 0,
+    "env_signature_ok": false,
+    "unwaived_verdict": false,
+    "waived_acceptance": true,
+    "waiver_reason": "按 2026-12-17 21:00 用户裁定选项 A 归因豁免：原始 net_added=1 仅包含已立项 P2 缺陷 OI-29（tests.test_qfq_schema_migration.TestHardCrashRecovery::test_os_exit_after_commit_leaves_pending_and_recovers），经查 Commit A 仅含 3 文件且 tests/test_qfq_schema_migration.py 与 quantstudio.delivery/import_kernel 静态耦合为 0、隔离单跑 5/5 PASS、属 Windows os._exit 尾段竞态，故归因排除后 code_related_net_added=0；OI-29 仍保持 OPEN 不关单；pip_freeze 432 包匹配 OI-19 基准，隔离树 -c core.autocrlf=false 检出且 3 个交付文件及证据均纯 LF 无 BOM，因共享 gitconfig 为 core.autocrlf=true，如实记 env_signature_ok=False / unwaived_verdict=False / waived_acceptance=True。",
+    "baseline_artifact_id": "PIP-FREEZE-20261210-R15.txt",
+    "baseline_norm_sha256": "620247621FA4E6DDA6B4D415C1F86D3826FD2008298E9C4C4A3E37D40F685A8F",
+    "baseline_ledger_ref": "OI-19"
+  }
+}

@@ -1,0 +1,101 @@
+BASE_COMMIT=ade7024b9be16a969d4b73211187fe3a4cbb61d7
+COMMIT_A_TEST_SOURCE=e2c0fa8cea27fef73f10183106e047d86ec9e152
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt\quantstudio\__init__.py
+PYTEST_EXIT_CODE=1
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-005-006-l1-wt
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 6 items
+
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v1_pure_empty_install_keeps_zero_backup PASSED [ 16%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v2_install_with_preexisting_aux_backs_up_and_marks_replaced FAILED [ 33%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v3_install_with_preexisting_aux_rollback_restores_original FAILED [ 50%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v4_update_and_repair_modes_unchanged PASSED [ 66%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v5_dry_run_with_preexisting_makes_no_backup_or_write PASSED [ 83%]
+tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v6_same_volume_inode_collision_and_cross_volume_space_stub FAILED [100%]
+
+================================== FAILURES ===================================
+_____ test_t6_v2_install_with_preexisting_aux_backs_up_and_marks_replaced _____
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-222/test_t6_v2_install_with_preexi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001873594EA10>
+
+    def test_t6_v2_install_with_preexisting_aux_backs_up_and_marks_replaced(tmp_path: Path, monkeypatch):
+        """T6-V2: 安装模式含预存 qfq_aux.db（成功路径）执行备份并标记 replaced/created。"""
+        server, bundle, client = _setup_client_env(tmp_path, monkeypatch, "install")
+        pre_aux = client / "qfq_aux.db"
+        build_aux_db(pre_aux, rows=3)
+        pre_aux.write_bytes(pre_aux.read_bytes() + b"\n--preexisting-aux-tag--")
+        before_sha = M.sha256_path(pre_aux)
+    
+        result = _run_import(client, bundle, server.config_root)
+    
+        assert result.ok is True, result.reasons
+        assert result.mode == "install"
+        assert result.exit_code == Exit.OK
+>       assert result.backup["dir"] is not None
+E       assert None is not None
+
+tests\test_m2_s5_import_kernel_install_backup.py:74: AssertionError
+_____ test_t6_v3_install_with_preexisting_aux_rollback_restores_original ______
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-222/test_t6_v3_install_with_preexi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001873594F150>
+
+    def test_t6_v3_install_with_preexisting_aux_rollback_restores_original(tmp_path: Path, monkeypatch):
+        """T6-V3: 安装模式含预存 qfq_aux.db 在覆盖失败后回滚，逐字节还原原件并清理新建库。"""
+        server, bundle, client = _setup_client_env(tmp_path, monkeypatch, "install")
+        pre_aux = client / "qfq_aux.db"
+        build_aux_db(pre_aux, rows=2)
+        pre_aux.write_bytes(pre_aux.read_bytes() + b"\n--preexisting-aux-rollback-guard--")
+        before_sha = M.sha256_path(pre_aux)
+    
+        def _boom(replaced_count: int) -> None:
+            if replaced_count == 1:
+                raise RuntimeError("injected overwrite failure after first replace")
+    
+        monkeypatch.setattr(I, "_hook_after_replace", _boom)
+    
+        result = _run_import(client, bundle, server.config_root)
+    
+        assert result.ok is False
+        assert result.exit_code == Exit.ROLLED_BACK
+        assert result.rollback_ok is True
+>       assert pre_aux.is_file(), "预存 qfq_aux.db 在回滚后必须被恢复而非删除"
+E       AssertionError: 预存 qfq_aux.db 在回滚后必须被恢复而非删除
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-222/test_t6_v3_install_with_preexi0/server/client/qfq_aux.db').is_file
+
+tests\test_m2_s5_import_kernel_install_backup.py:114: AssertionError
+_____ test_t6_v6_same_volume_inode_collision_and_cross_volume_space_stub ______
+
+tmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-222/test_t6_v6_same_volume_inode_c0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000018735978050>
+
+    def test_t6_v6_same_volume_inode_collision_and_cross_volume_space_stub(tmp_path: Path, monkeypatch):
+        """T6-V6: 安装模式同卷 inode 保留 + REG-J3-07 同秒防撞 + C6 跨卷空间公式桩测。"""
+        # 1) 同卷 inode 保护 + 同秒连续两次带预存件安装防撞
+        server, bundle, client = _setup_client_env(tmp_path / "same_vol", monkeypatch, "install")
+        pre_aux = client / "qfq_aux.db"
+        build_aux_db(pre_aux, rows=2)
+        ino_before = pre_aux.stat().st_ino
+        monkeypatch.setattr(I, "_now", lambda: datetime(2026, 12, 17, 3, 15, 0))
+    
+        res1 = _run_import(client, bundle, server.config_root)
+        assert res1.ok is True, res1.reasons
+>       assert res1.backup["method"] == "rename"
+E       AssertionError: assert 'none' == 'rename'
+E         
+E         - rename
+E         + none
+
+tests\test_m2_s5_import_kernel_install_backup.py:169: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v2_install_with_preexisting_aux_backs_up_and_marks_replaced
+FAILED tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v3_install_with_preexisting_aux_rollback_restores_original
+FAILED tests/test_m2_s5_import_kernel_install_backup.py::test_t6_v6_same_volume_inode_collision_and_cross_volume_space_stub
+========================= 3 failed, 3 passed in 7.28s =========================
