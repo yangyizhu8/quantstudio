@@ -1,0 +1,1947 @@
+diff --git a/config/t3_severity_policy.json b/config/t3_severity_policy.json
+new file mode 100644
+index 00000000..d8c26235
+--- /dev/null
++++ b/config/t3_severity_policy.json
+@@ -0,0 +1,74 @@
++{
++  "version": "T3-v1.0",
++  "status": "ACTIVE",
++  "adopted_scheme": "B",
++  "clock_start_rule": "C1-2",
++  "clock_window_rule": "C2-1",
++  "levels": {
++    "P0": {
++      "response_minutes": 15,
++      "fix_hours": 4,
++      "stage1_rollback_target_minutes": 30,
++      "auth_short_wait_minutes": 30,
++      "three_end_backfill_hours": 12
++    },
++    "P1": {
++      "response_minutes": 60,
++      "fix_hours": 12,
++      "auth_short_wait_minutes": 240,
++      "three_end_backfill_hours": 24
++    },
++    "P2": {
++      "response_minutes": 240,
++      "fix_hours": 72,
++      "auth_short_wait_minutes": 240,
++      "three_end_backfill_hours": {
++        "tier_a_state_machine": 72,
++        "tier_bc_display_other": 168
++      }
++    },
++    "P3": {
++      "response_minutes": 1440,
++      "fix_hours": 168,
++      "auth_short_wait_minutes": 1440,
++      "three_end_backfill_hours": 336
++    }
++  },
++  "c1_2_confirm_limit_minutes": 120,
++  "c2_1_workday_window": {
++    "start": "09:00",
++    "end": "22:00"
++  },
++  "p0_continuous_market_window": {
++    "start": "09:15",
++    "end": "15:15"
++  },
++  "n13_reminder_interval_minutes": 240,
++  "forbidden_vague_words": [
++    "\u5c3d\u5feb",
++    "\u53ca\u65f6",
++    "\u9002\u5f53",
++    "\u89c6\u60c5\u51b5",
++    "\u57fa\u672c\u5b8c\u6210",
++    "\u5927\u81f4",
++    "\u4f18\u5316\u4e00\u4e0b",
++    "\u5dee\u4e0d\u591a"
++  ],
++  "forbidden_active_placeholders": [
++    "N/A\uff08\u673a\u5236\u672a\u751f\u6548",
++    "\u673a\u5236\u672a\u751f\u6548"
++  ],
++  "forbidden_bare_zero_columns": [
++    "\u54cd\u5e94\u8017\u65f6",
++    "\u4fee\u590d\u8017\u65f6"
++  ],
++  "c3_protected_modules": [
++    "quantstudio/web/services/export_svc.py",
++    "quantstudio/web/services/ptrade_convert_svc.py",
++    "quantstudio/web/services/ptrade_deploy_svc.py",
++    "quantstudio/web/services/qmt_svc.py",
++    "quantstudio/core/artifact_manifest.py",
++    "quantstudio/core/lock_scope.py",
++    "quantstudio/delivery/import_kernel.py"
++  ]
++}
+diff --git a/docs/m2-s4-t3-severity-activation-design.md b/docs/m2-s4-t3-severity-activation-design.md
+new file mode 100644
+index 00000000..f1f9ecda
+--- /dev/null
++++ b/docs/m2-s4-t3-severity-activation-design.md
+@@ -0,0 +1,158 @@
++# `RFP-M2-005`（`M2-S4` / `OI-06` / `T3`）：修复分级与响应机制（`T3 v1`）正式激活与可机检落地技术方案
++
++| 属性 | 值 |
++|---|---|
++| 文档版本 | `v1.2`（响应 `2026-12-17 09:20` Step ③ 复核结论，闭合必改 `M1–M4`、补充 `N1–N2` 与遗留 `R1–R2`） |
++| 提案编号 | `RFP-M2-005`（对应 `spec.md v1.0 ACTIVE §7.5 / §8 M2`、台账 `OI-06`、移交任务 `T3`） |
++| 流程阶段 | **Step ③ 隔离 LF 复验修订版 `v1.2`（Step ② 已通过，复验通过后进 Commit A / Step ④）** |
++| 上位基线 | [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `v1.0 ACTIVE`、`T3-FIX-SEVERITY-AND-RESPONSE-MECHANISM-20261209.md`、用户批复 `D2`（方案 B + `C1-2` + `C2-1` + P0 两段制 + `N13`） |
++| 主仓基点 | `ade7024b9be16a969d4b73211187fe3a4cbb61d7`（`RFP-M2-004` Step ⑤ 批 A 合入后本地 `main`） |
++| 归属与日期 | 节点 24（Web 页面和三端一致专属会话） / `2026-12-17`（北京时间） |
++
++> **铁律 20 保温态强制声明（必须保留）**：本方案及后续 `M2-S4` 实施范围**仅限 Python 侧治理配置、合规检查脚本、激活台账与对应测试**，不含任何 `.rs` 文件或 Python↔Rust 语义对齐工作。项目铁律 20 当前处于保温状态（仅部分落地），**`M2-S4` 不承担铁律 20 落地义务，任何后续报告亦严禁宣称已满足铁律 20**。
++>
++> **禁词约束〔禁词定义〕**：除本行外，全文严禁出现「尽快」「及时」「适当」「视情况」「基本完成」「大致」「优化一下」「差不多」八个模糊词，所有响应与修复时限均采用具体分钟或小时数值。〔禁词定义〕
++
++---
++
++## 修订记录（`v1.0 → v1.1`）
++
++| 审核条件 | 审核指摘摘要 | `v1.1` 闭合落点 |
++|---|---|---|
++| **`C1`** | `P2` `three_end_backfill` 只取 A 档 `72h`，而 `T3 §4.2` 为 A 档 `<= 72h` / B·C 档 `<= 168h` | `§3.2` 拆分为 `{"tier_a_state_machine": 72, "tier_bc_display_other": 168}` 显式分档 |
++| **`C2`** | P0 段 1 止血回退 `30m` 不计入 `4h` 修复额度未写入 `tracker` 口径 | `§3.4` 补齐 `stage1_rollback` 与 `stage2_started_at` 字段定义及扣除规则（另增 `T3-08` 单测覆盖） |
++| **`C3`** | `N13 ②`「等待用户授权」专列未列入新台账表头 Schema | `§3.5` 明确给出含 `等待用户授权` 专列的完整新台账表头与示例行（既有历史台账保持不改） |
++| **`C4`** | `§3.5`「均经 `scripts/t3_sla_tracker.py` 实算校验通过」与脚本尚未存在矛盾 | `§3.5` 改为 Step ① 基于实录时间戳的手工预估，明确**待 Step ③ 落地 `scripts/t3_sla_tracker.py` 后实算复核方正式入账** |
++| **`C5`** | `12` 例无逐例编号；`T3-20261216-001`（P2）标 `SHORT_WAIT_AUTH` 而 `T3` 原文未定 P2/P3 短期阈值 | `§3.2`/`§3.4`/`§3.5` 为 P2/P3 补充显式默认挂起阈值（P2 `240m` / P3 `1440m`）并标注属原文空白补充；新增 `§3.6` 逐例规格表 `T3-01`–`T3-12` |
++
++### 修订记录（`v1.1 → v1.2`，响应 `2026-12-17 09:20` Step ③ 复核）
++
++| 复核项 | 指摘摘要 | `v1.2` 闭合落点 |
++|---|---|---|
++| **`M1`** | `t3_sla_tracker.py` `//60` 截断导致 `120m59s` 未回拨 | `C1-2` 及全部 SLA 门槛改为按精确秒比较（`triage_delay_seconds > 120 * 60`） |
++| **`M2`** | 存在 `stage1_rollback` 但缺 `stage2_started_at` 时 `fix_start` 回落 `clock_start` 把段 1 计入 240m | `§3.4` 明确：缺 `stage2_started_at` 时强制自 `stage1_rollback.completed_at` 起算；若显式给出且早于 `completed_at` 则抛 `ValueError` |
++| **`M3`** | `C3-3` 数量抵消导致「删公开 `foo`、增 `bar`」漏判 | 取消数量抵消，改为非同名公开函数/公开类/子命令移除即命中 `C3-3`（需人工裁定） |
++| **`M4`** | `C3-1` 对 `git restore --staged/-S` 豁免偏离 `§3.3 L90` 与 `T3 §2.2` | 删除豁免，全部 `git restore` 一律命中 `C3-1` |
++| **`N1`** | `C3-4` 仅认 `pass`/注释，直删 `raise` 或改 `return` 会漏 | `§3.3` 与实现同步扩展：在受保护模块移除校验行且净校验减少（`len(added_checks) < len(removed_checks)`）必拦 |
++| **`N2`** | `_generate_reminders` 未合并重叠 waits、恰满 4h 边界未定、`p0_continuous_market_window` 未进入计费判定 | 归并重叠 `auth_waits` 再生成提醒；明确恰满 4h 含端点（`cursor <= res`）；`level == "P0"` 盘中 `[09:15, 15:15]` 在工作日优先于工作窗按连续分钟计费 |
++| **`R1`** | `§四` 仍写「待 Step ② 审核通过后」 | 更新为「Step ② 已通过，已完成隔离 LF 实施，复验通过后进 Commit A / Step ④」 |
++| **`R2`** | `0m` / `0 分钟` 占位判据误杀真实零挂起 | `§3.2`/`§3.6` 与 `policy`/`validate_ledger_row` 收紧为：全列禁「未生效」占位，仅对执行列（`响应耗时`/`修复耗时`）拦截无实测时间戳佐证的裸 `0m`/`0 分钟`；真实无等待记录 `0m`/`0 分钟` 放行 |
++
++---
++
++## 一、铁律 18 纯增益判型与铁律 21/22 知识反哺检索留痕（`R1`）
++
++### 1.1 铁律 18 判型与前置三审计
++
++- **前置三审计**：
++  1. 是否影响既有业务功能：否（仅新增独立配置、机检脚本、SLA 计算器、激活台账与专项单测，零修改运行期策略/引擎/Web/CLI/GUI 生产逻辑）；
++  2. 是否影响回测性能：否（治理工具不进入回测主循环或数据采集路径）；
++  3. 是否影响回测精度：否（零触及撮合、行情、因子或复权口径）。
++- **判型结论**：**治理机制规范落地（纯审计增益）**。
++
++### 1.2 知识反哺检索留痕（`R1`）
++
++- `知识反哺：[命中] 01-六步流水线 / 03-写前快照 / 14-主仓同步trading（knowledge/iron-rules/，2026-12-17）—— 保持 Step ①→⑥ 独立审核门、禁止 reset --hard / stash create、合入主仓后触发交易仓同步门`
++- `知识反哺：[命中] OPS-2026-0002（knowledge/ops/OPS-2026-0002.md，2026-12-17）—— 紧急修复仍须保留阶段④/⑤审批与事后审计留痕，不得借时限压力绕开审核门`
++- `知识反哺：[命中] T3-FIX-SEVERITY-AND-RESPONSE-MECHANISM-20261209.md（r23-handover-three-end，2026-12-09）—— 复用已获 D2 批准的方案 B、C1-2、C2-1、P0 两段制、C3 四判据与 N13 三条款，及 Windows -c core.autocrlf=false 演练坑点`
++
++---
++
++## 二、现状分析与激活缺口（基于主仓 `ade7024b` 实测）
++
++1. **前置规范已获批，但主仓可机检载体尚未落地**：
++   - `T3-FIX-SEVERITY-AND-RESPONSE-MECHANISM-20261209.md` 已随用户 `D2` 裁定批准（方案 B + `C1-2` + `C2-1` + P0 两段制 + `N13` 三条款），但目前仅存于候选移交证据目录 `docs/evidence/web-agent/n23-review-fix-20261125/handover/`；
++   - 现场实测主仓 `Test-Path scripts\check_rollback_action.py` 返回 **`False`**（原设计中的 C3 四判据机检脚本尚未合入主仓 `scripts/`）；
++   - `config/` 中尚无机器可读的 `T3` 策略配置与 SLA 计时实现，无法对 `C1-2`（120 分钟确认上限）、`C2-1`（分段工作时段跨窗累计）、`N13`（每 4 小时 `AUTH_REMINDER #k` 与三列独立统计）做自动核算。
++2. **`ROUND-AUDIT-TEMPLATE-AND-LOG.md` 仍带「机制未生效」占位**：
++   - 移交审计表 `R01–R27` 中，耗时三列（`响应耗时` / `修复耗时` / `累计挂起时长`）仍标注 `N/A（机制未生效，待 D2）`；
++   - 按 `未完成与独立登记清单.md` 表 1 `OI-06` 验收标准：`T3 v1` 须于 `M2` 正式激活生效，并在台账落地**首条真实分级事件的实测三列耗时留痕**（不改写历史 `R01–R27` 行，新建激活后事件台账）。
++
++---
++
++## 三、最小完整落地设计（`5` 个纯新增文件，零修改既有代码）
++
++### 3.1 写域文件清单
++
++| 序号 | 目标路径 | 变更类型 | 核心职责 |
++|---|---|---|---|
++| 1 | `config/t3_severity_policy.json` | 新增（SSOT 配置） | 固化方案 B 数值表、`C1-2`/`C2-1` 时钟参数、`N13` 挂起阈值与提醒间隔、C3 黑名单及受保护模块列表 |
++| 2 | `scripts/check_rollback_action.py` | 新增（C3 机检脚本） | 实现 `T3 §2.2` 四条 100% 可机检「回退类动作」判据，支持命令检查与 `git diff` 范围检查 |
++| 3 | `scripts/t3_sla_tracker.py` | 新增（SLA 计算与占位检测） | 实现 `C1-2` 起算、`C2-1` 分段累计（`09:00–22:00` 与 P0 盘中连续窗）、`N13` 挂起提醒生成及禁词/占位扫检 |
++| 4 | `docs/t3-severity-activation-ledger.md` | 新增（激活台账） | 正式宣告 `T3 v1` 生效（`ACTIVE`），登记首条具备真实时间戳的 P2 级实测事件三列耗时 |
++| 5 | `tests/test_m2_s4_t3_severity_activation.py` | 新增（专项单测） | 覆盖 C3 四判据必拦、增量放行、跨窗计算样例、120 分钟上限、盘中连续窗、挂起三列与禁词/占位检查（`12` 例） |
++
++### 3.2 `config/t3_severity_policy.json` 规范字段
++
++- `version`: `"T3-v1.0"`；`status`: `"ACTIVE"`；`adopted_scheme`: `"B"`；`clock_start_rule`: `"C1-2"`；`clock_window_rule`: `"C2-1"`；
++- `levels`（方案 B 精确数值）：
++  - `P0`: `response_minutes: 15`, `fix_hours: 4`, `stage1_rollback_target_minutes: 30`, `auth_short_wait_minutes: 30`, `three_end_backfill_hours: 12`
++  - `P1`: `response_minutes: 60`, `fix_hours: 12`, `auth_short_wait_minutes: 240`, `three_end_backfill_hours: 24`
++  - `P2`: `response_minutes: 240`, `fix_hours: 72`, `auth_short_wait_minutes: 240`（`C5` 补充默认口径：沿用 P2 响应窗口；`T3 §3 ④` 原文仅定 P0 `30m`/P1 `4h`）, `three_end_backfill_hours: {"tier_a_state_machine": 72, "tier_bc_display_other": 168}`（`C1` 显式分档，对齐 `T3 §4.2`：A 档状态机/副作用 `<= 72h`，B/C 档单端差异写入台账 `<= 168h`）
++  - `P3`: `response_minutes: 1440`, `fix_hours: 168`, `auth_short_wait_minutes: 1440`（`C5` 补充默认口径：沿用 P3 响应窗口）, `three_end_backfill_hours: 336`
++- `c1_2_confirm_limit_minutes`: `120`；
++- `c2_1_workday_window`: `start: "09:00"`, `end: "22:00"`；`p0_continuous_market_window`: `start: "09:15"`, `end: "15:15"`；
++- `n13_reminder_interval_minutes`: `240`（注：仅对已登记具备短期/长期挂起门槛的级别生效；P0 `30m`、P1 `240m` 依 `T3 §3 ④`，P2 `240m` / P3 `1440m` 依本配置补充默认门槛）；
++- `forbidden_vague_words`: 8 个模糊词清单（机检排除含 `〔禁词定义〕` 的定义行）；`forbidden_active_placeholders`: `["N/A（机制未生效", "机制未生效"]`（全列禁用）；`forbidden_bare_zero_columns`: `["响应耗时", "修复耗时"]`（仅对执行耗时列拦截无时间戳佐证的裸 `0m`/`0 分钟`；`累计挂起时长` 在无授权等待时允许真实 `0m`/`0 分钟`，若同行 `等待用户授权` 含有效等待态却填 `0m`/`0 分钟` 则判矛盾拒绝，闭合 `R2`）；
++- `c3_protected_modules`: `["quantstudio/web/services/export_svc.py", "quantstudio/web/services/ptrade_convert_svc.py", "quantstudio/web/services/ptrade_deploy_svc.py", "quantstudio/web/services/qmt_svc.py", "quantstudio/core/artifact_manifest.py", "quantstudio/core/lock_scope.py", "quantstudio/delivery/import_kernel.py"]`（与 `T3 §2.2` 对齐）。
++
++### 3.3 `scripts/check_rollback_action.py` 机检设计（纯标准库，zero third-party）
++
++严格落实 `T3 §2.2` 四判据，返回码约定：**`exit 0` = 非回退类动作，`exit 2` = 命中回退类动作，`exit 1` = 输入/参数错误**：
++
++1. **判据 ①（历史重写 / 指针回拨）**：检查 `--command "<cmd>"`（支持多条）；命中 `git reset`（含 `--soft`/`--mixed`/`--hard`）、`git revert`、`git checkout --`、`git restore`、`git clean`、`git branch -f`、`git push --force` / `-f` 时立即标记 `C3-1`；
++2. **判据 ②（单文件有效代码异常收缩）**：针对 `--repo <path> --base <sha> --head <sha>`（或直接传入 `--diff-text`），调用 `git -c core.autocrlf=false diff -w -M90% -U0 <base> <head>`；逐个已追踪变更文件剥离差异头与纯注释行（Python 匹配 `^\s*#`）及空行，若满足 `deleted >= 50 and deleted > added * 2` 则标记 `C3-2`；
++3. **判据 ③（核心公开符号 / 接口移除）**：在同份 diff 中抽取 `-def <name>` / `-class <name>` 与 `add_parser("<subcmd>")`，排除以下划线 `_` 开头的私有符号；**取消跨符号数量抵消，只要任意非同名公开函数、公开类或子命令在同文件新增侧未以同名保留（含删 `foo` 增 `bar` 或公开改名），即标记 `C3-3`**（闭合 `M3`）；
++4. **判据 ④（受保护模块校验/仲裁逻辑降级）**：对属于 `c3_protected_modules`（或 `ptrade_*`/`qmt_svc`/`export_svc`/`artifact_manifest` 前缀）的文件，检测 diff 中是否移除有效（非注释）`raise` / `assert` / `_arbitrate` / `check_transition` 校验语句，且出现以下任一形态即标记 `C3-4`（闭合 `N1`）：① 替换为新增裸 `pass` 或 `#` 注释校验行；② `len(added_checks) < len(removed_checks)`（净校验减少，覆盖直删 `raise` 与改写为 `return True`/`return None` 等绕过，同时放行等价替换为更严格校验的升级修改）；
++5. 支持 `--json` 输出结构化报告（`matched_rules`、`hits`、`exit_code`）。
++
++### 3.4 `scripts/t3_sla_tracker.py` 时限与挂起跟踪设计
++
++1. **起算点（`C1-2`，`M1` 按精确秒判定）**：读取事件 `reported_at` 与 `triaged_at`（均要求显式 ISO 8601 带 `+08:00` 时区）；按精确秒差 `triage_delay_seconds = (triaged_at - reported_at).total_seconds()` 与 `120 * 60`（`7200` 秒）比较：若 `<= 7200` 秒则以 `triaged_at` 为 SLA 起算基准，若 `> 7200` 秒（如 `120m59s = 7259s`）则强制回拨至 `reported_at` 并标记 `c1_2_fallback_to_reported = true`（`response`/`fix`/`stage1` 预算均同步按秒比较）；
++2. **分段工作时段累计（`C2-1`）与 P0 两段制扣除（`C2`/`M2`/`N2`）**：实现边界切片积分器，支持工作日判定（默认周一至周五，支持显式 `holidays`/`workdays` 覆盖列表供确定性测试）；
++   - 非紧急非盘中：仅积分工作日 `c2_1_workday_window`（`09:00–22:00`）且**扣除挂起区间**；
++   - `P0` 交易时段特例（`p0_continuous_market_window` = `09:15–15:15` 工作日）及 `urgent_window=true`：在 `_segment_effective_seconds` 中，`level == "P0"` 于工作日 `09:15–15:15` 优先于 `c2_1_workday_window` 直接按连续分钟计费（并输出 `in_p0_market_window` 与 `market_window_minutes`），对 `P1–P3` 仍严格受 `c2_1_workday_window` 约束；`urgent_window=true` 时夜间亦按连续自然分钟积分，非紧急夜间进兜底挂起并于次工作日恢复；
++   - **P0 两段制（段 1 止血回退 vs 段 2 向前修复，`C2` + `M2`）**：事件支持可选字段 `stage1_rollback: {"started_at", "completed_at", "auth_waits": [...]}` 与 `stage2_started_at`。按 `T3 §3.1` 规则：① 单独输出 `stage1_rollback_minutes`（扣除段 1 `auth_waits`，对照 `stage1_rollback_target_minutes = 30m`）；② **段 1 回退及其授权等待耗时严禁计入 P0 `4` 小时（`240m`）向前修复额度**；③ 当存在 `stage2_started_at` 时校验不早于 `stage1_rollback.completed_at` 并自 `stage2_started_at` 起算；**当存在 `stage1_rollback` 而未传 `stage2_started_at` 时，强制自 `stage1_rollback.completed_at` 起算（`M2`），严禁回落 `clock_start` 致段 1 计入 `240m`**；
++   - 精确验证 `T3 §3.2` 标准算例：P0 方案 B（`4h = 240m`）于工作日 `21:30` 起算 → `21:30–22:00` 消耗 `30m`，次工作日 `09:00 + 210m = 12:30` 为精确 `fix_deadline`；
++3. **`N13` 授权挂起与 4 小时提醒计算（含 `C5` 与 `N2` 口径）**：
++   - 支持 `auth_waits: [{requested_at, resolved_at, label}]` 列表；先经 `_merge_intervals` 归并重叠区间再合计 **`suspended_minutes`** 并生成提醒（防止重叠区间重复提醒）；
++   - 对照短期挂起阈值 `levels[level].auth_short_wait_minutes`（P0 `30m`、P1 `240m` 源自 `T3 §3 ④`；P2 `240m`、P3 `1440m` 为本方案 `C5` 补充默认口径）判断是否升级 `LONG_SUSPEND_AWAITING_AUTH`；按 `n13_reminder_interval_minutes = 240` 生成 `AUTH_REMINDER #k @ YYYY-MM-DD HH:MM`，**恰满整倍数端点口径定为含端点 `cursor <= res`（即挂起恰满 `240m` 触发 `#1`，`239m` 为 `0` 条）**；
++4. **独立输出多列与校验器**：输出 **`response_minutes`**（排除挂起）、**`fix_minutes`**（排除挂起与 P0 段 1）、**`suspended_minutes`**、**`stage1_rollback_minutes`**（仅 P0 涉段 1 时非空，否则 `None`）及 `sla_status`（`ON_TIME` / `SLA_OVERDUE` / `SUSPENDED`），并提供 `validate_ledger_row` 检查激活后台账行含必需列、零禁词、零未生效占位符。
++
++### 3.5 `docs/t3-severity-activation-ledger.md` Schema 与首条真实事件留痕（`C3`/`C4`/`C5`）
++
++- 在不改写既有历史台账（`ROUND-AUDIT-TEMPLATE-AND-LOG.md` `R01–R27` 保持原样追溯）的前提下，新建 `docs/t3-severity-activation-ledger.md` 作为 `T3 v1` 激活后的正式分级事件台账；
++- **强制表头 Schema（对齐 `N13 ②`、`N13 ③` 与 `C3`）**：
++
++| `事件ID` | `级别` | `关联任务与摘要` | `上报→分级确认耗时` | `响应耗时` | `段1回退耗时(P0)` | `修复耗时` | `累计挂起时长` | `等待用户授权` | `SLA 状态` |
++|---|---|---|---|---|---|---|---|---|---|
++| `T3-20261216-001` | `P2` | `RFP-M2-004` `test_d2_04b` L2 异步落盘采样竞态 | `11m`（`15:15:57 → 15:27:00`，`< 120m`） | `2m`（`15:50:00 → 15:52:00`，扣挂起） | `N/A（非 P0）` | `42m`（扣 `23m` 挂起） | `23m`（`15:27:00 → 15:50:00`） | `已结束｜卡点=D-test_d2_04b（裁定1+2）｜基准=15:27:00｜状态=SHORT_WAIT_AUTH（按 P2 补充阈值 240m，未触发升级）｜催办=#0` | `ON_TIME`（待 Step ③ `t3_sla_tracker.py` 实算复核） |
++
++- **Step ① 预估口径与复核约束（`C4`）**：上述耗时与挂起读数系基于 `2026-12-16` 会话实录时间戳的手工预估口径，**当前 `scripts/t3_sla_tracker.py` 尚未实现，须待 Step ③ 脚本落地后执行实算复核通过，方可将「待实算复核」替换为实测通过状态并正式入账**。
++
++### 3.6 专项测试逐例清单（`tests/test_m2_s4_t3_severity_activation.py`，`12` 例 `T3-01`–`T3-12`，闭合 `C5`）
++
++| 用例编号 | 测试主题 | 修前基点预期 | 独立验证硬断言 |
++|---|---|---|---|
++| **`T3-01`** | `policy` 配置完整性与 `C1` 分档加载 | **修前必红**（`config/t3_severity_policy.json` 不存在） | 校验 `P0`–`P3` 全部数值、`P2 three_end_backfill_hours` 含 `tier_a_state_machine=72` 与 `tier_bc_display_other=168`、`P2/P3 auth_short_wait_minutes` 为 `240`/`1440`、`c1_2=120`、`n13=240` |
++| **`T3-02`** | `C3-1` 黑名单回退命令拦截（`M4`） | **修前必红**（`check_rollback_action.py` 不存在） | 传入 `git reset --hard HEAD`、`git checkout -- a.py`、`git restore a.py`、`git restore --staged a.py`、`git push --force` 等均返回 `exit 2` 且 `matched_rules` 含 `"C3-1"` |
++| **`T3-03`** | `C3-2` 单文件有效代码异常收缩拦截 | **修前必红**（同上） | 临时 git 仓构造有效代码 `deleted >= 50 and deleted > added * 2` 的 diff 返回 `exit 2`（`"C3-2"`）；纯注释/空行删除超 50 行不误报，返回 `exit 0` |
++| **`T3-04`** | `C3-3` 非同名公开符号与子命令移除拦截（`M3`） | **修前必红**（同上） | 删去公开 `def public_api` / `class Foo` / `add_parser("deploy")`，以及「删公开 `foo`、增无关 `bar`」均返回 `exit 2`（`"C3-3"`）；私有 `_helper` 删除或同名扩展签名保留不误报 |
++| **`T3-05`** | `C3-4` 受保护模块校验/仲裁逻辑降级拦截（`N1`） | **修前必红**（同上） | 在 `ptrade_deploy_svc.py` 等受保护路径将 `raise`/`_arbitrate` 删改为裸 `pass`、注释、直接删除或改 `return` 均返回 `exit 2`（`"C3-4"`）；等价替换为更强校验放行 |
++| **`T3-06`** | 常规增量补丁与测试追加零误杀放行 | **修前必红**（同上） | 正常新增函数/断言/文档的真实 diff 返回 `exit 0`、`matched_rules == []` |
++| **`T3-07`** | `C1-2` 秒级回拨（`M1`）+ `C2-1` 跨窗标准算例（`21:30 → 次日 12:30`） | **修前必红**（`t3_sla_tracker.py` 不存在） | 验证 `T3 §3.2` 工作日 `21:30` P0 段 2（`240m`）输出 `fix_deadline == 次日 12:30`；确认延迟 `120m59s`（`7259s > 7200s`）必回拨、`120m00s` 不回拨 |
++| **`T3-08`** | P0 两段制段 1 扣除（`C2` + `M2`）与盘中连续计时（`N2`） | **修前必红**（同上） | 构造 `stage1_rollback`（`25m` + 段 1 挂起 `15m`），验证无论传入或省略 `stage2_started_at`，`fix_minutes == 220` 均不扣减段 2 额度；验证窄工作窗 `13:00–22:00` 下 `09:15` 起算 `P0` 与 `P1` 盘中计费判别性差异 |
++| **`T3-09`** | `N13` 重叠挂起合并、恰满 `4h`（`N2`）与三列分离 | **修前必红**（同上） | 构造 P0 `45m`、P1 `300m`、重叠挂起合并及恰满 `240m` 触发 `#1` / `239m` 零触发，验证 `LONG_SUSPEND_AWAITING_AUTH` 与三列独立计数 |
++| **`T3-10`** | `C5` P2/P3 补充挂起阈值验证与首条实录 `T3-20261216-001` 实算 | **修前必红**（同上） | 用 `t3_sla_tracker.py` 实算 `T3-20261216-001` 输入时间戳，断言输出 `triage_delay=11m`、`response=2m`、`fix=42m`、`suspended=23m`、`wait_state=SHORT_WAIT_AUTH`、`sla_status=ON_TIME`；验证 P2 挂起 `250m > 240m` 时升至 `LONG_SUSPEND_AWAITING_AUTH` |
++| **`T3-11`** | 激活台账 Schema（含 `C3`「等待用户授权」专列）与 `R2` 占位/禁词扫检 | **修前必红**（台账与校验器均不存在） | 校验 `docs/t3-severity-activation-ledger.md` 必含 10 列表头且对齐；真实零挂起行（`累计挂起时长="0m"`、`等待用户授权="无"`）放行；执行列裸 `0m`、矛盾零挂起、`N/A（机制未生效` 与模糊禁词必拒 |
++| **`T3-12`** | 激活后对既有 `check_three_end_parity_inventory.py` 零退化门 | 需维持 `144/144` 不降 | 在交付集存在下运行三端静态抽取清单校验，验证 `all_passed=true`、`uncovered_count=0` |
++
++---
++
++## 四、明确不做清单与回退方案
++
++- **明确不做**：
++  1. 不修改 `ROUND-AUDIT-TEMPLATE-AND-LOG.md` 与 `OPEN-ITEMS-LEDGER.md`（保留候选交接历史原件，激活台账独立落于主仓 `docs/t3-severity-activation-ledger.md`）；
++  2. 不修改任何 `quantstudio/` 生产源码、`pyproject.toml`、`scripts/check-staged-scope.py` 或既有用例断言；
++  3. Step ② 审核已通过（`2026-12-17 01:40` 放行），本轮 `v1.2` 已在隔离 LF worktree（`qs-rfp-m2-005-step3`）完成上述 5 项纯新增落盘与 `12` 例 / `144/144` / 台账复验，待审核席复验通过后执行 `Commit A` 并进入 Step ④ 双层 `E_iso`（`net_added == 0`）。
++- **回退方案**：`5` 个目标文件均为纯新增，一旦发现异常可按精确路径定向 `git revert <commit>` 100% 无损恢复，绝不使用 `git reset --hard` / `git clean` / `git checkout --`。
+diff --git a/docs/t3-severity-activation-ledger.md b/docs/t3-severity-activation-ledger.md
+new file mode 100644
+index 00000000..8800f525
+--- /dev/null
++++ b/docs/t3-severity-activation-ledger.md
+@@ -0,0 +1,17 @@
++# `T3 v1` 修复分级激活台账（`docs/t3-severity-activation-ledger.md`）
++
++| 属性 | 值 |
++|---|---|
++| 机制版本与状态 | `T3-v1.0` / **`ACTIVE`**（依据 `D2` 裁定：方案 `B` + `C1-2` + `C2-1` + `P0` 两段制 + `N13` 三条款） |
++| 策略 SSOT | [`config/t3_severity_policy.json`](file:///D:/miniQMT策略实盘/QuantStudio/config/t3_severity_policy.json) |
++| 机检与计算器 | [`scripts/check_rollback_action.py`](file:///D:/miniQMT策略实盘/QuantStudio/scripts/check_rollback_action.py) 、[`scripts/t3_sla_tracker.py`](file:///D:/miniQMT策略实盘/QuantStudio/scripts/t3_sla_tracker.py) |
++| 历史台账关系 | 不改写候选移交仓 [`ROUND-AUDIT-TEMPLATE-AND-LOG.md`](file:///D:/miniQMT策略实盘/qs-r23-20261208-002201/docs/evidence/web-agent/n23-review-fix-20261125/handover/ROUND-AUDIT-TEMPLATE-AND-LOG.md) `R01–R27` 历史行，保留原样追溯；激活后所有分级事件自本台账独立起账 |
++| 禁词约束〔禁词定义〕 | 除本行外，全文严禁出现「尽快」「及时」「适当」「视情况」「基本完成」「大致」「优化一下」「差不多」八个模糊词，及 `N/A（机制未生效` 占位符或执行列无时间戳佐证的裸 `0m` / `0 分钟`。〔禁词定义〕 |
++
++---
++
++## 激活事件明细表（`C3` 含「等待用户授权」专列、`C4` 实算复核闭环）
++
++| 事件ID | 级别 | 关联任务与摘要 | 上报→分级确认耗时 | 响应耗时 | 段1回退耗时(P0) | 修复耗时 | 累计挂起时长 | 等待用户授权 | SLA 状态 |
++|---|---|---|---|---|---|---|---|---|---|
++| `T3-20261216-001` | `P2` | `RFP-M2-004` `test_d2_04b` L2 异步落盘采样竞态 | `11m`（`15:15:57 → 15:27:00`，`<= 120m`） | `2m`（`15:50:00 → 15:52:00`，扣挂起） | `N/A（非 P0）` | `42m`（`15:50:00 → 16:32:16`，扣 `23m` 挂起） | `23m`（`15:27:00 → 15:50:00`） | `已结束｜卡点=D-test_d2_04b（裁定1+2）｜基准=15:27:00｜状态=SHORT_WAIT_AUTH（按 P2 补充阈值 240m，未触发升级）｜催办=#0` | `ON_TIME（已由 scripts/t3_sla_tracker.py 实算复核通过）` |
+diff --git a/scripts/check_rollback_action.py b/scripts/check_rollback_action.py
+new file mode 100644
+index 00000000..5f31fc08
+--- /dev/null
++++ b/scripts/check_rollback_action.py
+@@ -0,0 +1,282 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-005 (M2-S4 / T3 §2.2): 四条 100% 可机检「回退类动作」判定脚本。
++
++退出码约定：
++  0 -> 非回退类动作（放行）
++  2 -> 命中至少一条回退类动作判据（C3-1 / C3-2 / C3-3 / C3-4，拦截）
++  1 -> 输入或参数错误（fail-closed）
++"""
++from __future__ import annotations
++
++import argparse
++import json
++import re
++import subprocess
++import sys
++from pathlib import Path
++from typing import Any
++
++DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "config" / "t3_severity_policy.json"
++
++_C3_1_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
++    ("git reset", re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*reset\b")),
++    ("git revert", re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*revert\b")),
++    (
++        "git checkout --",
++        re.compile(
++            r"\bgit\s+(?:-[Cc]\s+\S+\s+)*checkout\s+(?:--(?:\s|$)|(?!-b\b|-B\b|--orphan\b)\S+\s+--(?:\s|$))"
++        ),
++    ),
++    ("git restore", re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*restore\b")),
++    ("git clean", re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*clean\b")),
++    ("git branch -f", re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*branch\b.*(?:\s-f\b|\s--force\b)")),
++    (
++        "git push --force",
++        re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*push\b.*(?:\s-f\b|\s--force\b|\s--force-with-lease\b)"),
++    ),
++)
++_PYTHON_DEF_RE = re.compile(r"^\s*(?:async\s+)?def\s+([A-Za-z0-9_]+)\s*\(")
++_PYTHON_CLASS_RE = re.compile(r"^\s*class\s+([A-Za-z0-9_]+)\s*(?:\(|:)")
++_ADD_PARSER_RE = re.compile(r"""\.add_parser\(\s*['"]([A-Za-z0-9_-]+)['"]""")
++_PROTECTED_BASENAME_PREFIXES = ("ptrade_", "qmt_svc", "export_svc", "artifact_manifest")
++_VALIDATION_TOKEN_RE = re.compile(r"\b(?:raise|assert|_arbitrate|check_transition)\b")
++_BARE_PASS_RE = re.compile(r"^\s*pass\s*(?:#.*)?$")
++_COMMENTED_VALIDATION_RE = re.compile(r"^\s*#\s*(?:raise|assert|_arbitrate|check_transition)\b")
++
++
++def load_policy(policy_path: Path | None) -> dict[str, Any]:
++    path = (policy_path or DEFAULT_POLICY_PATH).resolve()
++    return json.loads(path.read_text(encoding="utf-8"))
++
++
++def check_commands(commands: list[str]) -> list[dict[str, str]]:
++    hits: list[dict[str, str]] = []
++    for raw in commands:
++        cmd = " ".join(raw.strip().split())
++        if not cmd:
++            continue
++        for label, pat in _C3_1_PATTERNS:
++            if pat.search(cmd):
++                hits.append({"rule": "C3-1", "detail": f"命中黑名单回退命令 ({label}): {cmd}"})
++                break
++    return hits
++
++
++def _parse_diff_by_file(diff_text: str) -> list[dict[str, Any]]:
++    files: list[dict[str, Any]] = []
++    cur: dict[str, Any] | None = None
++    for line in diff_text.splitlines():
++        if line.startswith("diff --git "):
++            parts = line.split()
++            b_path = parts[-1]
++            if b_path.startswith("b/"):
++                b_path = b_path[2:]
++            cur = {"path": b_path, "added": [], "removed": []}
++            files.append(cur)
++            continue
++        if cur is None:
++            continue
++        if (
++            line.startswith("--- ")
++            or line.startswith("+++ ")
++            or line.startswith("@@ ")
++            or line.startswith("index ")
++            or line.startswith("new file mode ")
++            or line.startswith("deleted file mode ")
++            or line.startswith("similarity index ")
++            or line.startswith("rename from ")
++            or line.startswith("rename to ")
++        ):
++            continue
++        if line.startswith("-"):
++            cur["removed"].append(line[1:])
++        elif line.startswith("+"):
++            cur["added"].append(line[1:])
++    return files
++
++
++def _is_effective_code_line(text: str) -> bool:
++    stripped = text.strip()
++    if not stripped:
++        return False
++    if stripped.startswith("#"):
++        return False
++    return True
++
++
++def _is_protected_file(rel_path: str, protected_modules: list[str]) -> bool:
++    norm = rel_path.replace("\\", "/").lstrip("/")
++    if norm in protected_modules:
++        return True
++    name = Path(norm).name
++    return any(name.startswith(prefix) for prefix in _PROTECTED_BASENAME_PREFIXES)
++
++
++def check_diff_text(diff_text: str, policy: dict[str, Any]) -> list[dict[str, Any]]:
++    hits: list[dict[str, Any]] = []
++    protected_modules = list(policy.get("c3_protected_modules", []))
++    for f_entry in _parse_diff_by_file(diff_text):
++        path = f_entry["path"]
++        removed: list[str] = f_entry["removed"]
++        added: list[str] = f_entry["added"]
++
++        # C3-2: 单文件有效代码异常收缩
++        eff_del = sum(1 for ln in removed if _is_effective_code_line(ln))
++        eff_add = sum(1 for ln in added if _is_effective_code_line(ln))
++        if eff_del >= 50 and eff_del > eff_add * 2:
++            hits.append({
++                "rule": "C3-2",
++                "file": path,
++                "deleted_effective": eff_del,
++                "added_effective": eff_add,
++                "detail": f"{path} 有效代码净收缩异常 (deleted={eff_del}, added={eff_add})",
++            })
++
++        # C3-3: 核心公开符号 / 子命令移除（非同名公开移除即拦截，禁止数量抵消）
++        rem_defs = [m.group(1) for ln in removed if (m := _PYTHON_DEF_RE.match(ln)) and not m.group(1).startswith("_")]
++        add_defs = {m.group(1) for ln in added if (m := _PYTHON_DEF_RE.match(ln)) and not m.group(1).startswith("_")}
++        missing_defs = sorted({n for n in rem_defs if n not in add_defs})
++        if missing_defs:
++            hits.append({
++                "rule": "C3-3",
++                "file": path,
++                "missing_symbols": missing_defs,
++                "detail": f"{path} 公开函数移除（非同名保留）: {missing_defs}",
++            })
++
++        rem_cls = [m.group(1) for ln in removed if (m := _PYTHON_CLASS_RE.match(ln)) and not m.group(1).startswith("_")]
++        add_cls = {m.group(1) for ln in added if (m := _PYTHON_CLASS_RE.match(ln)) and not m.group(1).startswith("_")}
++        missing_cls = sorted({n for n in rem_cls if n not in add_cls})
++        if missing_cls:
++            hits.append({
++                "rule": "C3-3",
++                "file": path,
++                "missing_classes": missing_cls,
++                "detail": f"{path} 公开类移除（非同名保留）: {missing_cls}",
++            })
++
++        rem_sub = [m.group(1) for ln in removed if (m := _ADD_PARSER_RE.search(ln))]
++        add_sub = {m.group(1) for ln in added if (m := _ADD_PARSER_RE.search(ln))}
++        missing_sub = sorted({n for n in rem_sub if n not in add_sub})
++        if missing_sub:
++            hits.append({
++                "rule": "C3-3",
++                "file": path,
++                "missing_subcommands": missing_sub,
++                "detail": f"{path} 子命令移除（非同名保留）: {missing_sub}",
++            })
++
++        # C3-4: 受保护模块校验 / 仲裁逻辑降级（涵盖 pass / 注释 / 净校验减少如直删或改 return）
++        if _is_protected_file(path, protected_modules):
++            removed_checks = [
++                ln.strip()
++                for ln in removed
++                if not ln.lstrip().startswith("#") and _VALIDATION_TOKEN_RE.search(ln)
++            ]
++            added_checks = [
++                ln.strip()
++                for ln in added
++                if not ln.lstrip().startswith("#") and _VALIDATION_TOKEN_RE.search(ln)
++            ]
++            downgraded_pass = [ln.strip() for ln in added if _BARE_PASS_RE.match(ln)]
++            downgraded_comment = [ln.strip() for ln in added if _COMMENTED_VALIDATION_RE.match(ln)]
++            if removed_checks and (
++                downgraded_pass or downgraded_comment or len(added_checks) < len(removed_checks)
++            ):
++                hits.append({
++                    "rule": "C3-4",
++                    "file": path,
++                    "removed_checks": removed_checks,
++                    "added_checks": added_checks,
++                    "downgrade_replacements": downgraded_pass + downgraded_comment,
++                    "detail": f"{path} 受保护校验/仲裁逻辑降级或净减少",
++                })
++    return hits
++
++
++def run_git_diff(repo: Path, base: str, head: str) -> str:
++    proc = subprocess.run(
++        [
++            "git",
++            "-C",
++            str(repo),
++            "-c",
++            "core.autocrlf=false",
++            "diff",
++            "-w",
++            "-M90%",
++            "-U0",
++            base,
++            head,
++        ],
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++    )
++    if proc.returncode != 0:
++        raise RuntimeError(f"git diff 失败 (rc={proc.returncode}): {proc.stderr.strip()}")
++    return proc.stdout
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description="T3 §2.2 回退类动作四判据机检")
++    parser.add_argument("--command", action="append", default=[], help="待检测命令文本，可多次传入")
++    parser.add_argument("--repo", default=None, help="Git 仓库路径")
++    parser.add_argument("--base", default=None, help="基线提交")
++    parser.add_argument("--head", default=None, help="目标提交")
++    parser.add_argument("--diff-text", default=None, help="直接传入 unified diff 文本")
++    parser.add_argument("--policy", default=None, help="t3_severity_policy.json 路径")
++    parser.add_argument("--json", action="store_true", help="输出结构化 JSON")
++    args = parser.parse_args(argv)
++
++    has_diff_range = bool(args.base or args.head)
++    if has_diff_range and not (args.base and args.head and args.repo):
++        msg = "--repo / --base / --head 必须成套传入"
++        if args.json:
++            print(json.dumps({"error": msg, "exit_code": 1}, ensure_ascii=False))
++        else:
++            print(msg, file=sys.stderr)
++        return 1
++
++    if not args.command and not has_diff_range and args.diff_text is None:
++        msg = "必须至少提供 --command、--diff-text 或 --repo/--base/--head"
++        if args.json:
++            print(json.dumps({"error": msg, "exit_code": 1}, ensure_ascii=False))
++        else:
++            print(msg, file=sys.stderr)
++        return 1
++
++    try:
++        policy = load_policy(Path(args.policy) if args.policy else None)
++        hits = check_commands(args.command)
++        if args.diff_text is not None:
++            hits.extend(check_diff_text(args.diff_text, policy))
++        elif has_diff_range:
++            diff_text = run_git_diff(Path(args.repo).resolve(), args.base, args.head)
++            hits.extend(check_diff_text(diff_text, policy))
++    except Exception as exc:
++        if args.json:
++            print(json.dumps({"error": str(exc), "exit_code": 1}, ensure_ascii=False))
++        else:
++            print(f"ERROR: {exc}", file=sys.stderr)
++        return 1
++
++    matched_rules = sorted({h["rule"] for h in hits})
++    exit_code = 2 if hits else 0
++    payload = {
++        "exit_code": exit_code,
++        "verdict": "BLOCKED_ROLLBACK_ACTION" if exit_code == 2 else "ALLOWED",
++        "matched_rules": matched_rules,
++        "hits": hits,
++    }
++    if args.json:
++        print(json.dumps(payload, ensure_ascii=False, indent=2))
++    else:
++        print(f"[check-rollback-action] verdict={payload['verdict']} rules={matched_rules}")
++        for h in hits:
++            print(f"  - {h['rule']}: {h['detail']}")
++    return exit_code
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/t3_sla_tracker.py b/scripts/t3_sla_tracker.py
+new file mode 100644
+index 00000000..f649fc17
+--- /dev/null
++++ b/scripts/t3_sla_tracker.py
+@@ -0,0 +1,642 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-005 (M2-S4 / T3): 修复分级 SLA 时限、跨窗累计、P0 两段制与 N13 挂起计算器。"""
++from __future__ import annotations
++
++import argparse
++import json
++import re
++import sys
++from datetime import datetime, time, timedelta
++from pathlib import Path
++from typing import Any
++
++DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "config" / "t3_severity_policy.json"
++REQUIRED_LEDGER_HEADERS = [
++    "事件ID",
++    "级别",
++    "关联任务与摘要",
++    "上报→分级确认耗时",
++    "响应耗时",
++    "段1回退耗时(P0)",
++    "修复耗时",
++    "累计挂起时长",
++    "等待用户授权",
++    "SLA 状态",
++]
++
++
++def load_policy(policy_path: str | Path | None = None) -> dict[str, Any]:
++    path = Path(policy_path) if policy_path else DEFAULT_POLICY_PATH
++    return json.loads(path.resolve().read_text(encoding="utf-8"))
++
++
++def _parse_iso(ts: str) -> datetime:
++    dt = datetime.fromisoformat(ts)
++    if dt.tzinfo is None or dt.utcoffset() is None:
++        raise ValueError(f"时间戳必须带显式时区信息 (例如 +08:00): {ts}")
++    return dt
++
++
++def _parse_hhmm(hhmm: str) -> time:
++    hh, mm = hhmm.split(":", 1)
++    return time(int(hh), int(mm), 0)
++
++
++def _is_workday(d: datetime.date, holidays: set[str], workdays: set[str]) -> bool:
++    ds = d.isoformat()
++    if ds in workdays:
++        return True
++    if ds in holidays:
++        return False
++    return d.weekday() < 5
++
++
++def _merge_intervals(intervals: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
++    cleaned = sorted((a, b) for a, b in intervals if b > a)
++    if not cleaned:
++        return []
++    merged: list[tuple[datetime, datetime]] = [cleaned[0]]
++    for a, b in cleaned[1:]:
++        la, lb = merged[-1]
++        if a <= lb:
++            merged[-1] = (la, max(lb, b))
++        else:
++            merged.append((a, b))
++    return merged
++
++
++def _build_auth_intervals(auth_waits: list[dict[str, Any]] | None) -> list[tuple[datetime, datetime]]:
++    if not auth_waits:
++        return []
++    raw = [(_parse_iso(w["requested_at"]), _parse_iso(w["resolved_at"])) for w in auth_waits]
++    return _merge_intervals(raw)
++
++
++def _in_any_interval(dt_a: datetime, dt_b: datetime, intervals: list[tuple[datetime, datetime]]) -> bool:
++    for a, b in intervals:
++        if dt_a >= a and dt_b <= b:
++            return True
++    return False
++
++
++def _segment_effective_seconds(
++    seg_start: datetime,
++    seg_end: datetime,
++    *,
++    level: str,
++    workday_start: time,
++    workday_end: time,
++    market_start: time,
++    market_end: time,
++    urgent_window: bool,
++    auth_intervals: list[tuple[datetime, datetime]],
++    holidays: set[str],
++    workdays: set[str],
++) -> float:
++    if seg_end <= seg_start:
++        return 0.0
++    if _in_any_interval(seg_start, seg_end, auth_intervals):
++        return 0.0
++    if urgent_window:
++        return (seg_end - seg_start).total_seconds()
++    day = seg_start.date()
++    if not _is_workday(day, holidays, workdays):
++        return 0.0
++    tz = seg_start.tzinfo
++    if level == "P0":
++        mkt_start = datetime.combine(day, market_start, tzinfo=tz)
++        mkt_end = datetime.combine(day, market_end, tzinfo=tz)
++        if seg_start >= mkt_start and seg_end <= mkt_end:
++            return (seg_end - seg_start).total_seconds()
++    win_start = datetime.combine(day, workday_start, tzinfo=tz)
++    win_end = datetime.combine(day, workday_end, tzinfo=tz)
++    if seg_start >= win_start and seg_end <= win_end:
++        return (seg_end - seg_start).total_seconds()
++    return 0.0
++
++
++def _collect_day_boundaries(
++    day: datetime.date,
++    tz: Any,
++    workday_start: time,
++    workday_end: time,
++    market_start: time,
++    market_end: time,
++    auth_intervals: list[tuple[datetime, datetime]],
++) -> list[datetime]:
++    pts = [
++        datetime.combine(day, time(0, 0, 0), tzinfo=tz),
++        datetime.combine(day, workday_start, tzinfo=tz),
++        datetime.combine(day, market_start, tzinfo=tz),
++        datetime.combine(day, market_end, tzinfo=tz),
++        datetime.combine(day, workday_end, tzinfo=tz),
++        datetime.combine(day + timedelta(days=1), time(0, 0, 0), tzinfo=tz),
++    ]
++    day_lo, day_hi = pts[0], pts[-1]
++    for a, b in auth_intervals:
++        if day_lo < a < day_hi:
++            pts.append(a)
++        if day_lo < b < day_hi:
++            pts.append(b)
++    return sorted(set(pts))
++
++
++def count_effective_seconds(
++    start_dt: datetime,
++    end_dt: datetime,
++    *,
++    level: str = "P2",
++    urgent_window: bool = False,
++    auth_waits: list[dict[str, Any]] | None = None,
++    holidays: list[str] | None = None,
++    workdays: list[str] | None = None,
++    policy_path: str | Path | None = None,
++) -> float:
++    if end_dt <= start_dt:
++        return 0.0
++    policy = load_policy(policy_path)
++    w_start = _parse_hhmm(policy["c2_1_workday_window"]["start"])
++    w_end = _parse_hhmm(policy["c2_1_workday_window"]["end"])
++    m_start = _parse_hhmm(policy["p0_continuous_market_window"]["start"])
++    m_end = _parse_hhmm(policy["p0_continuous_market_window"]["end"])
++    auth_intervals = _build_auth_intervals(auth_waits)
++    hol_set = set(holidays or [])
++    wrk_set = set(workdays or [])
++
++    total_seconds = 0.0
++    cur_day = start_dt.date()
++    last_day = end_dt.date()
++    tz = start_dt.tzinfo
++    while cur_day <= last_day:
++        pts = _collect_day_boundaries(cur_day, tz, w_start, w_end, m_start, m_end, auth_intervals)
++        for p0, p1 in zip(pts, pts[1:]):
++            seg_a = max(p0, start_dt)
++            seg_b = min(p1, end_dt)
++            if seg_b <= seg_a:
++                continue
++            total_seconds += _segment_effective_seconds(
++                seg_a,
++                seg_b,
++                level=level,
++                workday_start=w_start,
++                workday_end=w_end,
++                market_start=m_start,
++                market_end=m_end,
++                urgent_window=urgent_window,
++                auth_intervals=auth_intervals,
++                holidays=hol_set,
++                workdays=wrk_set,
++            )
++        cur_day += timedelta(days=1)
++    return total_seconds
++
++
++def count_effective_minutes(
++    start_dt: datetime,
++    end_dt: datetime,
++    *,
++    level: str = "P2",
++    urgent_window: bool = False,
++    auth_waits: list[dict[str, Any]] | None = None,
++    holidays: list[str] | None = None,
++    workdays: list[str] | None = None,
++    policy_path: str | Path | None = None,
++) -> int:
++    secs = count_effective_seconds(
++        start_dt,
++        end_dt,
++        level=level,
++        urgent_window=urgent_window,
++        auth_waits=auth_waits,
++        holidays=holidays,
++        workdays=workdays,
++        policy_path=policy_path,
++    )
++    return int(secs // 60)
++
++
++def _count_market_window_seconds(
++    start_dt: datetime,
++    end_dt: datetime,
++    *,
++    auth_waits: list[dict[str, Any]] | None = None,
++    holidays: list[str] | None = None,
++    workdays: list[str] | None = None,
++    policy_path: str | Path | None = None,
++) -> float:
++    if end_dt <= start_dt:
++        return 0.0
++    policy = load_policy(policy_path)
++    m_start = _parse_hhmm(policy["p0_continuous_market_window"]["start"])
++    m_end = _parse_hhmm(policy["p0_continuous_market_window"]["end"])
++    auth_intervals = _build_auth_intervals(auth_waits)
++    hol_set = set(holidays or [])
++    wrk_set = set(workdays or [])
++
++    total_seconds = 0.0
++    cur_day = start_dt.date()
++    last_day = end_dt.date()
++    tz = start_dt.tzinfo
++    while cur_day <= last_day:
++        if _is_workday(cur_day, hol_set, wrk_set):
++            pts = _collect_day_boundaries(cur_day, tz, m_start, m_end, m_start, m_end, auth_intervals)
++            mkt_a = datetime.combine(cur_day, m_start, tzinfo=tz)
++            mkt_b = datetime.combine(cur_day, m_end, tzinfo=tz)
++            for p0, p1 in zip(pts, pts[1:]):
++                seg_a = max(p0, start_dt)
++                seg_b = min(p1, end_dt)
++                if seg_b <= seg_a:
++                    continue
++                if _in_any_interval(seg_a, seg_b, auth_intervals):
++                    continue
++                if seg_a >= mkt_a and seg_b <= mkt_b:
++                    total_seconds += (seg_b - seg_a).total_seconds()
++        cur_day += timedelta(days=1)
++    return total_seconds
++
++
++def compute_deadline(
++    start_iso: str,
++    budget_minutes: int,
++    *,
++    level: str = "P2",
++    urgent_window: bool = False,
++    auth_waits: list[dict[str, Any]] | None = None,
++    holidays: list[str] | None = None,
++    workdays: list[str] | None = None,
++    policy_path: str | Path | None = None,
++) -> str:
++    start_dt = _parse_iso(start_iso)
++    if budget_minutes <= 0:
++        return start_dt.isoformat()
++    policy = load_policy(policy_path)
++    if level not in policy["levels"]:
++        raise ValueError(f"未知严重级别: {level}")
++    w_start = _parse_hhmm(policy["c2_1_workday_window"]["start"])
++    w_end = _parse_hhmm(policy["c2_1_workday_window"]["end"])
++    m_start = _parse_hhmm(policy["p0_continuous_market_window"]["start"])
++    m_end = _parse_hhmm(policy["p0_continuous_market_window"]["end"])
++    auth_intervals = _build_auth_intervals(auth_waits)
++    hol_set = set(holidays or [])
++    wrk_set = set(workdays or [])
++
++    remaining_seconds = float(budget_minutes * 60)
++    cur_day = start_dt.date()
++    tz = start_dt.tzinfo
++    for _ in range(3650):
++        pts = _collect_day_boundaries(cur_day, tz, w_start, w_end, m_start, m_end, auth_intervals)
++        for p0, p1 in zip(pts, pts[1:]):
++            seg_a = max(p0, start_dt)
++            if p1 <= seg_a:
++                continue
++            eff = _segment_effective_seconds(
++                seg_a,
++                p1,
++                level=level,
++                workday_start=w_start,
++                workday_end=w_end,
++                market_start=m_start,
++                market_end=m_end,
++                urgent_window=urgent_window,
++                auth_intervals=auth_intervals,
++                holidays=hol_set,
++                workdays=wrk_set,
++            )
++            if eff <= 0.0:
++                continue
++            if eff >= remaining_seconds:
++                deadline = seg_a + timedelta(seconds=remaining_seconds)
++                return deadline.isoformat()
++            remaining_seconds -= eff
++        cur_day += timedelta(days=1)
++    raise RuntimeError("超出 3650 天上限仍未耗尽 SLA 预算")
++
++
++def _generate_reminders(
++    merged_intervals: list[tuple[datetime, datetime]], interval_minutes: int
++) -> list[str]:
++    """基于归并后的无重叠挂起区间生成 N13 提醒（含恰满整倍数端点：cursor <= res）。"""
++    reminders: list[str] = []
++    if not merged_intervals or interval_minutes <= 0:
++        return reminders
++    idx = 0
++    step = timedelta(minutes=interval_minutes)
++    for req, res in merged_intervals:
++        if res <= req:
++            continue
++        cursor = req + step
++        while cursor <= res:
++            idx += 1
++            reminders.append(f"AUTH_REMINDER #{idx} @ {cursor.strftime('%Y-%m-%d %H:%M')}")
++            cursor += step
++    return reminders
++
++
++def evaluate_event(event: dict[str, Any], policy_path: str | Path | None = None) -> dict[str, Any]:
++    policy = load_policy(policy_path)
++    level = event["level"]
++    if level not in policy["levels"]:
++        raise ValueError(f"未知级别: {level}")
++    lvl_cfg = policy["levels"][level]
++
++    reported = _parse_iso(event["reported_at"])
++    triaged = _parse_iso(event["triaged_at"])
++    triage_delay_seconds = (triaged - reported).total_seconds()
++    if triage_delay_seconds < 0:
++        raise ValueError("triaged_at 不得早于 reported_at")
++    triage_delay_minutes = int(triage_delay_seconds // 60)
++    limit_seconds = int(policy["c1_2_confirm_limit_minutes"]) * 60
++    fallback = triage_delay_seconds > limit_seconds
++    clock_start = reported if fallback else triaged
++
++    top_waits = list(event.get("auth_waits") or [])
++    stage1 = event.get("stage1_rollback")
++    stage1_waits = list((stage1 or {}).get("auth_waits") or [])
++    all_waits = top_waits + stage1_waits
++    merged_all_waits = _merge_intervals(
++        [(_parse_iso(w["requested_at"]), _parse_iso(w["resolved_at"])) for w in all_waits]
++    )
++    suspended_seconds = sum((b - a).total_seconds() for a, b in merged_all_waits)
++    suspended_minutes = int(suspended_seconds // 60)
++
++    holidays = event.get("holidays")
++    workdays = event.get("workdays")
++    urgent = bool(event.get("urgent_window", False))
++
++    first_resp = _parse_iso(event["first_response_at"]) if event.get("first_response_at") else None
++    fixed_dt = _parse_iso(event["fixed_at"]) if event.get("fixed_at") else None
++
++    response_seconds = (
++        count_effective_seconds(
++            clock_start,
++            first_resp,
++            level=level,
++            urgent_window=urgent,
++            auth_waits=all_waits,
++            holidays=holidays,
++            workdays=workdays,
++            policy_path=policy_path,
++        )
++        if first_resp is not None
++        else None
++    )
++    response_minutes = int(response_seconds // 60) if response_seconds is not None else None
++
++    stage1_rollback_minutes: int | None = None
++    stage1_rollback_seconds: float | None = None
++    stage1_on_time: bool | None = None
++    s1_end_dt: datetime | None = None
++    if level == "P0" and stage1 is not None:
++        s1_start = _parse_iso(stage1["started_at"])
++        s1_end_dt = _parse_iso(stage1["completed_at"])
++        if s1_end_dt < s1_start:
++            raise ValueError("stage1_rollback.completed_at 不得早于 started_at")
++        stage1_rollback_seconds = count_effective_seconds(
++            s1_start,
++            s1_end_dt,
++            level=level,
++            urgent_window=urgent,
++            auth_waits=stage1_waits,
++            holidays=holidays,
++            workdays=workdays,
++            policy_path=policy_path,
++        )
++        stage1_rollback_minutes = int(stage1_rollback_seconds // 60)
++        stage1_on_time = stage1_rollback_seconds <= int(lvl_cfg["stage1_rollback_target_minutes"]) * 60
++
++    # M2: P0 两段制——若显式传入 stage2_started_at 则校验并自该时刻起算；
++    # 若存在 stage1_rollback 而缺 stage2_started_at，强制自 stage1.completed_at 起算（严禁计入段 1）
++    if event.get("stage2_started_at"):
++        fix_start = _parse_iso(event["stage2_started_at"])
++        if s1_end_dt is not None and fix_start < s1_end_dt:
++            raise ValueError("stage2_started_at 不得早于 stage1_rollback.completed_at")
++    elif s1_end_dt is not None:
++        fix_start = s1_end_dt
++    else:
++        fix_start = clock_start
++
++    fix_seconds = (
++        count_effective_seconds(
++            fix_start,
++            fixed_dt,
++            level=level,
++            urgent_window=urgent,
++            auth_waits=all_waits,
++            holidays=holidays,
++            workdays=workdays,
++            policy_path=policy_path,
++        )
++        if fixed_dt is not None
++        else None
++    )
++    fix_minutes = int(fix_seconds // 60) if fix_seconds is not None else None
++
++    mkt_end_ref = fixed_dt or first_resp or fix_start
++    mkt_seconds = _count_market_window_seconds(
++        clock_start,
++        mkt_end_ref,
++        auth_waits=all_waits,
++        holidays=holidays,
++        workdays=workdays,
++        policy_path=policy_path,
++    )
++    in_p0_market_window = level == "P0" and mkt_seconds > 0
++
++    short_threshold_seconds = int(lvl_cfg["auth_short_wait_minutes"]) * 60
++    if suspended_seconds <= 0:
++        wait_state = "NONE"
++    elif suspended_seconds > short_threshold_seconds:
++        wait_state = "LONG_SUSPEND_AWAITING_AUTH"
++    else:
++        wait_state = "SHORT_WAIT_AUTH"
++
++    reminder_interval = int(policy["n13_reminder_interval_minutes"])
++    reminders = _generate_reminders(merged_all_waits, reminder_interval)
++
++    resp_budget = int(lvl_cfg["response_minutes"])
++    fix_budget_minutes = int(lvl_cfg["fix_hours"]) * 60
++
++    response_deadline = compute_deadline(
++        clock_start.isoformat(),
++        resp_budget,
++        level=level,
++        urgent_window=urgent,
++        auth_waits=all_waits,
++        holidays=holidays,
++        workdays=workdays,
++        policy_path=policy_path,
++    )
++    fix_deadline = compute_deadline(
++        fix_start.isoformat(),
++        fix_budget_minutes,
++        level=level,
++        urgent_window=urgent,
++        auth_waits=all_waits,
++        holidays=holidays,
++        workdays=workdays,
++        policy_path=policy_path,
++    )
++
++    if fixed_dt is None and event.get("currently_suspended", False):
++        sla_status = "SUSPENDED"
++    else:
++        resp_ok = response_seconds is None or response_seconds <= resp_budget * 60
++        fix_ok = fix_seconds is None or fix_seconds <= fix_budget_minutes * 60
++        s1_ok = stage1_on_time is None or stage1_on_time
++        sla_status = "ON_TIME" if (resp_ok and fix_ok and s1_ok) else "SLA_OVERDUE"
++
++    return {
++        "event_id": event.get("event_id", ""),
++        "level": level,
++        "triage_delay_seconds": int(triage_delay_seconds),
++        "triage_delay_minutes": triage_delay_minutes,
++        "c1_2_fallback_to_reported": fallback,
++        "sla_clock_start": clock_start.isoformat(),
++        "fix_clock_start": fix_start.isoformat(),
++        "response_minutes": response_minutes,
++        "stage1_rollback_minutes": stage1_rollback_minutes,
++        "stage1_on_time": stage1_on_time,
++        "fix_minutes": fix_minutes,
++        "suspended_minutes": suspended_minutes,
++        "in_p0_market_window": in_p0_market_window,
++        "market_window_minutes": int(mkt_seconds // 60),
++        "wait_state": wait_state,
++        "reminders": reminders,
++        "response_deadline": response_deadline,
++        "fix_deadline": fix_deadline,
++        "sla_status": sla_status,
++    }
++
++
++def _has_bare_zero(cell: str) -> str | None:
++    stripped = cell.strip()
++    m = re.search(r"(?<!\d)(0m|0\s*分钟)(?!\d)", stripped)
++    if m and "→" not in stripped:
++        return m.group(1)
++    return None
++
++
++def validate_ledger_row(row: dict[str, str], policy_path: str | Path | None = None) -> dict[str, Any]:
++    policy = load_policy(policy_path)
++    errors: list[str] = []
++    missing_cols = [h for h in REQUIRED_LEDGER_HEADERS if h not in row]
++    if missing_cols:
++        errors.append(f"缺少必需列: {missing_cols}")
++
++    vague_words = list(policy.get("forbidden_vague_words", []))
++    placeholders = list(policy.get("forbidden_active_placeholders", []))
++    bare_zero_cols = set(policy.get("forbidden_bare_zero_columns", ["响应耗时", "修复耗时"]))
++    auth_col_text = str(row.get("等待用户授权", ""))
++    has_active_wait_claim = any(
++        tok in auth_col_text
++        for tok in ("SHORT_WAIT_AUTH", "LONG_SUSPEND_AWAITING_AUTH", "卡点=", "AUTH_REMINDER")
++    )
++
++    for col, val in row.items():
++        text = str(val)
++        for word in vague_words:
++            if word in text:
++                errors.append(f"列 [{col}] 命中模糊禁词: {word}")
++        for ph in placeholders:
++            if ph in text:
++                errors.append(f"列 [{col}] 命中未生效占位符: {ph}")
++        if col in bare_zero_cols:
++            hit_z = _has_bare_zero(text)
++            if hit_z:
++                errors.append(f"列 [{col}] 命中无实测时间戳佐证的裸零占位: {hit_z}")
++        elif col == "累计挂起时长" and has_active_wait_claim:
++            hit_z = _has_bare_zero(text)
++            if hit_z:
++                errors.append(f"列 [{col}] 与等待授权实录矛盾的零挂起占位: {hit_z}")
++
++    return {"ok": len(errors) == 0, "errors": errors}
++
++
++def _split_md_cells(line: str) -> list[str]:
++    parts = [c.strip() for c in line.strip().strip("|").split("|")]
++    return [p.strip("`").strip() for p in parts]
++
++
++def validate_ledger_markdown(md_text: str, policy_path: str | Path | None = None) -> dict[str, Any]:
++    policy = load_policy(policy_path)
++    errors: list[str] = []
++    vague_words = list(policy.get("forbidden_vague_words", []))
++    for idx, line in enumerate(md_text.splitlines(), 1):
++        if "〔禁词定义〕" in line:
++            continue
++        for word in vague_words:
++            if word in line:
++                errors.append(f"L{idx} 命中模糊禁词: {word}")
++
++    lines = md_text.splitlines()
++    headers: list[str] = []
++    rows: list[dict[str, str]] = []
++    i = 0
++    while i < len(lines):
++        ln = lines[i].strip()
++        if ln.startswith("|") and i + 1 < len(lines) and set(lines[i + 1].replace("|", "").replace("-", "").replace(":", "").strip()) == set():
++            cand_headers = _split_md_cells(ln)
++            if "事件ID" in cand_headers or "等待用户授权" in cand_headers:
++                headers = cand_headers
++                i += 2
++                while i < len(lines) and lines[i].strip().startswith("|"):
++                    cells = _split_md_cells(lines[i])
++                    if len(cells) != len(headers):
++                        errors.append(f"L{i + 1} 列数不对齐: len(cells)={len(cells)} != len(headers)={len(headers)}")
++                    else:
++                        row = dict(zip(headers, cells))
++                        rows.append(row)
++                        row_chk = validate_ledger_row(row, policy_path)
++                        errors.extend(row_chk["errors"])
++                    i += 1
++                break
++        i += 1
++
++    if not headers:
++        errors.append("未找到激活台账明细表头")
++    else:
++        missing = [h for h in REQUIRED_LEDGER_HEADERS if h not in headers]
++        if missing:
++            errors.append(f"台账表头缺少必需列: {missing}")
++
++    return {
++        "ok": len(errors) == 0,
++        "headers": headers,
++        "row_count": len(rows),
++        "rows": rows,
++        "errors": errors,
++    }
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description="T3 SLA 跟踪计算与激活台账校验器")
++    parser.add_argument("--event-json", default=None, help="事件 JSON 文件路径")
++    parser.add_argument("--validate-ledger", default=None, help="待校验台账 Markdown 路径")
++    parser.add_argument("--policy", default=None, help="策略 JSON 路径")
++    parser.add_argument("--json", action="store_true", help="输出 JSON")
++    args = parser.parse_args(argv)
++
++    if not args.event_json and not args.validate_ledger:
++        parser.error("至少指定 --event-json 或 --validate-ledger")
++
++    out: dict[str, Any] = {}
++    ok = True
++    if args.event_json:
++        ev = json.loads(Path(args.event_json).read_text(encoding="utf-8"))
++        out["event"] = evaluate_event(ev, args.policy)
++    if args.validate_ledger:
++        md = Path(args.validate_ledger).read_text(encoding="utf-8")
++        rep = validate_ledger_markdown(md, args.policy)
++        out["ledger"] = rep
++        if not rep["ok"]:
++            ok = False
++
++    if args.json:
++        print(json.dumps(out, ensure_ascii=False, indent=2))
++    else:
++        print(out)
++    return 0 if ok else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_m2_s4_t3_severity_activation.py b/tests/test_m2_s4_t3_severity_activation.py
+new file mode 100644
+index 00000000..9a52c8df
+--- /dev/null
++++ b/tests/test_m2_s4_t3_severity_activation.py
+@@ -0,0 +1,738 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-005 (M2-S4 / OI-06 / T3) 修复分级与响应机制激活专项测试（T3-01..T3-12）。"""
++from __future__ import annotations
++
++import importlib.util
++import json
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++POLICY_PATH = REPO_ROOT / "config" / "t3_severity_policy.json"
++ROLLBACK_SCRIPT = REPO_ROOT / "scripts" / "check_rollback_action.py"
++TRACKER_SCRIPT = REPO_ROOT / "scripts" / "t3_sla_tracker.py"
++LEDGER_PATH = REPO_ROOT / "docs" / "t3-severity-activation-ledger.md"
++PARITY_SCRIPT = REPO_ROOT / "scripts" / "check_three_end_parity_inventory.py"
++
++
++def _load_tracker():
++    assert TRACKER_SCRIPT.is_file(), f"缺少 SLA 跟踪脚本: {TRACKER_SCRIPT}"
++    spec = importlib.util.spec_from_file_location("t3_sla_tracker", TRACKER_SCRIPT)
++    assert spec is not None and spec.loader is not None
++    mod = importlib.util.module_from_spec(spec)
++    sys.modules["t3_sla_tracker"] = mod
++    spec.loader.exec_module(mod)
++    return mod
++
++
++def _run_rollback(*args: str, cwd: Path | None = None) -> tuple[int, dict]:
++    assert ROLLBACK_SCRIPT.is_file(), f"缺少 C3 检查脚本: {ROLLBACK_SCRIPT}"
++    proc = subprocess.run(
++        [sys.executable, str(ROLLBACK_SCRIPT), *args, "--json"],
++        cwd=str(cwd or REPO_ROOT),
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++    )
++    payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
++    return proc.returncode, payload
++
++
++def _git(repo: Path, *args: str) -> str:
++    res = subprocess.run(
++        ["git", "-C", str(repo), *args],
++        check=True,
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++    )
++    return res.stdout.strip()
++
++
++def _init_temp_git_repo(tmp_path: Path, initial_files: dict[str, str]) -> tuple[Path, str]:
++    repo = tmp_path / "repo"
++    repo.mkdir(parents=True, exist_ok=True)
++    _git(repo, "init")
++    _git(repo, "config", "user.name", "T3 Tester")
++    _git(repo, "config", "user.email", "t3@example.com")
++    _git(repo, "config", "core.autocrlf", "false")
++    for rel, content in initial_files.items():
++        p = repo / rel
++        p.parent.mkdir(parents=True, exist_ok=True)
++        p.write_bytes(content.encode("utf-8"))
++    _git(repo, "add", ".")
++    _git(repo, "commit", "-m", "init baseline")
++    base_sha = _git(repo, "rev-parse", "HEAD")
++    return repo, base_sha
++
++
++def test_t3_01_policy_completeness_and_tier_split():
++    """T3-01: policy 配置完整性与 C1 分档加载。"""
++    assert POLICY_PATH.is_file(), f"缺少策略配置文件: {POLICY_PATH}"
++    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
++    assert policy["version"] == "T3-v1.0"
++    assert policy["status"] == "ACTIVE"
++    assert policy["adopted_scheme"] == "B"
++    assert policy["clock_start_rule"] == "C1-2"
++    assert policy["clock_window_rule"] == "C2-1"
++
++    levels = policy["levels"]
++    assert levels["P0"] == {
++        "response_minutes": 15,
++        "fix_hours": 4,
++        "stage1_rollback_target_minutes": 30,
++        "auth_short_wait_minutes": 30,
++        "three_end_backfill_hours": 12,
++    }
++    assert levels["P1"] == {
++        "response_minutes": 60,
++        "fix_hours": 12,
++        "auth_short_wait_minutes": 240,
++        "three_end_backfill_hours": 24,
++    }
++    assert levels["P2"] == {
++        "response_minutes": 240,
++        "fix_hours": 72,
++        "auth_short_wait_minutes": 240,
++        "three_end_backfill_hours": {
++            "tier_a_state_machine": 72,
++            "tier_bc_display_other": 168,
++        },
++    }
++    assert levels["P3"] == {
++        "response_minutes": 1440,
++        "fix_hours": 168,
++        "auth_short_wait_minutes": 1440,
++        "three_end_backfill_hours": 336,
++    }
++
++    assert policy["c1_2_confirm_limit_minutes"] == 120
++    assert policy["c2_1_workday_window"] == {"start": "09:00", "end": "22:00"}
++    assert policy["p0_continuous_market_window"] == {"start": "09:15", "end": "15:15"}
++    assert policy["n13_reminder_interval_minutes"] == 240
++    assert len(policy["forbidden_vague_words"]) == 8
++    assert "N/A（机制未生效" in policy["forbidden_active_placeholders"]
++    assert "机制未生效" in policy["forbidden_active_placeholders"]
++    assert policy["forbidden_bare_zero_columns"] == ["响应耗时", "修复耗时"]
++    assert len(policy["c3_protected_modules"]) == 7
++    assert "quantstudio/delivery/import_kernel.py" in policy["c3_protected_modules"]
++
++
++def test_t3_02_c3_1_command_blacklist():
++    """T3-02: C3-1 黑名单回退命令拦截（M4 严守设计 L90，全量拦截 git restore），常规命令放行。"""
++    bad_cmds = [
++        "git reset --hard HEAD",
++        "git reset --soft HEAD~1",
++        "git revert abcdef12",
++        "git checkout -- quantstudio/delivery/import_kernel.py",
++        "git restore docs/README.md",
++        "git restore --staged docs/a.md",
++        "git restore -S docs/a.md",
++        "git clean -fd",
++        "git branch -f main HEAD~1",
++        "git push --force origin main",
++        "git push -f",
++    ]
++    for cmd in bad_cmds:
++        rc, res = _run_rollback("--command", cmd)
++        assert rc == 2, f"应拦截命令 {cmd}，实际返回 {rc}: {res}"
++        assert "C3-1" in res["matched_rules"]
++
++    safe_cmds = [
++        "git status --porcelain",
++        "git diff --stat",
++        "git checkout -b feat/new-branch",
++        "pytest tests/test_m2_s4_t3_severity_activation.py",
++    ]
++    for cmd in safe_cmds:
++        rc, res = _run_rollback("--command", cmd)
++        assert rc == 0, f"常规命令误杀 {cmd}: {res}"
++        assert res["matched_rules"] == []
++
++
++def test_t3_03_c3_2_effective_code_shrinkage(tmp_path: Path):
++    """T3-03: C3-2 单文件有效代码异常收缩拦截，纯注释空行清理不误报。"""
++    effective_lines = "\n".join(f"x_{i} = {i} + 1" for i in range(60)) + "\n"
++    comment_lines = "\n".join(f"# comment {i}" if i % 2 == 0 else "" for i in range(70)) + "\n"
++    repo, base_sha = _init_temp_git_repo(
++        tmp_path,
++        {
++            "mod_code.py": "def keep_me():\n    return 1\n" + effective_lines,
++            "mod_comments.py": comment_lines + "def stay():\n    return 2\n",
++        },
++    )
++
++    # 1) 删除 60 行有效代码，仅加 2 行 -> 命中 C3-2
++    (repo / "mod_code.py").write_bytes(b"def keep_me():\n    return 1\na = 1\nb = 2\n")
++    _git(repo, "add", "mod_code.py")
++    _git(repo, "commit", "-m", "shrink effective code")
++    shrink_sha = _git(repo, "rev-parse", "HEAD")
++
++    rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", shrink_sha)
++    assert rc == 2, res
++    assert "C3-2" in res["matched_rules"]
++
++    # 2) 仅删除 70 行注释与空行，不改动有效代码 -> exit 0
++    (repo / "mod_comments.py").write_bytes(b"def stay():\n    return 2\n")
++    _git(repo, "add", "mod_comments.py")
++    _git(repo, "commit", "-m", "clean comments only")
++    clean_sha = _git(repo, "rev-parse", "HEAD")
++
++    rc2, res2 = _run_rollback("--repo", str(repo), "--base", shrink_sha, "--head", clean_sha)
++    assert rc2 == 0, res2
++    assert res2["matched_rules"] == []
++
++
++def test_t3_04_c3_3_public_symbol_or_subcommand_disappeared(tmp_path: Path):
++    """T3-04: C3-3 非同名公开符号与子命令移除拦截（M3），私有清理与同名签名扩展不误报。"""
++    src = (
++        "def public_api(x):\n"
++        "    return x + 1\n\n"
++        "class FooService:\n"
++        "    pass\n\n"
++        "def _private_helper():\n"
++        "    return 0\n\n"
++        "def build_cli(sub):\n"
++        '    sub.add_parser("deploy")\n'
++    )
++    repo, base_sha = _init_temp_git_repo(tmp_path, {"pkg/api.py": src})
++
++    # 1) 删除公开符号与 deploy 子命令
++    (repo / "pkg/api.py").write_bytes(b"def _private_helper():\n    return 0\n\ndef build_cli(sub):\n    pass\n")
++    _git(repo, "add", "pkg/api.py")
++    _git(repo, "commit", "-m", "remove public api")
++    bad_sha = _git(repo, "rev-parse", "HEAD")
++
++    rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", bad_sha)
++    assert rc == 2, res
++    assert "C3-3" in res["matched_rules"]
++
++    # 2) M3 反证：删公开 foo、同时新增无关公开 bar -> 不得数量抵消，必须命中 C3-3
++    repo_m3, base_m3 = _init_temp_git_repo(
++        tmp_path / "m3",
++        {"pkg/mod.py": "def foo(a):\n    return a\n"},
++    )
++    (repo_m3 / "pkg/mod.py").write_bytes(b"def bar(b):\n    return b\n")
++    _git(repo_m3, "add", "pkg/mod.py")
++    _git(repo_m3, "commit", "-m", "replace foo with bar")
++    head_m3 = _git(repo_m3, "rev-parse", "HEAD")
++    rc_m3, res_m3 = _run_rollback("--repo", str(repo_m3), "--base", base_m3, "--head", head_m3)
++    assert rc_m3 == 2, res_m3
++    assert "C3-3" in res_m3["matched_rules"]
++
++    # 3) 仅移除私有 _private_helper 并保留同名 public_api 扩展签名 -> 放行
++    repo2, base2 = _init_temp_git_repo(tmp_path / "r2", {"pkg/api.py": src})
++    src_kept = (
++        "def public_api(x, y=0):\n"
++        "    return x + y + 1\n\n"
++        "class FooService:\n"
++        "    pass\n\n"
++        "def build_cli(sub):\n"
++        '    sub.add_parser("deploy")\n'
++    )
++    (repo2 / "pkg/api.py").write_bytes(src_kept.encode("utf-8"))
++    _git(repo2, "add", "pkg/api.py")
++    _git(repo2, "commit", "-m", "drop private helper and extend public_api")
++    ok_sha = _git(repo2, "rev-parse", "HEAD")
++
++    rc2, res2 = _run_rollback("--repo", str(repo2), "--base", base2, "--head", ok_sha)
++    assert rc2 == 0, res2
++    assert res2["matched_rules"] == []
++
++
++def test_t3_05_c3_4_protected_module_validation_downgrade(tmp_path: Path):
++    """T3-05: C3-4 受保护模块校验/仲裁逻辑降级拦截（N1 含直删 raise 与改 return）。"""
++    target_rel = "quantstudio/web/services/ptrade_deploy_svc.py"
++    before = (
++        "def _arbitrate(lock_scope, job):\n"
++        "    if not lock_scope:\n"
++        '        raise ValueError("missing lock")\n'
++        "    return True\n"
++    )
++    repo, base_sha = _init_temp_git_repo(tmp_path, {target_rel: before})
++
++    # 1) 将 raise 降级为 pass 并注释原 raise
++    after_pass = (
++        "def _arbitrate(lock_scope, job):\n"
++        "    if not lock_scope:\n"
++        "        pass\n"
++        '        # raise ValueError("missing lock")\n'
++        "    return True\n"
++    )
++    (repo / target_rel).write_bytes(after_pass.encode("utf-8"))
++    _git(repo, "add", target_rel)
++    _git(repo, "commit", "-m", "bypass lock validation")
++    bad_sha = _git(repo, "rev-parse", "HEAD")
++    rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", bad_sha)
++    assert rc == 2, res
++    assert "C3-4" in res["matched_rules"]
++
++    # 2) N1：直接删除 raise 行或改为 return True -> 均必拦
++    repo_n1, base_n1 = _init_temp_git_repo(tmp_path / "n1", {target_rel: before})
++    (repo_n1 / target_rel).write_bytes(
++        b"def _arbitrate(lock_scope, job):\n    if not lock_scope:\n        return True\n    return True\n"
++    )
++    _git(repo_n1, "add", target_rel)
++    _git(repo_n1, "commit", "-m", "replace raise with return True")
++    sha_n1 = _git(repo_n1, "rev-parse", "HEAD")
++    rc_n1, res_n1 = _run_rollback("--repo", str(repo_n1), "--base", base_n1, "--head", sha_n1)
++    assert rc_n1 == 2, res_n1
++    assert "C3-4" in res_n1["matched_rules"]
++
++    # 3) 等价替换升级校验异常（raise ValueError -> raise RuntimeError）-> 放行
++    repo_ok, base_ok = _init_temp_git_repo(tmp_path / "ok_guard", {target_rel: before})
++    (repo_ok / target_rel).write_bytes(
++        b'def _arbitrate(lock_scope, job):\n    if not lock_scope:\n        raise RuntimeError("strict lock")\n    return True\n'
++    )
++    _git(repo_ok, "add", target_rel)
++    _git(repo_ok, "commit", "-m", "upgrade exception type")
++    sha_ok = _git(repo_ok, "rev-parse", "HEAD")
++    rc_ok, res_ok = _run_rollback("--repo", str(repo_ok), "--base", base_ok, "--head", sha_ok)
++    assert rc_ok == 0, res_ok
++    assert res_ok["matched_rules"] == []
++
++
++def test_t3_06_incremental_feature_patch_allowed(tmp_path: Path):
++    """T3-06: 常规增量补丁与测试追加零误杀放行。"""
++    repo, base_sha = _init_temp_git_repo(
++        tmp_path,
++        {
++            "quantstudio/delivery/verify.py": "def verify_item(x):\n    assert x is not None\n    return True\n",
++            "tests/test_verify.py": "def test_ok():\n    assert True\n",
++        },
++    )
++    (repo / "quantstudio/delivery/verify.py").write_bytes(
++        b"def verify_item(x):\n    assert x is not None\n    return True\n\n"
++        b"def verify_extra(y):\n    if y < 0:\n        raise ValueError('neg')\n    return y\n"
++    )
++    (repo / "tests/test_verify.py").write_bytes(
++        b"def test_ok():\n    assert True\n\n"
++        b"def test_extra_raises():\n    assert 1 + 1 == 2\n"
++    )
++    _git(repo, "add", ".")
++    _git(repo, "commit", "-m", "incremental guard and test")
++    head_sha = _git(repo, "rev-parse", "HEAD")
++
++    rc, res = _run_rollback("--repo", str(repo), "--base", base_sha, "--head", head_sha)
++    assert rc == 0, res
++    assert res["matched_rules"] == []
++
++
++def test_t3_07_c1_2_and_c2_1_cross_window_standard_case():
++    """T3-07: C1-2 (120m 上限回拨) + C2-1 (21:30 P0 240m -> 次工作日 12:30)。"""
++    tracker = _load_tracker()
++
++    # 1) T3 §3.2 标准算例：工作日 2026-12-16 21:30 起算，P0 240m -> 次工作日 12:30
++    deadline = tracker.compute_deadline("2026-12-16T21:30:00+08:00", 240, level="P0")
++    assert deadline == "2026-12-17T12:30:00+08:00"
++
++    # 跨周末场景：周五 21:30 -> 下周一 12:30
++    deadline_fri = tracker.compute_deadline("2026-12-18T21:30:00+08:00", 240, level="P0")
++    assert deadline_fri == "2026-12-21T12:30:00+08:00"
++
++    # 2) M1：确认延迟 120m59s (7259s > 7200s) 必须回拨；121m 同理；120m00s 不回拨
++    ev_120m59s = tracker.evaluate_event({
++        "event_id": "T3-C12-SEC",
++        "level": "P2",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T12:00:59+08:00",
++        "first_response_at": "2026-12-16T12:10:00+08:00",
++        "fixed_at": "2026-12-16T13:00:00+08:00",
++    })
++    assert ev_120m59s["triage_delay_seconds"] == 7259
++    assert ev_120m59s["triage_delay_minutes"] == 120
++    assert ev_120m59s["c1_2_fallback_to_reported"] is True
++    assert ev_120m59s["sla_clock_start"] == "2026-12-16T10:00:00+08:00"
++    assert ev_120m59s["response_minutes"] == 130
++    assert ev_120m59s["fix_minutes"] == 180
++
++    # 确认延迟 121m (>120m) 同样回拨
++    ev_late = tracker.evaluate_event({
++        "event_id": "T3-C12-LATE",
++        "level": "P2",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T12:01:00+08:00",
++        "first_response_at": "2026-12-16T12:10:00+08:00",
++        "fixed_at": "2026-12-16T13:00:00+08:00",
++    })
++    assert ev_late["triage_delay_minutes"] == 121
++    assert ev_late["c1_2_fallback_to_reported"] is True
++    assert ev_late["sla_clock_start"] == "2026-12-16T10:00:00+08:00"
++    assert ev_late["response_minutes"] == 130
++    assert ev_late["fix_minutes"] == 180
++
++    # 确认延迟刚好 120m00s (7200s <= 7200s) 不回拨
++    ev_ok = tracker.evaluate_event({
++        "event_id": "T3-C12-OK",
++        "level": "P2",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T12:00:00+08:00",
++        "first_response_at": "2026-12-16T12:10:00+08:00",
++        "fixed_at": "2026-12-16T13:00:00+08:00",
++    })
++    assert ev_ok["triage_delay_seconds"] == 7200
++    assert ev_ok["triage_delay_minutes"] == 120
++    assert ev_ok["c1_2_fallback_to_reported"] is False
++    assert ev_ok["sla_clock_start"] == "2026-12-16T12:00:00+08:00"
++    assert ev_ok["response_minutes"] == 10
++    assert ev_ok["fix_minutes"] == 60
++
++
++def test_t3_08_p0_two_stage_deduction_and_market_continuous(tmp_path: Path):
++    """T3-08: P0 两段制段 1 扣除（C2 + M2）与盘中连续计费判别性验证（N2）。"""
++    tracker = _load_tracker()
++
++    # 1) 段 1 耗时 40m（含段 1 挂起 15m -> 净段 1 = 25m <= 30m），
++    #    段 2 自 stage2_started_at 起算 220m，不扣减 P0 240m 额度 -> ON_TIME
++    base_two_stage = {
++        "event_id": "T3-P0-TWO-STAGE",
++        "level": "P0",
++        "reported_at": "2026-12-16T09:30:00+08:00",
++        "triaged_at": "2026-12-16T09:35:00+08:00",
++        "first_response_at": "2026-12-16T09:40:00+08:00",
++        "stage1_rollback": {
++            "started_at": "2026-12-16T09:40:00+08:00",
++            "completed_at": "2026-12-16T10:20:00+08:00",
++            "auth_waits": [
++                {
++                    "requested_at": "2026-12-16T09:45:00+08:00",
++                    "resolved_at": "2026-12-16T10:00:00+08:00",
++                    "label": "s1-auth",
++                }
++            ],
++        },
++        "stage2_started_at": "2026-12-16T10:20:00+08:00",
++        "fixed_at": "2026-12-16T14:00:00+08:00",
++    }
++    ev = tracker.evaluate_event(base_two_stage)
++    assert ev["stage1_rollback_minutes"] == 25
++    assert ev["stage1_on_time"] is True
++    assert ev["fix_minutes"] == 220
++    assert ev["in_p0_market_window"] is True
++    assert ev["market_window_minutes"] >= 220
++    assert ev["sla_status"] == "ON_TIME"
++
++    # M2：存在 stage1_rollback 但省略 stage2_started_at 时，仍须自动自 stage1.completed_at 起算（220m 而非 265m）
++    no_s2 = dict(base_two_stage)
++    no_s2.pop("stage2_started_at")
++    ev_m2 = tracker.evaluate_event(no_s2)
++    assert ev_m2["fix_clock_start"] == "2026-12-16T10:20:00+08:00"
++    assert ev_m2["fix_minutes"] == 220
++    assert ev_m2["sla_status"] == "ON_TIME"
++
++    # 若显式传入早于 stage1.completed_at 的 stage2_started_at 则 fail-closed 报错
++    bad_s2 = dict(base_two_stage, stage2_started_at="2026-12-16T10:00:00+08:00")
++    with pytest.raises(ValueError):
++        tracker.evaluate_event(bad_s2)
++
++    # 2) N2 判别性测试：构造窄工作窗 (13:00-22:00)，在 09:15 盘中起始对比 P0 vs P1
++    custom_policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
++    custom_policy["c2_1_workday_window"] = {"start": "13:00", "end": "22:00"}
++    narrow_policy_path = tmp_path / "narrow_policy.json"
++    narrow_policy_path.write_text(json.dumps(custom_policy), encoding="utf-8")
++
++    # P0 命中 p0_continuous_market_window (09:15-15:15)，优先按连续分钟计 -> 11:15
++    dl_p0 = tracker.compute_deadline(
++        "2026-12-16T09:15:00+08:00", 120, level="P0", policy_path=narrow_policy_path
++    )
++    assert dl_p0 == "2026-12-16T11:15:00+08:00"
++    # P1 不享 P0 盘中连续窗，必须等到工作窗 13:00 起算 -> 15:00
++    dl_p1 = tracker.compute_deadline(
++        "2026-12-16T09:15:00+08:00", 120, level="P1", policy_path=narrow_policy_path
++    )
++    assert dl_p1 == "2026-12-16T15:00:00+08:00"
++
++    # urgent_window=True 下夜间连续计时（不截断于 22:00）
++    dl_urgent = tracker.compute_deadline(
++        "2026-12-16T21:30:00+08:00", 240, level="P0", urgent_window=True
++    )
++    assert dl_urgent == "2026-12-17T01:30:00+08:00"
++
++
++def test_t3_09_n13_auth_suspend_long_upgrade_and_4h_reminders():
++    """T3-09: N13 授权挂起三列分离、LONG_SUSPEND 升级、重叠合并与恰满 4h 边界（N2）。"""
++    tracker = _load_tracker()
++
++    # 1) P0 挂起 45m (>30m 阈值)
++    ev_p0 = tracker.evaluate_event({
++        "event_id": "T3-N13-P0",
++        "level": "P0",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T10:05:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T10:05:00+08:00",
++                "resolved_at": "2026-12-16T10:50:00+08:00",
++                "label": "D-P0",
++            }
++        ],
++        "first_response_at": "2026-12-16T10:55:00+08:00",
++        "fixed_at": "2026-12-16T11:30:00+08:00",
++    })
++    assert ev_p0["wait_state"] == "LONG_SUSPEND_AWAITING_AUTH"
++    assert ev_p0["suspended_minutes"] == 45
++    assert ev_p0["response_minutes"] == 5
++    assert ev_p0["fix_minutes"] == 40
++    assert ev_p0["sla_status"] == "ON_TIME"
++
++    # 2) N2：重叠 auth_waits 归并后不重复发提醒（总 300m 仅 1 条 #1）
++    ev_p1 = tracker.evaluate_event({
++        "event_id": "T3-N13-P1",
++        "level": "P1",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T10:10:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T10:10:00+08:00",
++                "resolved_at": "2026-12-16T15:10:00+08:00",
++                "label": "D-P1-A",
++            },
++            {
++                "requested_at": "2026-12-16T11:00:00+08:00",
++                "resolved_at": "2026-12-16T15:00:00+08:00",
++                "label": "D-P1-OVERLAP",
++            },
++        ],
++        "first_response_at": "2026-12-16T15:20:00+08:00",
++        "fixed_at": "2026-12-16T16:10:00+08:00",
++    })
++    assert ev_p1["wait_state"] == "LONG_SUSPEND_AWAITING_AUTH"
++    assert ev_p1["suspended_minutes"] == 300
++    assert ev_p1["response_minutes"] == 10
++    assert ev_p1["fix_minutes"] == 60
++    assert ev_p1["reminders"] == ["AUTH_REMINDER #1 @ 2026-12-16 14:10"]
++
++    # 3) N2：恰满 240m（含端点）触发 #1，239m 零触发
++    ev_exact = tracker.evaluate_event({
++        "event_id": "T3-N13-EXACT-4H",
++        "level": "P1",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T10:00:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T10:00:00+08:00",
++                "resolved_at": "2026-12-16T14:00:00+08:00",
++                "label": "exact-4h",
++            }
++        ],
++        "first_response_at": "2026-12-16T14:05:00+08:00",
++        "fixed_at": "2026-12-16T14:30:00+08:00",
++    })
++    assert ev_exact["suspended_minutes"] == 240
++    assert ev_exact["reminders"] == ["AUTH_REMINDER #1 @ 2026-12-16 14:00"]
++
++    ev_239 = tracker.evaluate_event({
++        "event_id": "T3-N13-239M",
++        "level": "P1",
++        "reported_at": "2026-12-16T10:00:00+08:00",
++        "triaged_at": "2026-12-16T10:00:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T10:00:00+08:00",
++                "resolved_at": "2026-12-16T13:59:00+08:00",
++                "label": "just-under-4h",
++            }
++        ],
++        "first_response_at": "2026-12-16T14:05:00+08:00",
++        "fixed_at": "2026-12-16T14:30:00+08:00",
++    })
++    assert ev_239["suspended_minutes"] == 239
++    assert ev_239["reminders"] == []
++
++
++def test_t3_10_c5_p2_p3_thresholds_and_first_real_event():
++    """T3-10: C5 P2/P3 补充挂起阈值验证与首条实录 T3-20261216-001 实算。"""
++    tracker = _load_tracker()
++
++    # 首条实录 T3-20261216-001（RFP-M2-004 test_d2_04b 裁定）
++    real_ev = tracker.evaluate_event({
++        "event_id": "T3-20261216-001",
++        "level": "P2",
++        "reported_at": "2026-12-16T15:15:57+08:00",
++        "triaged_at": "2026-12-16T15:27:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T15:27:00+08:00",
++                "resolved_at": "2026-12-16T15:50:00+08:00",
++                "label": "D-test_d2_04b",
++            }
++        ],
++        "first_response_at": "2026-12-16T15:52:00+08:00",
++        "fixed_at": "2026-12-16T16:32:16+08:00",
++    })
++    assert real_ev["triage_delay_minutes"] == 11
++    assert real_ev["response_minutes"] == 2
++    assert real_ev["fix_minutes"] == 42
++    assert real_ev["suspended_minutes"] == 23
++    assert real_ev["stage1_rollback_minutes"] is None
++    assert real_ev["wait_state"] == "SHORT_WAIT_AUTH"
++    assert real_ev["sla_status"] == "ON_TIME"
++
++    # P2 挂起 250m (>240m 补充阈值) 升级
++    p2_long = tracker.evaluate_event({
++        "event_id": "T3-P2-LONG",
++        "level": "P2",
++        "reported_at": "2026-12-16T09:00:00+08:00",
++        "triaged_at": "2026-12-16T09:10:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T09:10:00+08:00",
++                "resolved_at": "2026-12-16T13:20:00+08:00",
++                "label": "D-P2",
++            }
++        ],
++        "first_response_at": "2026-12-16T13:25:00+08:00",
++        "fixed_at": "2026-12-16T14:00:00+08:00",
++    })
++    assert p2_long["wait_state"] == "LONG_SUSPEND_AWAITING_AUTH"
++    assert p2_long["reminders"] == ["AUTH_REMINDER #1 @ 2026-12-16 13:10"]
++
++    # P3 挂起 1450m (>1440m 补充阈值) 升级
++    p3_long = tracker.evaluate_event({
++        "event_id": "T3-P3-LONG",
++        "level": "P3",
++        "reported_at": "2026-12-16T09:00:00+08:00",
++        "triaged_at": "2026-12-16T09:10:00+08:00",
++        "auth_waits": [
++            {
++                "requested_at": "2026-12-16T09:10:00+08:00",
++                "resolved_at": "2026-12-17T09:20:00+08:00",
++                "label": "D-P3",
++            }
++        ],
++        "first_response_at": "2026-12-17T09:30:00+08:00",
++        "fixed_at": "2026-12-17T10:00:00+08:00",
++    })
++    assert p3_long["wait_state"] == "LONG_SUSPEND_AWAITING_AUTH"
++    assert len(p3_long["reminders"]) == 6
++
++
++def test_t3_11_ledger_schema_and_forbidden_word_placeholder_guard():
++    """T3-11: 激活台账 Schema（含 C3 等待用户授权专列）与占位/禁词扫检。"""
++    tracker = _load_tracker()
++    assert LEDGER_PATH.is_file(), f"缺少激活台账: {LEDGER_PATH}"
++    md_text = LEDGER_PATH.read_text(encoding="utf-8")
++    report = tracker.validate_ledger_markdown(md_text, str(POLICY_PATH))
++    assert report["ok"] is True, report
++    assert "等待用户授权" in report["headers"]
++    assert len(report["headers"]) == 10
++    assert report["row_count"] >= 1
++    assert "T3-20261216-001" in md_text
++    assert "ON_TIME（已由 scripts/t3_sla_tracker.py 实算复核通过）" in md_text
++
++    # 正向（R2）：真实无授权等待记录 0m / 0 分钟 必须放行，不误杀
++    zero_wait_ok = tracker.validate_ledger_row(
++        {
++            "事件ID": "OK-ZERO-WAIT",
++            "级别": "P2",
++            "关联任务与摘要": "真实无授权等待记录",
++            "上报→分级确认耗时": "5m",
++            "响应耗时": "2m",
++            "段1回退耗时(P0)": "N/A（非 P0）",
++            "修复耗时": "10m",
++            "累计挂起时长": "0m（无授权等待）",
++            "等待用户授权": "无",
++            "SLA 状态": "ON_TIME",
++        },
++        str(POLICY_PATH),
++    )
++    assert zero_wait_ok["ok"] is True, zero_wait_ok
++
++    # 反证：遇到模糊禁词、未生效占位符、执行列裸 0m 或前后矛盾零挂起必拒
++    vague = "尽" + "快"
++    bad_vague = tracker.validate_ledger_row(
++        {
++            "事件ID": "BAD-1",
++            "级别": "P2",
++            "关联任务与摘要": f"测试{vague}处理",
++            "上报→分级确认耗时": "5m",
++            "响应耗时": "2m",
++            "段1回退耗时(P0)": "N/A（非 P0）",
++            "修复耗时": "10m",
++            "累计挂起时长": "无授权等待",
++            "等待用户授权": "无",
++            "SLA 状态": "ON_TIME",
++        },
++        str(POLICY_PATH),
++    )
++    assert bad_vague["ok"] is False
++
++    bad_placeholder = tracker.validate_ledger_row(
++        {
++            "事件ID": "BAD-2",
++            "级别": "P2",
++            "关联任务与摘要": "测试占位符",
++            "上报→分级确认耗时": "5m",
++            "响应耗时": "N/A（机制未生效，待 D2）",
++            "段1回退耗时(P0)": "N/A（非 P0）",
++            "修复耗时": "10m",
++            "累计挂起时长": "无授权等待",
++            "等待用户授权": "无",
++            "SLA 状态": "ON_TIME",
++        },
++        str(POLICY_PATH),
++    )
++    assert bad_placeholder["ok"] is False
++
++    bad_exec_zero = tracker.validate_ledger_row(
++        {
++            "事件ID": "BAD-EXEC-0",
++            "级别": "P2",
++            "关联任务与摘要": "执行列无佐证裸零",
++            "上报→分级确认耗时": "5m",
++            "响应耗时": "2m",
++            "段1回退耗时(P0)": "N/A（非 P0）",
++            "修复耗时": "0m",
++            "累计挂起时长": "0m",
++            "等待用户授权": "无",
++            "SLA 状态": "ON_TIME",
++        },
++        str(POLICY_PATH),
++    )
++    assert bad_exec_zero["ok"] is False
++
++    bad_contradict = tracker.validate_ledger_row(
++        {
++            "事件ID": "BAD-3",
++            "级别": "P2",
++            "关联任务与摘要": "等待与零挂起矛盾",
++            "上报→分级确认耗时": "5m",
++            "响应耗时": "2m",
++            "段1回退耗时(P0)": "N/A（非 P0）",
++            "修复耗时": "10m",
++            "累计挂起时长": "0m",
++            "等待用户授权": "已结束｜卡点=D-1｜状态=SHORT_WAIT_AUTH",
++            "SLA 状态": "ON_TIME",
++        },
++        str(POLICY_PATH),
++    )
++    assert bad_contradict["ok"] is False
++
++
++def test_t3_12_parity_inventory_no_regression():
++    """T3-12: 激活后对既有 check_three_end_parity_inventory.py 零退化门。"""
++    assert PARITY_SCRIPT.is_file()
++    proc = subprocess.run(
++        [
++            sys.executable,
++            str(PARITY_SCRIPT),
++            "--repo",
++            str(REPO_ROOT),
++            "--source",
++            "worktree",
++            "--strict",
++            "--json",
++        ],
++        cwd=str(REPO_ROOT),
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++    )
++    assert proc.returncode == 0, proc.stderr + proc.stdout
++    data = json.loads(proc.stdout)
++    assert data["all_passed"] is True
++    assert data["coverage"]["covered_count"] == 144
++    assert data["coverage"]["uncovered_count"] == 0
