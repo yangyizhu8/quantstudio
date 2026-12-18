@@ -1,0 +1,28 @@
+SAMPLED_AT=2026-12-18T19:44:56+08:00
+TARGET_NODEID=tests.test_full_scope::test_latest_check[SPEC-T3-FULL-001-R01-conflict]
+COMMIT_A=1a6bed919222155eb584f90e384108e5049e185a
+
+=== 1. STATIC COUPLING CHECK ===
+tests/test_full_scope.py matches(g2_pass_through|test_delivery_g2_pass_through) = 0
+quantstudio/pipeline/full_scope.py matches(g2_pass_through|test_delivery_g2_pass_through) = 0
+tests/test_full_scope.py matches(stats) = 0
+
+=== 2. TRANSIENT MECHANISM ANCHOR ===
+quantstudio/pipeline/full_scope.py:32-33: _BUSY_MS = 100, _HOLD_NS = 250_000_000
+quantstudio/pipeline/full_scope.py:297-307: sqlite3 BEGIN IMMEDIATE with timeout_ms=0 + PRAGMA synchronous=FULL + hard 100ms wait_ns budget -> Windows disk/scheduler jitter >100ms raises ScopeError("BUDGET").
+
+=== 3. JOINT SAME-PROCESS RUN (G2 + full_scope test_latest_check) ===
+JOINT_EXIT_CODE=0
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_item_and_bad_version_arg_raise PASSED [ 92%]
+tests/test_full_scope.py::test_latest_check[SPEC-T3-FULL-001-R01] PASSED [ 95%]
+tests/test_full_scope.py::test_latest_check[SPEC-T3-FULL-001-R01-conflict] PASSED [ 97%]
+tests/test_full_scope.py::test_latest_check[SPEC-T3-FULL-001-R06-pointers] PASSED [100%]
+
+====================== 42 passed, 34 deselected in 1.10s ======================
+
+=== 4. 5x ISOLATED DIAGNOSTIC RUNS ===
+RUN_1: exit_code=0 duration_s=6.58 | ====================== 1 passed, 36 deselected in 0.35s =======================
+RUN_2: exit_code=0 duration_s=5.69 | ====================== 1 passed, 36 deselected in 0.29s =======================
+RUN_3: exit_code=0 duration_s=6.06 | ====================== 1 passed, 36 deselected in 0.32s =======================
+RUN_4: exit_code=0 duration_s=6.09 | ====================== 1 passed, 36 deselected in 0.31s =======================
+RUN_5: exit_code=0 duration_s=6.23 | ====================== 1 passed, 36 deselected in 0.28s =======================

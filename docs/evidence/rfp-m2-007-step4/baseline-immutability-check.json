@@ -1,0 +1,92 @@
+{
+  "sampled_at": "2026-12-18T18:13:17+08:00",
+  "base_commit": "3bd77f610047dd88236406e228ca02c7e160f996",
+  "commit_a": "1a6bed919222155eb584f90e384108e5049e185a",
+  "all_external_and_main_baselines_matched": true,
+  "worktree_protected_files_matched": true,
+  "worktree_stats_py_sha256": "9B6F3BB229FCF04435A401AF603E416CE29AED00C4ACF21CBFF7A1546A5CC8B0",
+  "worktree_test_delivery_stats_sha256": "B5353D6AF028C0BCFA02090772836B20DED0DBCA953C8782CE29A083435AC5CB",
+  "worktree_delivery_init_sha256": "F1F8E3636721BE5B6D0701FF3F24C1002118DF03951066701AF87452BA650E65",
+  "entries": [
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/quantstudio/delivery/stats.py",
+      "expected_size": 41059,
+      "actual_size": 41059,
+      "expected_sha256": "9B6F3BB229FCF04435A401AF603E416CE29AED00C4ACF21CBFF7A1546A5CC8B0",
+      "actual_sha256": "9B6F3BB229FCF04435A401AF603E416CE29AED00C4ACF21CBFF7A1546A5CC8B0",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/tests/test_delivery_stats.py",
+      "expected_size": 44178,
+      "actual_size": 44178,
+      "expected_sha256": "B5353D6AF028C0BCFA02090772836B20DED0DBCA953C8782CE29A083435AC5CB",
+      "actual_sha256": "B5353D6AF028C0BCFA02090772836B20DED0DBCA953C8782CE29A083435AC5CB",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md",
+      "expected_size": 88350,
+      "actual_size": 88350,
+      "expected_sha256": "51E5CA73777DC74F4155FE544A521FCDC62F0CC08424841EC0AEAD310CE339B7",
+      "actual_sha256": "51E5CA73777DC74F4155FE544A521FCDC62F0CC08424841EC0AEAD310CE339B7",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/M2立项范围与首个待批框架修复提案-20261214.md",
+      "expected_size": 12470,
+      "actual_size": 12470,
+      "expected_sha256": "1237479ECBA5DC02F4711890EC0051A95AB2933DBA768047D734304B97CB0C50",
+      "actual_sha256": "1237479ECBA5DC02F4711890EC0051A95AB2933DBA768047D734304B97CB0C50",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/未完成与独立登记清单.md",
+      "expected_size": 36546,
+      "actual_size": 36546,
+      "expected_sha256": "9BEF841C5C6C022388D7732BA3A92EBD2C3C85E8AFB21F5024D573439ADCEA60",
+      "actual_sha256": "9BEF841C5C6C022388D7732BA3A92EBD2C3C85E8AFB21F5024D573439ADCEA60",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json",
+      "expected_size": 681280,
+      "actual_size": 681280,
+      "expected_sha256": "03F750CA2DD8AD10BF1416749D7357F58099C69D0539A851A63D4255FEF103B8",
+      "actual_sha256": "03F750CA2DD8AD10BF1416749D7357F58099C69D0539A851A63D4255FEF103B8",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md",
+      "expected_size": 2766,
+      "actual_size": 2766,
+      "expected_sha256": "07141C5156330B5937582E6987CBD568CB756CD972CAE9104CD776F7ED6C4948",
+      "actual_sha256": "07141C5156330B5937582E6987CBD568CB756CD972CAE9104CD776F7ED6C4948",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/review-01-acceptance/interface.md",
+      "expected_size": 6682,
+      "actual_size": 6682,
+      "expected_sha256": "69208A48052E056C41970FF2C6D4BA934E8ECDCF8DCBA07F70DFE7BFBBC92E27",
+      "actual_sha256": "69208A48052E056C41970FF2C6D4BA934E8ECDCF8DCBA07F70DFE7BFBBC92E27",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/coordination/WM02-WM01-release-20261215/WM01-ruling.txt",
+      "expected_size": 509,
+      "actual_size": 509,
+      "expected_sha256": "B570F4253B97A07BCB2147BD820D59A5D7BE2F4084552A509CBB7E5C64CBA6A5",
+      "actual_sha256": "B570F4253B97A07BCB2147BD820D59A5D7BE2F4084552A509CBB7E5C64CBA6A5",
+      "matched": true
+    },
+    {
+      "path": "D:/miniQMT策略实盘/QuantStudio/docs/evidence/session-attribution.json",
+      "expected_size": 2979,
+      "actual_size": 2979,
+      "expected_sha256": "BD0118366B2255123B58CBB622DF00839BC1DEF7A0DDE03C7BAECD204C56A466",
+      "actual_sha256": "BD0118366B2255123B58CBB622DF00839BC1DEF7A0DDE03C7BAECD204C56A466",
+      "matched": true
+    }
+  ]
+}

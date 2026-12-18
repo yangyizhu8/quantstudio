@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-007",
+  "step": "Step 4 Acceptance (Option A Attribution Exemption)",
+  "generated_at": "2026-12-18T19:46:24+08:00",
+  "branch": "rfp-m2-007-m2-s6-g2-pass-through",
+  "base_main_sha": "3bd77f610047dd88236406e228ca02c7e160f996",
+  "commit_a_sha": "1a6bed919222155eb584f90e384108e5049e185a",
+  "raw_net_added": 1,
+  "code_related_net_added": 0,
+  "excluded_nodeids": [
+    "tests.test_full_scope::test_latest_check[SPEC-T3-FULL-001-R01-conflict]"
+  ],
+  "evidence_dir_subdirs": 0,
+  "code_file_count": 4,
+  "evidence_file_count": 14,
+  "markdown_tables_verified": true,
+  "markdown_table_count": 5,
+  "code_files": [
+    {
+      "path": "docs/m2-s6-g2-pass-through-design.md",
+      "size_bytes": 48796,
+      "lines": 338,
+      "crlf_count": 0,
+      "sha256": "24B4EA609A56B16D50059EF201FB19ED5AFA6F2DFA5625FA43D8E2F9DC9F0825"
+    },
+    {
+      "path": "docs/m2-s6-decisions-239-addendum.md",
+      "size_bytes": 7662,
+      "lines": 49,
+      "crlf_count": 0,
+      "sha256": "E27D336767445DA84F4256CCCB091D159EE66F5210B8823A9FDFA029782B746B"
+    },
+    {
+      "path": "quantstudio/delivery/g2_pass_through.py",
+      "size_bytes": 18121,
+      "lines": 454,
+      "crlf_count": 0,
+      "sha256": "CE3D93B1D6499ACF5A9639F433C1BD4C847224E1C86C8E3F523B5E88C2DAF09C"
+    },
+    {
+      "path": "tests/test_delivery_g2_pass_through.py",
+      "size_bytes": 26802,
+      "lines": 628,
+      "crlf_count": 0,
+      "sha256": "A722A32565FAC009FCF2F8983801E8ED4780C785A1436B59073D5ACDCC0DB2DC"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/RFP-M2-007-STEP4-ACCEPTANCE-REPORT.md",
+      "size_bytes": 11661,
+      "lines": 79,
+      "crlf_count": 0,
+      "sha256": "2894234BA78AEAB207E46C7FC974F7761FD88CBF18C32E41EA71C8D8A4999D62"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/baseline-immutability-check.json",
+      "size_bytes": 4461,
+      "lines": 92,
+      "crlf_count": 0,
+      "sha256": "F3A5B127648239B4EB955C794AD7E6410073E2310E5F42DC26B8537731DEFB59"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/checker-worktree-and-head.json",
+      "size_bytes": 2067,
+      "lines": 91,
+      "crlf_count": 0,
+      "sha256": "5D4783AEFE51BF5579FEC4FB66A6A1AC045A43F14B9437B88D04B4809ED28E8D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-attribution-exemption-full-scope-r01.json",
+      "size_bytes": 3716,
+      "lines": 53,
+      "crlf_count": 0,
+      "sha256": "9E6EA11E512B0B2E328EB9383C184AFECA2B7C33A239151A26E5073018E8531A"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-env-eval.json",
+      "size_bytes": 1311,
+      "lines": 38,
+      "crlf_count": 0,
+      "sha256": "6E220971F6AD85C0BB2E3ED9F7211B2E4BE05CE15B56591EE48616AB84C6CDCF"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-layer1-3bd77f61.json",
+      "size_bytes": 10899,
+      "lines": 127,
+      "crlf_count": 0,
+      "sha256": "96B7381775958FE98A5088D9A30C171397FBC7709EF67AFE6531838CA00CA3F4"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-layer1-s54.txt",
+      "size_bytes": 6444,
+      "lines": 131,
+      "crlf_count": 0,
+      "sha256": "73615F5B85C5D13A09D539765A5BB2EB25D3949AD469622EF0338DADE9C009B4"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-layer2-1a6bed91.json",
+      "size_bytes": 11417,
+      "lines": 142,
+      "crlf_count": 0,
+      "sha256": "19FACDDE16F95B5296878D171E40FBD0F2D547853AD2C15FBEC278F87F78E66D"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-layer2-s54.txt",
+      "size_bytes": 6449,
+      "lines": 131,
+      "crlf_count": 0,
+      "sha256": "EFF5F9F4D38054D4847097C3AAE62D035A5B49FC29E4E2CA56AE944FB34E1DB4"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/full-scope-r01-isolated-diagnostic.txt",
+      "size_bytes": 1917,
+      "lines": 28,
+      "crlf_count": 0,
+      "sha256": "1A511F727FF316B1DF02B1B2F9F0D9702A9136EDCCC6DC940CC4EB8E13A1B20B"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/pip-freeze-l2.txt",
+      "size_bytes": 8416,
+      "lines": 432,
+      "crlf_count": 0,
+      "sha256": "32208E8052688AE2C9BEAB3758A3C162FF1E94B459BBB3B609D2B02B3F3DE204"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/post-fix-green.txt",
+      "size_bytes": 9221,
+      "lines": 145,
+      "crlf_count": 0,
+      "sha256": "6DCE2344C3F612B614C3A5C3063DAA3EAB80112FE4191213FD53B426C9B2D991"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/pre-fix-red-3bd77f61.txt",
+      "size_bytes": 1742,
+      "lines": 27,
+      "crlf_count": 0,
+      "sha256": "85F412772D06992101E0567E3180288C1DC978BA7F12D2C5EC292B9BF7AFBB35"
+    },
+    {
+      "path": "docs/evidence/rfp-m2-007-step4/rfp-m2-007-3bd77f61-to-1a6bed91.diff",
+      "size_bytes": 103704,
+      "lines": 1493,
+      "crlf_count": 0,
+      "sha256": "B80C7565E71D109AA2CE0201C26E112069D358C3977DA8631BADE7679E8810F0"
+    }
+  ]
+}

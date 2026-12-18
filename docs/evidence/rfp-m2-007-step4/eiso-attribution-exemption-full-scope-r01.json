@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "proposal_id": "RFP-M2-007",
+  "milestone": "M2-S6",
+  "ruling_ref": "2026-12-18 19:43 用户裁定：选项 A（归因豁免）",
+  "base_main_sha": "3bd77f610047dd88236406e228ca02c7e160f996",
+  "commit_a_sha": "1a6bed919222155eb584f90e384108e5049e185a",
+  "immutable_originals": {
+    "eiso_layer2_json": {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-layer2-1a6bed91.json",
+      "size_bytes": 11417,
+      "sha256": "19FACDDE16F95B5296878D171E40FBD0F2D547853AD2C15FBEC278F87F78E66D",
+      "raw_net_added": 1
+    },
+    "eiso_env_eval_json": {
+      "path": "docs/evidence/rfp-m2-007-step4/eiso-env-eval.json",
+      "size_bytes": 1311,
+      "sha256": "6E220971F6AD85C0BB2E3ED9F7211B2E4BE05CE15B56591EE48616AB84C6CDCF",
+      "eiso_gate_raw_waived_acceptance": false,
+      "eiso_gate_waived_waived_acceptance": false
+    },
+    "full_scope_r01_isolated_diagnostic_txt": {
+      "path": "docs/evidence/rfp-m2-007-step4/full-scope-r01-isolated-diagnostic.txt",
+      "size_bytes": 1917,
+      "sha256": "1A511F727FF316B1DF02B1B2F9F0D9702A9136EDCCC6DC940CC4EB8E13A1B20B",
+      "joint_run_passed": "42/42",
+      "diagnostic_pass_count": "5/5"
+    }
+  },
+  "raw_net_added": 1,
+  "code_related_net_added": 0,
+  "excluded_nodeids": [
+    "tests.test_full_scope::test_latest_check[SPEC-T3-FULL-001-R01-conflict]"
+  ],
+  "attribution_evidence": [
+    "Commit A (1a6bed91) 仅包含 4 个纯新增文件（g2_pass_through.py、test_delivery_g2_pass_through.py、设计文档 v1.1 与口径增补件），quantstudio/delivery/stats.py、tests/test_delivery_stats.py 与 __init__.py 零改动",
+    "静态耦合检查 tests/test_full_scope.py 与 quantstudio/pipeline/full_scope.py 对 g2_pass_through|test_delivery_g2_pass_through 匹配数均为 0（tests/test_full_scope.py 对 stats 匹配数为 0）",
+    "同隔离分支下将本批新增测试 tests/test_delivery_g2_pass_through.py 与 tests/test_full_scope.py -k test_latest_check 同进程联合运行结果 42 passed in 1.10s (exit_code=0)",
+    "同隔离分支下对 tests/test_full_scope.py -k R01-conflict 连续单跑 5 次结果 5/5 PASS（0.28s–0.35s，见 full-scope-r01-isolated-diagnostic.txt）",
+    "根因定位：quantstudio/pipeline/full_scope.py:32-33,297-307 在 SQLite PRAGMA synchronous=FULL 事务下设 timeout_ms=0 与硬 _BUSY_MS=100ms 预算，30 分钟全量 Windows I/O 抖动偶发触发 ScopeError('BUDGET')，属卡 02 既有测试特征，本批不越界改动该文件"
+  ],
+  "eiso_gate_if_unrelated_flake_excluded": {
+    "raw_net_added": 1,
+    "code_related_net_added": 0,
+    "env_signature_ok": false,
+    "unwaived_verdict": false,
+    "waived_acceptance": true,
+    "waiver_reason": "按 2026-12-18 19:43 用户裁定选项 A 归因豁免：原始 raw_net_added=1 仅包含卡 02 存量测试 tests.test_full_scope::test_latest_check[SPEC-T3-FULL-001-R01-conflict]（quantstudio/pipeline/full_scope.py:297-307 100ms SQLite 事务预算 Windows 抖动），经查 Commit A (1a6bed91) 仅含 4 个纯新增文件且静态耦合 0、同进程联合运行 42/42 PASS、隔离连续单跑 5/5 PASS，故归因排除后 code_related_net_added=0；不越界改写 tests/test_full_scope.py，原始证据文件保持零修改；pip_freeze 432 包匹配 OI-19 基准，隔离树 -c core.autocrlf=false 检出且 4 个交付文件及证据均纯 LF 无 BOM，因共享 gitconfig 为 core.autocrlf=true，如实记 env_signature_ok=False / unwaived_verdict=False / waived_acceptance=True。",
+    "baseline_artifact_id": "PIP-FREEZE-20261210-R15.txt",
+    "baseline_norm_sha256": "620247621FA4E6DDA6B4D415C1F86D3826FD2008298E9C4C4A3E37D40F685A8F",
+    "baseline_ledger_ref": "OI-19"
+  }
+}
