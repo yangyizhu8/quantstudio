@@ -164,3 +164,36 @@
 1. **细则 ①（SSOT 路径与 `config/` 跨仓同步口径）**：三端对照清单 SSOT 固定存放于 **`config/three_end_parity_inventory.json`**。鉴于 `QuantStudio-trading/trading-runtime/scripts/check-drift.ps1:103` 的 `$twoPaths` 已追踪 `config/` 目录，本提案在 Step ⑤ 经用户确认合并主仓 `main` 后**必须触发铁律 14 同步门**：随主仓同步合入 `QuantStudio-trading`、核验 `check-drift`（`pull=0`、`push` 两点 8 路径 `PASS`）并登记交易线 `docs/sync-ledger.md`；Step ①–④ 阶段严禁写入交易仓。
 2. **细则 ②（`--source worktree|head` 与 CI 默认口径）**：`scripts/check_three_end_parity_inventory.py` 支持 `--source {worktree,head}` 双只读模式——**本地验收与 CI 默认值为 `--source worktree`**（实时捕获工作树入口变化），**`--source head` 仅作基线对照/回溯模式**；两模式均执行只读静态解析，绝不写入源文件。
 3. **细则 ③（4 域行为实跑 + `W1`/`W5` 豁免与逐域 `>= 3` 数量表）**：按 `§3.2.1` 逐域数量表（4 域合计 `14` 条，每域 `4/3/3/4 >= 3`）执行行为级 Parity 测试，并按 `§3.2.2` 在清单 `known_gaps` 显式登记 `W1_CONVERT_BEHAVIOR_EXEMPT` 与 `W5_CONVERT_BEHAVIOR_EXEMPT` 的豁免理由、`owner` 及补测触发条件。
+
+## 五、Step ⑤（批 A）合入与跨仓同步收口锚点
+
+来源为交易仓固定提交 `1a7549f969a4221d14b20a4ecec11a97ed112911:docs/sync-ledger.md` 第 508–518 行。提交时间、双亲与变更量以 Git 提交记录为准。
+
+**本地合入与回退锚点**
+
+- 主仓于 `2026-12-16 01:27:00 +0800` 从 `6aef5713687e376413455138204cf37ead7cb3a3` 经 `merge --no-ff` 合入 `cf1ba2ea15cb7d893bf5152ee7554e2ca7facbad`，生成 `430bdea10c8c33dba899eab355d4682e4a5c7fa2`。变更量为 `16 files changed, 6275 insertions(+)`，包含 `4` 份核心文件和 `12` 份 Step ④ 证据文件。
+- 主仓注解回退标签 `pre-rfp-m2-003-6aef5713` 的标签对象 `ad66ba881b69d80c5ad2e9203643162b23662ffd` 指向 `6aef5713687e376413455138204cf37ead7cb3a3`。
+- 交易仓注解回退标签 `pre-rfp-m2-003-eb4fabf1` 的标签对象 `5747816eee3042faa18bbace3cee5b3df9cbbe1b` 指向 `eb4fabf16c9c3f2ed79fd156ddca81dd7c28089b`。
+- 交易仓于 `2026-12-16 01:33:53 +0800` 同步合并为 `d015f90c7f8459e6ef1586f76ad80db6ef5af1cb`，双亲为 `eb4fabf16c9c3f2ed79fd156ddca81dd7c28089b` 和 `430bdea10c8c33dba899eab355d4682e4a5c7fa2`。合并零冲突，变更量为 `16 files changed, 6275 insertions(+)`。
+- 交易仓于 `2026-12-16 01:35:11 +0800` 以单文件提交 `1a7549f969a4221d14b20a4ecec11a97ed112911` 登记 `docs/sync-ledger.md` 第 508–518 行。
+
+**四份核心文件的纯 LF Git Blob SHA-256**
+
+- `config/three_end_parity_inventory.json` 为 `100e9821360e8f20aa16f6b8e2b953063175932db60e5cd9fa45acb38e16dc6a`。
+- `scripts/check_three_end_parity_inventory.py` 为 `06193d9790824cd19ca5e81ecc433aa4a2b28ffb679fa7b63e7cfac1d12dc756`。
+- `tests/test_m2_s2_three_end_behavior_parity.py` 为 `3cc38a54bfb70cbde361c1c6813e1c2c5941a491f00617594c969d91f72ea420`。
+- `docs/m2-s2-three-end-parity-inventory-and-tests-design.md` 在 Step ⑤ 合入时的 Git Blob 与 PB-2 追加前 `HEAD` 快照一致，SHA-256 为 `3bf2a176fc87ada459d2f566a78a37ee4108433f7a099e84bd6c2c235f947189`。
+
+**门禁与验收读数**
+
+- 机检 `--source worktree` 与 `--source head` 均为 `exit 0`，`144/144` 全覆盖，`3` 豁免，`0` 未覆盖。
+- 行为单测 `tests/test_m2_s2_three_end_behavior_parity.py` 在主仓为 `14 passed in 11.87s`，在交易仓为 `14 passed in 10.83s`。
+- 关联回归 `test_three_end_policy_contract.py` 与 `test_m2_s1_handoff_manifest.py` 合计 `43 passed in 10.68s`。
+- `S54` 干净 LF 融合树 `430bdea1` 为 `754 passed, 1 failed, 12 skipped in 111.91s`。唯一失败为他线 `eb25b467` 存量用例 `test_sync_config_and_preloaded_cost[SPEC-T3-OBS-001-scope-and-overhead]`。
+- `S54` 主仓工作树为 `758 passed, 8 failed, 1 skipped in 168.67s`。
+- `check-drift` 的 `Drift_pull` 为 `TR_DRIFT_PULL_EXIT=0`（PASS）。
+- `check-drift` 的 `Drift_push` 为 `TR_DRIFT_PUSH_EXIT=1`。两点共享层 `8` 路径直核 `PASS`，三点差异 `13` 项仅包含既有 `3` 项他线 `docs/` 与既有 `dc66d9ba` 规则 B 同步 `10` 项，本批 `16` 路径新增漂移为 `0`。
+- `ci-smoke.ps1 -SkipCargo -SkipAgentQuant` 为 `TR_CISMOKE_EXIT=0`（`[ci-smoke] ALL PASS`），共享层 10 个文件的回归读数为 `64 passed, 1 skipped in 6.14s`。
+- 远端推送为零次 `git push`，遵循 `T1-D4` 和用户裁定 1 = A。
+
+本节仅补录 `M2-S2` Step ⑤ 批 A 的既有合入与验收证据。相对 `HEAD`（`3bd77f61`），本文档仅追加本节，`§一–§四` 保留原记录，`W1`/`W5` 沿用既有豁免状态。铁律 20 的满足状态以其对应验收结论为准。
