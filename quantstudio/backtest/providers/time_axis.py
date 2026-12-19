@@ -21,8 +21,17 @@ from __future__ import annotations
 
 import pandas as pd
 
-DAY_MS = 86_400_000
-CST_OFFSET_MS = 28_800_000  # Asia/Shanghai = UTC+8
+__all__ = [
+    "DAY_MS",
+    "CST_OFFSET_MS",
+    "start_ms",
+    "end_ms",
+    "day_start_ms",
+    "is_day_start_ms",
+]
+
+DAY_MS = 86_400_000  # 一天的毫秒数：24 * 60 * 60 * 1000
+CST_OFFSET_MS = 28_800_000  # Asia/Shanghai = UTC+8，即 8 * 60 * 60 * 1000 毫秒
 
 
 def start_ms(date: str) -> int:
@@ -38,7 +47,7 @@ def end_ms(date: str) -> int:
     return start_ms(date) + DAY_MS - 1
 
 
-def day_start_ms(ms):
+def day_start_ms(ms: int | pd.Series) -> int | pd.Series:
     """任意 epoch ms（标量 int 或 pandas Series）→ 其所属 CST 自然日的零点 epoch ms。
 
     **标量与向量共用同一表达式**，保证 DataFrame 列归一（预取路径）与单值判据
@@ -51,6 +60,6 @@ def day_start_ms(ms):
     return (ms + CST_OFFSET_MS) // DAY_MS * DAY_MS - CST_OFFSET_MS
 
 
-def is_day_start_ms(ms) -> bool:
+def is_day_start_ms(ms: int) -> bool:
     """`ms` 本身是否恰为某个 CST 日界（标量）。"""
     return int(ms) == int(day_start_ms(int(ms)))
