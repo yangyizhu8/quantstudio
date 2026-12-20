@@ -736,3 +736,72 @@ def test_t3_12_parity_inventory_no_regression():
     assert data["all_passed"] is True
     assert data["coverage"]["covered_count"] == 144
     assert data["coverage"]["uncovered_count"] == 0
+
+
+def test_t3_13_spec_t3_tracker_edge_001_arrow_timestamps_and_inverted_fix_time():
+    """T3-13 (SPEC-T3-TRACKER-EDGE-001): 箭头两侧时间戳校验与 fixed_at < fix_start 防御。"""
+    tracker = _load_tracker()
+
+    def _make_row(fix_cell: str) -> dict[str, str]:
+        return {
+            "事件ID": "EDGE-001",
+            "级别": "P2",
+            "关联任务与摘要": "边界回归测试",
+            "上报→分级确认耗时": "5m",
+            "响应耗时": "2m",
+            "段1回退耗时(P0)": "N/A（非 P0）",
+            "修复耗时": fix_cell,
+            "累计挂起时长": "0m",
+            "等待用户授权": "无",
+            "SLA 状态": "ON_TIME",
+        }
+
+    # 1) 箭头任一侧缺失或为非法时间戳 -> 必拒
+    for bad_cell in (
+        "0m→待定",
+        "0 分钟（→15:27）",
+        "0m（15:27→）",
+        "0m（25:99→26:00）",
+        "0m（2026-02-30T10:00:00+08:00 → 2026-02-30T10:00:00+08:00）",
+    ):
+        res = tracker.validate_ledger_row(_make_row(bad_cell), str(POLICY_PATH))
+        assert res["ok"] is False, f"应拒绝无效箭头零耗时: {bad_cell}"
+
+    # 2) 合法双时间戳（HH:MM:SS 与 ISO 8601）-> 放行
+    for ok_cell in (
+        "0m（15:27:00 → 15:27:00）",
+        "0m（2026-12-16T15:27:00+08:00 → 2026-12-16T15:27:00+08:00）",
+    ):
+        res = tracker.validate_ledger_row(_make_row(ok_cell), str(POLICY_PATH))
+        assert res["ok"] is True, f"应放行合法双时间戳零耗时: {ok_cell} -> {res}"
+
+    # 3) fixed_at 早于 fix_start（常规事件 & P0 段 1 完成后）-> 必抛 ValueError
+    with pytest.raises(ValueError, match="fix_start"):
+        tracker.evaluate_event(
+            {
+                "event_id": "EDGE-INVERT-NORMAL",
+                "level": "P2",
+                "reported_at": "2026-12-16T10:00:00+08:00",
+                "triaged_at": "2026-12-16T10:05:00+08:00",
+                "first_response_at": "2026-12-16T10:06:00+08:00",
+                "fixed_at": "2026-12-16T10:04:00+08:00",
+            },
+            str(POLICY_PATH),
+        )
+
+    with pytest.raises(ValueError, match="fix_start"):
+        tracker.evaluate_event(
+            {
+                "event_id": "EDGE-INVERT-P0-S1",
+                "level": "P0",
+                "reported_at": "2026-12-16T09:30:00+08:00",
+                "triaged_at": "2026-12-16T09:35:00+08:00",
+                "first_response_at": "2026-12-16T09:36:00+08:00",
+                "stage1_rollback": {
+                    "started_at": "2026-12-16T09:36:00+08:00",
+                    "completed_at": "2026-12-16T10:00:00+08:00",
+                },
+                "fixed_at": "2026-12-16T09:50:00+08:00",
+            },
+            str(POLICY_PATH),
+        )

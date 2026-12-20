@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |---|---|
-| 文档版本 | `v1.2`（响应 `2026-12-17 09:20` Step ③ 复核结论，闭合必改 `M1–M4`、补充 `N1–N2` 与遗留 `R1–R2`） |
+| 文档版本 | `v1.3`（响应 `2026-12-19 19:10:21` 用户批准登记 `SPEC-T3-TRACKER-EDGE-001` 及 `2026-12-19 21:26` 用户裁定：`PB-1` 退出 Phase B，改走 M2-S4 v1.3 常规流程按变更级 L2 同步补单元测试实施） |
 | 提案编号 | `RFP-M2-005`（对应 `spec.md v1.0 ACTIVE §7.5 / §8 M2`、台账 `OI-06`、移交任务 `T3`） |
 | 流程阶段 | **Step ③ 隔离 LF 复验修订版 `v1.2`（Step ② 已通过，复验通过后进 Commit A / Step ④）** |
 | 上位基线 | [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `v1.0 ACTIVE`、`T3-FIX-SEVERITY-AND-RESPONSE-MECHANISM-20261209.md`、用户批复 `D2`（方案 B + `C1-2` + `C2-1` + P0 两段制 + `N13`） |
@@ -37,6 +37,12 @@
 | **`N2`** | `_generate_reminders` 未合并重叠 waits、恰满 4h 边界未定、`p0_continuous_market_window` 未进入计费判定 | 归并重叠 `auth_waits` 再生成提醒；明确恰满 4h 含端点（`cursor <= res`）；`level == "P0"` 盘中 `[09:15, 15:15]` 在工作日优先于工作窗按连续分钟计费 |
 | **`R1`** | `§四` 仍写「待 Step ② 审核通过后」 | 更新为「Step ② 已通过，已完成隔离 LF 实施，复验通过后进 Commit A / Step ④」 |
 | **`R2`** | `0m` / `0 分钟` 占位判据误杀真实零挂起 | `§3.2`/`§3.6` 与 `policy`/`validate_ledger_row` 收紧为：全列禁「未生效」占位，仅对执行列（`响应耗时`/`修复耗时`）拦截无实测时间戳佐证的裸 `0m`/`0 分钟`；真实无等待记录 `0m`/`0 分钟` 放行 |
+
+### 修订记录（`v1.2 → v1.3`，响应 `2026-12-19 19:10:21` 与 `2026-12-19 21:26` 用户裁定 · M2-S4 `v1.3` / `SPEC-T3-TRACKER-EDGE-001`）
+
+| 复核项 | 变更原因与范围 | `v1.3` 目标闭合落点与预期验证 |
+|---|---|---|
+| **`SPEC-T3-TRACKER-EDGE-001`** | 依据用户 `2026-12-19 19:10:21` 批准与 `2026-12-19 21:26` 裁定（退出 `triad` Phase B 试点，改走 M2-S4 `v1.3` 常规流程），闭合 M2-S4 Step ③ 复验（`2026-12-17 15:20`）两项非阻塞备注：① `_has_bare_zero` 未校验 `→` 两侧时间戳（`0m→待定` 可绕过）；② `fixed_dt < fix_start` 静默返回 `0.0`。 | 变更级 `L2`（向后兼容的防御性边界收紧，不改任何 SLA 阈值或对外契约）；由该线执行方按常规流程（不再使用 `triad` 隔离树）实施，范围仅限 `scripts/t3_sla_tracker.py`（约 45 行）并**同步补充单元测试**（在 `tests/test_m2_s4_t3_severity_activation.py` 增补 `0m→待定` 与负时长倒挂用例），不动 `config/t3_severity_policy.json`；提交标 `[SDD-SYNC: v1.3 SPEC-T3-TRACKER-EDGE-001]`，实跑 `PY311 -B -m pytest -p no:cacheprovider -v tests/test_m2_s4_t3_severity_activation.py`（记录 `post - baseline` 增量）。 |
 
 ---
 

@@ -415,6 +415,9 @@ def evaluate_event(event: dict[str, Any], policy_path: str | Path | None = None)
     else:
         fix_start = clock_start
 
+    if fixed_dt is not None and fixed_dt < fix_start:
+        raise ValueError("fixed_at 不得早于修复起算点 fix_start")
+
     fix_seconds = (
         count_effective_seconds(
             fix_start,
@@ -508,10 +511,45 @@ def evaluate_event(event: dict[str, Any], policy_path: str | Path | None = None)
     }
 
 
+_ISO_TS_RE = re.compile(
+    r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)"
+)
+_HHMM_TS_RE = re.compile(r"(?<!\d)(\d{2}:\d{2}(?::\d{2})?)(?!\d)")
+
+
+def _is_valid_ts_token(token: str) -> bool:
+    token = token.strip()
+    m_iso = _ISO_TS_RE.search(token)
+    if m_iso:
+        raw = m_iso.group(1)
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            datetime.fromisoformat(raw.replace(" ", "T"))
+            return True
+        except ValueError:
+            return False
+    m_hm = _HHMM_TS_RE.search(token)
+    if m_hm:
+        parts = m_hm.group(1).split(":")
+        hh, mm = int(parts[0]), int(parts[1])
+        ss = int(parts[2]) if len(parts) == 3 else 0
+        return 0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59
+    return False
+
+
+def _has_valid_arrow_timestamps(text: str) -> bool:
+    """SPEC-T3-TRACKER-EDGE-001: 含 '→' 时，箭头两侧须均含合法时间戳。"""
+    if "→" not in text:
+        return False
+    left, right = text.split("→", 1)
+    return _is_valid_ts_token(left) and _is_valid_ts_token(right)
+
+
 def _has_bare_zero(cell: str) -> str | None:
     stripped = cell.strip()
     m = re.search(r"(?<!\d)(0m|0\s*分钟)(?!\d)", stripped)
-    if m and "→" not in stripped:
+    if m and not _has_valid_arrow_timestamps(stripped):
         return m.group(1)
     return None
 
