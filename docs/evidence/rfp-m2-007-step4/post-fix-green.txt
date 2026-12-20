@@ -1,0 +1,145 @@
+COMMIT=1a6bed919222155eb584f90e384108e5049e185a
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\qs-rfp-m2-007-step3\quantstudio\__init__.py
+=== G2 PASS-THROUGH TESTS (EXIT=0) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\qs-rfp-m2-007-step3
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 39 items
+
+tests/test_delivery_g2_pass_through.py::test_t7_01_g2_not_applicable_with_raw_unknown[policy] PASSED [  2%]
+tests/test_delivery_g2_pass_through.py::test_t7_01_g2_not_applicable_with_raw_unknown[applicability_rules] PASSED [  5%]
+tests/test_delivery_g2_pass_through.py::test_t7_02_applicable_compared_values[EQUAL] PASSED [  7%]
+tests/test_delivery_g2_pass_through.py::test_t7_02_applicable_compared_values[NEWER] PASSED [ 10%]
+tests/test_delivery_g2_pass_through.py::test_t7_02_applicable_compared_values[OLDER] PASSED [ 12%]
+tests/test_delivery_g2_pass_through.py::test_t7_03_applicable_with_unknown_distinguished_from_g2 PASSED [ 15%]
+tests/test_delivery_g2_pass_through.py::test_t7_04_not_applicable_with_compared_value_is_conflict[EQUAL] PASSED [ 17%]
+tests/test_delivery_g2_pass_through.py::test_t7_04_not_applicable_with_compared_value_is_conflict[NEWER] PASSED [ 20%]
+tests/test_delivery_g2_pass_through.py::test_t7_04_not_applicable_with_compared_value_is_conflict[OLDER] PASSED [ 23%]
+tests/test_delivery_g2_pass_through.py::test_t7_05_missing_rule_source_or_table_is_unknown PASSED [ 25%]
+tests/test_delivery_g2_pass_through.py::test_t7_06_missing_key_or_non_strict_bool_is_unknown[false] PASSED [ 28%]
+tests/test_delivery_g2_pass_through.py::test_t7_06_missing_key_or_non_strict_bool_is_unknown[true] PASSED [ 30%]
+tests/test_delivery_g2_pass_through.py::test_t7_06_missing_key_or_non_strict_bool_is_unknown[0] PASSED [ 33%]
+tests/test_delivery_g2_pass_through.py::test_t7_06_missing_key_or_non_strict_bool_is_unknown[1] PASSED [ 35%]
+tests/test_delivery_g2_pass_through.py::test_t7_06_missing_key_or_non_strict_bool_is_unknown[None] PASSED [ 38%]
+tests/test_delivery_g2_pass_through.py::test_t7_07_rule_conflicts_fail_closed PASSED [ 41%]
+tests/test_delivery_g2_pass_through.py::test_t7_08_explicit_snapshot_version_conflict PASSED [ 43%]
+tests/test_delivery_g2_pass_through.py::test_t7_09_never_infer_applicability_from_item_fields[item_kwargs0] PASSED [ 46%]
+tests/test_delivery_g2_pass_through.py::test_t7_09_never_infer_applicability_from_item_fields[item_kwargs1] PASSED [ 48%]
+tests/test_delivery_g2_pass_through.py::test_t7_09_never_infer_applicability_from_item_fields[item_kwargs2] PASSED [ 51%]
+tests/test_delivery_g2_pass_through.py::test_t7_10_malformed_key_and_invalid_raw_comparison[None] PASSED [ 53%]
+tests/test_delivery_g2_pass_through.py::test_t7_10_malformed_key_and_invalid_raw_comparison[UNSUPPORTED_ENUM] PASSED [ 56%]
+tests/test_delivery_g2_pass_through.py::test_t7_10_malformed_key_and_invalid_raw_comparison[123] PASSED [ 58%]
+tests/test_delivery_g2_pass_through.py::test_t7_11_immutability_and_no_input_mutation PASSED [ 61%]
+tests/test_delivery_g2_pass_through.py::test_t7_12_deterministic_repeat_calls PASSED [ 64%]
+tests/test_delivery_g2_pass_through.py::test_t7_13_end_to_end_readonly_integration_with_real_diagnose_sync PASSED [ 66%]
+tests/test_delivery_g2_pass_through.py::test_t7_14_new_module_ast_side_effect_free_boundary PASSED [ 69%]
+tests/test_delivery_g2_pass_through.py::test_t7_15_dual_source_partial_missing_incomplete_and_invalid_veto PASSED [ 71%]
+tests/test_delivery_g2_pass_through.py::test_t7_16_cross_source_version_conflict_without_arg_and_summary_mixed_versions PASSED [ 74%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[None-TypeError] PASSED [ 76%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag1-TypeError] PASSED [ 79%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[not-a-dict-TypeError] PASSED [ 82%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag3-ValueError] PASSED [ 84%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag4-TypeError] PASSED [ 87%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag5-TypeError] PASSED [ 89%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag6-TypeError] PASSED [ 92%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag7-TypeError] PASSED [ 94%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_diagnosis_raises_explicit_error[bad_diag8-TypeError] PASSED [ 97%]
+tests/test_delivery_g2_pass_through.py::test_t7_17_malformed_item_and_bad_version_arg_raise PASSED [100%]
+
+============================= 39 passed in 0.38s ==============================
+
+=== BASELINE DELIVERY_STATS TESTS CONTROL (EXIT=1) ===
+......................................................F................. [ 83%]
+..............                                                           [100%]
+================================== FAILURES ===================================
+___ test_sync_config_and_preloaded_cost[SPEC-T3-OBS-001-scope-and-overhead] ___
+
+tag = 'scope-and-overhead'
+
+    @pytest.mark.parametrize("tag", ["scope-and-overhead"], ids=_sync_id)
+    def test_sync_config_and_preloaded_cost(tag):
+        import json
+        import os
+        import time
+        import tracemalloc
+        from collections import Counter
+    
+        cfg = Path(__file__).resolve().parents[1] / "config/profiles/mcp_only"
+        raw = json.loads((cfg / "collector_tasks.json").read_text(encoding="utf-8-sig"))["tasks"]
+        # Only pass an explicitly projected, non-sensitive task inventory to the API.
+        tasks = [
+            dict(
+                {
+                    k: v
+                    for k, v in t.items()
+                    if k
+                    in ("name", "source", "freq", "table", "enabled", "mode", "dataset_kind", "passthrough")
+                },
+                profile="mcp_only",
+                generation="g1",
+                cutover_id="cut1",
+                tz="Asia/Shanghai",
+            )
+            for t in raw
+        ]
+        aliases = dict(
+            index_constituents="index_weight",
+            balance_statement="stock_balancesheet",
+            cashflow_statement="stock_cashflow",
+            stock_daily_valuation="stock_daily_basic",
+            fin_indicator="stock_fina_indicator",
+            income_statement="stock_income",
+            industry_classification="sw_classify",
+            trade_calendar="trade_cal",
+            stock_dividend="stock_dividend_full",
+            stock_float_share="stock_daily_basic",
+        )
+        policy = _sync_policy()
+        # Independent, synthetic source list for the unmatched branch. Actual 109-table
+        # reconciliation is checked against the approved local scope evidence outside pytest.
+        sources = {aliases.get(t["table"], t["table"]) for t in tasks}
+        policy.update(aliases=aliases, cloud_tables=sources | {"unmapped_fixture"})
+        policy["tables"] = {t["table"]: {} for t in tasks}
+        prefetched = {
+            _sync_test_key(t): dict(
+                key=_sync_test_key(t),
+                evidence_id="prefetched",
+                observed_at=_SYNC_CLOCK,
+                stable=True,
+                version_before="v",
+                version_after="v",
+                scope_verified=True,
+                watermark_count=0,
+            )
+            for t in tasks
+        }
+        was_tracing = tracemalloc.is_tracing()
+        if not was_tracing:
+            tracemalloc.start()
+        try:
+            start = time.monotonic_ns()
+            ret = S.diagnose_sync(
+                tasks,
+                read_facts=prefetched,
+                policy=policy,
+                as_of=_SYNC_CLOCK,
+                budget=dict(_SYNC_BUDGET, max_requests=len(tasks) + 1),
+            )
+            elapsed = time.monotonic_ns() - start
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            if not was_tracing:
+                tracemalloc.stop()
+        rows = {x["source_table"]: x for x in ret["scope"]["by_source"]}
+        assert rows["unmapped_fixture"]["state"] == "NO_DIRECT_TASK"
+        assert set(rows["stock_daily_basic"]["targets"]) == {"stock_float_share", "stock_daily_valuation"}
+>       assert "mcp_etf_daily_backfill_20260907_20261016" in rows["etf_daily"]["temporary_full"]
+E       AssertionError: assert 'mcp_etf_daily_backfill_20260907_20261016' in []
+
+tests\test_delivery_stats.py:810: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_delivery_stats.py::test_sync_config_and_preloaded_cost[SPEC-T3-OBS-001-scope-and-overhead]
+1 failed, 85 passed in 1.10s

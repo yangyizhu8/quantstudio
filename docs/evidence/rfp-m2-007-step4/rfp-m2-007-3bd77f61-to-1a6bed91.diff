@@ -1,0 +1,1493 @@
+diff --git a/docs/m2-s6-decisions-239-addendum.md b/docs/m2-s6-decisions-239-addendum.md
+new file mode 100644
+index 00000000..630aa227
+--- /dev/null
++++ b/docs/m2-s6-decisions-239-addendum.md
+@@ -0,0 +1,49 @@
++# `M2-S6`（`RFP-M2-007`）遵循 `/decisions/239` 口径对齐增补件
++
++> **定位声明**：本文件为独立口径对齐增补件，遵循冻结保护原则：**绝不修改已冻结 `v1.0 ACTIVE` 目录（`D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\`）、`26-SDD`、`dispatch-decision-ledger-20261216-v128.json` 与 `.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md` 的任何字节或哈希**。本文件与主方案 [`docs/m2-s6-g2-pass-through-design.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-g2-pass-through-design.md) 配套提交审核并作为当前 `M2-S6` 唯一口径对齐依据。
++
++---
++
++## 一、受保护原件与生效裁定链指纹（原封不动）
++
++| 原件角色 | 文件路径 | 原件指纹（只读核验，零修改） |
++|---|---|---|
++| **权威后裁（`2026-12-15`）** | [`dispatch-decision-ledger-20261216-v128.json`](file:///D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json) 下标 `239`（`L9538–9576`） | `681,280 B` / `11,710` 行 / `SHA-256 03F750CA2DD8AD10BF1416749D7357F58099C69D0539A851A63D4255FEF103B8` |
++| **权属后裁（`2026-12-13`）** | 同上账本下标 `230`（`L8676`）与下标 `231`（`L8785`） | 同上账本原件 |
++| **冻结规范 `v1.0`（`2026-12-14`）** | [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `§5.2 L266` | `88,350 B` / `458` 行 / `SHA-256 51E5CA73777DC74F4155FE544A521FCDC62F0CC08424841EC0AEAD310CE339B7` |
++| **旧立项表（`2026-12-14`）** | [`M2立项范围与首个待批框架修复提案-20261214.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/M2立项范围与首个待批框架修复提案-20261214.md) `L39` | `12,470 B` / `100` 行 / `SHA-256 1237479ECBA5DC02F4711890EC0051A95AB2933DBA768047D734304B97CB0C50` |
++| **旧登记清单（`2026-12-14`）** | [`未完成与独立登记清单.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/未完成与独立登记清单.md) `L41`（`GAP-M1-03`）、`L93`（`M1-D3`） | `36,546 B` / `179` 行 / `SHA-256 9BEF841C5C6C022388D7732BA3A92EBD2C3C85E8AFB21F5024D573439ADCEA60` |
++| **卡 01 核心代码（`12-15` 入库）** | [`quantstudio/delivery/stats.py`](file:///D:/miniQMT策略实盘/QuantStudio/quantstudio/delivery/stats.py) | `41,059 B` / `992` 行 / `SHA-256 9B6F3BB229FCF04435A401AF603E416CE29AED00C4ACF21CBFF7A1546A5CC8B0` |
++| **卡 08 任务卡（`W3` 九卡）** | [`issues/08-live-status.md`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md) `L11` | `2,766 B` / `36` 行 / `SHA-256 07141C5156330B5937582E6987CBD568CB756CD972CAE9104CD776F7ED6C4948` |
++
++**生效裁定链**：
++1. `2026-12-15T15:03:45+08:00` 用户裁定 `/decisions/239`（`U-20261215-CARD01-G2-KEEP-CODE-ENUM-UNCHANGED`）：保留卡 01 已审代码，不改核心枚举；适用性与原始比较值由卡 08 方案统一传递；日后如改核心枚举须另行复核与验证。
++2. `2026-12-18 11:39` 用户明确裁定**选 A**（严格遵从 `/decisions/239`），将 `M2-S6`（`RFP-M2-007`）范围收敛为：**不改 `stats.py` 核心枚举**，先交付消费层只读适配 / 双字段透传契约模块与单元测试（不阻塞 `M2` 收口），三端实页接线与 `26-SDD` 变更留待卡 08 独立审批门。
++
++---
++
++## 二、三处 `2026-12-14` 旧文逐条取代对照
++
++| 编号 | 原文件与行号 | `2026-12-14` 旧文要点（冻结保留历史原文，不改写） | 本增补件生效口径（以 `/239` + `12-18` 裁定 A 为准） |
++|---|---|---|---|
++| **A1** | `M2立项范围与首个待批框架修复提案-20261214.md` `L39`（`M2-S6`） | 「按 `spec §5.2` 推进卡 01 `G2`（`cloud_applicable=False` → `NOT_APPLICABLE` + 卡 08 过渡双字段）小版修复规划；施工前先核对 `quantstudio/delivery/` X3 协调窗口与卡 08 排期」 | ① X3 协调窗口已核实于 `2026-12-15 14:59` 释放（`WM01-ruling.txt`），且本项对 `stats.py` 零改动；② **废止**「修改 `stats.py` 返回 `NOT_APPLICABLE` 的内核小版修复」要求；③ `M2-S6` 核心交付转为纯只读消费层双字段透传契约模块（`g2_pass_through.py`）与 17 例验收单测（`test_delivery_g2_pass_through.py`），不阻塞 `M2` 收口，卡 08 排期仅承接后续三端实页联调 |
++| **A2** | `spec.md v1.0` `§5.2 L266` | 「`G2`（`cloud_applicable=False` 时 `cloud_comparison="UNKNOWN"`）已按 `2026-12-14 15:59` 批准的 `M1-D3 = A` 定型：后续小版内核修正（于 `quantstudio/delivery/stats.py` 按 `rule.cloud_applicable=False` 正确返回 `NOT_APPLICABLE`），同时在过渡期消费层（卡 08 / GUI / CLI / Web）必须保留双字段展示：`raw_cloud_comparison="UNKNOWN"` 原值 + 语义说明脚注」 | ① `stats.py`（`41,059 B`）核心枚举**保持冻结不变**；② 原「后续小版内核修正」表述由 `/decisions/239` 取代，不再作为 `M2-S6` 或常规交付义务（未来若重启内核枚举变更，须另立提案并重新走完复核与验证）；③ `M2-S6` 先落地统一消费层透传契约与脚注规范（原样保留 `raw_cloud_comparison`、显式接收权威 `cloud_applicable` 规则、严禁反推、缺失/冲突 fail-closed 为 `UNKNOWN`），卡 08 开卡后直接复用该契约完成三端展示 |
++| **A3** | `未完成与独立登记清单.md` `L41`（`GAP-M1-03`）与 `L93`（`M1-D3`） | 登记「`stats.py` 在 `cloud_applicable=False` 返回 `UNKNOWN` → `NOT_APPLICABLE` + 卡 08 过渡双字段」及验收标准「`stats.py` 小版修复与消费层双字段单测通过」 | 原表历史记录保持不动；自 `2026-12-18` 起，`GAP-M1-03` / `M1-D3` 在 `M2-S6` 的有效验收标准对齐为：**`stats.py` 与 `test_delivery_stats.py` 哈希零变化 + 消费层双字段透传契约模块与 17 例单测全绿 + 双层 `E_iso`（`net_added=0`）通过** |
++
++---
++
++## 三、`issues/08-live-status.md` `L11` 权属文案交接登记（采纳方案 `b`）
++
++| 项 | 登记内容 |
++|---|---|
++| 目标文件与行号 | `D:\miniQMT策略实盘\QuantStudio\.scratch\mcp-duckdb-watermark-sync\issues\08-live-status.md` `L11` |
++| 现行过时文案 | `分工　节点23负责三端展示、CLI 命令及服务适配。Codex 提供状态事实与独立复验。` |
++| 权威生效权属 | 依据 `v128` 裁定账本 `/decisions/230`（`L8676`）与 `/decisions/231`（`L8785`）：三端展示、CLI 命令及服务适配由 **Antigravity 节点 24（Web 页面和三端一致专属会话）执行，DSH 节点 23 仅负责审核**；Codex 维持提供状态事实与独立复验 |
++| `M2-S6` 处置选择 | **选 `b`（留待卡 08 开卡时由所属线修正）**——`M2-S6` 零改动 `.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md`，保持其 `2,766 B` / `07141C51…` 不变 |
++| 交接责任与前置门 | 由**卡 08 开卡所属维护方（水位线九卡治理协调方与节点 24）**在卡 08 正式开卡审批前修正 `L11` 文案，并在卡 08 方案中显式引用 [`docs/m2-s6-g2-pass-through-design.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-g2-pass-through-design.md) 所交付的消费层契约模块 |
++
++---
++
++## 四、后续正式升版吸收时机
++
++待后续启动 `spec.md` 正式升版（`v1.0 → v1.1`）或卡 08（`08-live-status.md`）正式开卡立项时，统一将本增补件第二节三项口径调整与第三节权属更正吸收入新版正式文本；在此之前，**禁止直接修改 `v1.0` 冻结原件，统一以本增补件为有效对接口径**。
+diff --git a/docs/m2-s6-g2-pass-through-design.md b/docs/m2-s6-g2-pass-through-design.md
+new file mode 100644
+index 00000000..aa48ac1f
+--- /dev/null
++++ b/docs/m2-s6-g2-pass-through-design.md
+@@ -0,0 +1,338 @@
++# `RFP-M2-007`（`M2-S6` / `GAP-M1-03` / `M1-D3`）：卡 01 `G2` 消费层只读适配与双字段透传契约技术方案
++
++| 属性 | 值 |
++|---|---|
++| 文档版本 | `v1.1`（闭合审核席 Step ② `G1`–`G4` 四项补正，已进入 Step ③ 隔离实施） |
++| 提案编号 | `RFP-M2-007`（对应 `M2-S6`、`GAP-M1-03`、`M1-D3`，遵循 `2026-12-15` `/decisions/239` 与 `2026-12-18 11:39` 用户裁定选 A） |
++| 流程阶段 | **Step ② PASS → Step ③ 隔离实施中（主仓仅保留经审核的方案 `v1.1` 与增补件，代码与测试全部在 `qs-rfp-m2-007-step3` 完成并经 Step ④ 双层验收）** |
++| 上位基线与生效裁定 | [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `v1.0 ACTIVE`（冻结原件零改动）、[`dispatch-decision-ledger-20261216-v128.json`](file:///D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json) `/decisions/239`（`U-20261215-CARD01-G2-KEEP-CODE-ENUM-UNCHANGED`）与 `/decisions/230`、`/decisions/231`、用户 `2026-12-18 11:39` 选 A 裁定 |
++| 配套口径增补件 | [`docs/m2-s6-decisions-239-addendum.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-decisions-239-addendum.md)（独立文件，只追加增补说明 `/decisions/239` 对三处 `12-14` 旧文的取代关系，不改冻结原件） |
++| 主仓基点 | `3bd77f610047dd88236406e228ca02c7e160f996`（`RFP-M2-005`/`RFP-M2-006` 合入后本地 `main`） |
++| 交易仓基点 | `e11b2330e2fd89505576618fe28f0406b8c97fc4`（本轮零写入） |
++| 远端分支与推送状态 | `origin/main` = `dc66d9ba5ca9e998c2c2a5d18fea581f806e29a9`（远端 `push` 维持冻结，执行裁定选项 1） |
++| 归属与日期 | 节点 24（Web 页面和三端一致专属会话，执行） / DSH 节点 23（审核） / `2026-12-18`（北京时间） |
++
++> **铁律 20 保温态强制声明（必须保留）**：本方案及后续 `M2-S6` 实施范围**仅限 Python 侧交付消费层只读适配与双字段透传契约模块（`quantstudio/delivery/g2_pass_through.py`）及隔离单元测试**，不含任何 `.rs` 文件或 Python↔Rust 语义对齐工作。项目铁律 20 当前处于保温状态（仅部分落地），**`M2-S6` 不承担铁律 20 落地义务，任何后续报告亦严禁宣称已满足铁律 20**。
++
++---
++
++## 修订记录（`v1.0 → v1.1`，闭合 Step ② `G1`–`G4`）
++
++| 补正编号 | 审核指摘摘要 | `v1.1` 闭合落点 |
++|---|---|---|
++| **`G1`** | 修正 §2.3-3 的限定表述，与 §4.4 的 `CONFLICT` 行完全对齐 | §2.3-3 拆分为「典型不适用情形（`r["cloud_comparison"]=="UNKNOWN"`）」与「异常冲突情形（上游仍触发 `L800–804` 使 `r["cloud_comparison"] ∈ {"EQUAL","NEWER","OLDER"}`；若其他维度置非空 `why`，`L837` 对 `NEWER`/`OLDER` 仍可命中 `ATTENTION`）」两类说明，严格对应 §4.4 `CONFLICT` 行 |
++| **`G2`** | 定义 `policy` 与 `applicability_rules` 同时传入时「单源缺失/缺键」组合语义 + 3 类单测 | §4.2 新增双源组合裁决矩阵：任一源 `INVALID`（类型错/载体非映射/源内自冲突）一票 `UNKNOWN`；恰有一源 `VALID(bool)` 且另一源为 `MISSING`/`INCOMPLETE` 时采纳唯一有效源并强制在 `diagnostic_notes` 留痕缺失/缺键码；§五 新增 `T7-15` 覆盖 3 类单源缺失/缺键组合及单源非法拒绝回退 |
++| **`G3`** | 补跨源版本冲突（未显式传参时）与 `cloud_g2_summary` 混合版本语义 + 单测 | §4.2 明确收集全部已解析非空版本（显式参数 + `policy` 顶层/表级 + `applicability_rules` 键级/表级），即使 `rule_snapshot_version=None` 只要存在 `>=2` 个不同版本或版本类型非法即 Fail-Closed `UNKNOWN`；§4.5 定义 `rule_snapshot_versions`、`version_consistency`（`UNIFORM`/`PARTIAL`/`MIXED`/`UNSPECIFIED`）与 `rule_snapshot_version` 条件赋值；§五 新增 `T7-16` |
++| **`G4`** | 定义 `diagnosis` 顶层畸形行为 + 单测；`T7-14` 收严只测新模块静态边界 | §4.5 定义 `TypeError` / `ValueError` Fail-Fast 契约；§五 新增 `T7-17` 覆盖顶层畸形；`T7-14` 收严为仅断言 `g2_pass_through.py` 自身无副作用 AST 边界，`stats.py` 零改动由 Git diff 与 SHA-256 哈希对照独立证明 |
++
++---
++
++## 一、不可突破的四条红线（逐条锁定）
++
++1. **红线 1 — 零改动 `quantstudio/delivery/stats.py` 与 `tests/test_delivery_stats.py`**：
++   - `quantstudio/delivery/stats.py`（当前基线 `41,059 B` / `992` 行 / `SHA-256 9B6F3BB229FCF04435A401AF603E416CE29AED00C4ACF21CBFF7A1546A5CC8B0`）的核心枚举、`diagnose_sync` 行为与返回值**一律不动**，完整保留卡 01 已审代码；
++   - `tests/test_delivery_stats.py`（当前基线 `44,178 B` / `1,146` 行 / `SHA-256 B5353D6AF028C0BCFA02090772836B20DED0DBCA953C8782CE29A083435AC5CB`）作为既有基线**保持不变**（本方案无需修改该文件，新建独立测试文件 `tests/test_delivery_g2_pass_through.py`）。
++2. **红线 2 — 冻结原件与历史台账/裁定账本零改动**：
++   - 严禁修改 [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `v1.0`（`88,350 B` / `458` 行 / `SHA-256 51E5CA73777DC74F4155FE544A521FCDC62F0CC08424841EC0AEAD310CE339B7`）、[`M2立项范围与首个待批框架修复提案-20261214.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/M2立项范围与首个待批框架修复提案-20261214.md)（`12,470 B` / `100` 行 / `SHA-256 1237479ECBA5DC02F4711890EC0051A95AB2933DBA768047D734304B97CB0C50`）、[`未完成与独立登记清单.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/未完成与独立登记清单.md)（`36,546 B` / `179` 行 / `SHA-256 9BEF841C5C6C022388D7732BA3A92EBD2C3C85E8AFB21F5024D573439ADCEA60`）、`26-SDD-全流程数据同步与质量闭环规范.md` 及 `/decisions` 裁定账本；口径对齐全部以独立文件 [`docs/m2-s6-decisions-239-addendum.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-decisions-239-addendum.md) 表达。
++3. **红线 3 — 卡 08 排期不阻塞 `M2-S6`，亦不越权预做卡 08**：
++   - 卡 08（`08.1`–`08.5`）的真实三端实页联调与适用的 `26-SDD` 变更留在卡 08 独立审批门推进，**`M2-S6` 不预做、亦不宣称完成卡 08**；卡 08 排期不构成 `M2-S6` 与 `M2` 收口的阻塞前置。
++4. **红线 4 — 冻结远程推送与跨线写入禁区**：
++   - 保持零 `git push`、零写交易仓 `QuantStudio-trading`、零操作生产/daemon、零改写策略源码/门禁阈值/其他台账。
++
++---
++
++## 二、问题背景、三处口径冲突对照与源码机理实证
++
++### 2.1 权威后裁覆盖关系（`2026-12-15` `/decisions/239` + `2026-12-18 11:39` 裁定 A）
++
++1. **权威后裁原件**：[`dispatch-decision-ledger-20261216-v128.json`](file:///D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json)（`681,280 B` / `11,710` 行 / `SHA-256 03F750CA2DD8AD10BF1416749D7357F58099C69D0539A851A63D4255FEF103B8`）第 `L9538–9576` 行（下标 `239`，`decision_id = "U-20261215-CARD01-G2-KEEP-CODE-ENUM-UNCHANGED"`，`registered_at = "2026-12-15T15:03:45.680164+08:00"`）：
++   - `approved_scope.keep_card01_reviewed_code = true`
++   - `approved_scope.applicability_and_raw_comparison_pass_through = "卡08方案统一传递"`
++   - `approved_scope.core_enum_modified = false`
++   - `approved_scope.future_core_enum_change_gate = "另行复核与验证"`
++2. **用户最新裁定**：`2026-12-18 11:39` 用户明确裁定**选 A**（严格遵从 `2026-12-15` `/decisions/239`），将 `M2-S6` 定义为不改 `stats.py` 核心枚举的消费层只读适配 / 双字段透传契约模块 + 单元测试 + 口径对齐增补件。
++
++### 2.2 三处 `2026-12-14` 旧口径冲突精确核对表
++
++| 序号 | 文件与位置 | 精确指纹 | `2026-12-14` 旧口径原文摘要 | `/decisions/239`（`2026-12-15`）+ `2026-12-18` 裁定 A 取代口径 |
++|---|---|---|---|---|
++| **冲突 1** | [`M2立项范围与首个待批框架修复提案-20261214.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/M2立项范围与首个待批框架修复提案-20261214.md) `L39` | `12,470 B` / `100` 行 / `1237479ECBA5DC02F4711890EC0051A95AB2933DBA768047D734304B97CB0C50` | `M2-S6` 记「按 `spec §5.2` 推进卡 01 `G2`（`cloud_applicable=False` → `NOT_APPLICABLE` + 卡 08 过渡双字段）小版修复规划」 | 取消「修改 `stats.py` 返回 `NOT_APPLICABLE` 的内核小版修复」；改为交付不改 `stats.py` 核心枚举的消费层只读适配/双字段透传契约模块与单测，供卡 08 统一消费 |
++| **冲突 2** | [`spec.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/spec.md) `§5.2 L266` | `88,350 B` / `458` 行 / `51E5CA73777DC74F4155FE544A521FCDC62F0CC08424841EC0AEAD310CE339B7` | 「后续小版内核修正（于 `quantstudio/delivery/stats.py` 按 `rule.cloud_applicable=False` 正确返回 `NOT_APPLICABLE`），同时在过渡期消费层保留双字段展示：`raw_cloud_comparison="UNKNOWN"` 原值 + 语义说明脚注」 | **保留卡 01 已审代码、不改 `stats.py` 核心枚举**；适用性与 `raw_cloud_comparison` 统一经由消费层透传契约（`M2-S6` 交付）与卡 08（`08.1`–`08.5`）展示传递；未来若再提出内核枚举修改，须单独走复核与验证门禁 |
++| **冲突 3** | [`未完成与独立登记清单.md`](file:///D:/miniQMT策略实盘/docs/qs-convert-chain-three-end-unified-20261212/未完成与独立登记清单.md) 表 1 `L41`（`GAP-M1-03`）与表 5 `L93`（`M1-D3`） | `36,546 B` / `179` 行 / `9BEF841C5C6C022388D7732BA3A92EBD2C3C85E8AFB21F5024D573439ADCEA60` | 记 `M1-D3` 选 A 为「`stats.py` 小版修复与消费层双字段单测通过」 | 冻结原件哈希不变，由 [`docs/m2-s6-decisions-239-addendum.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-decisions-239-addendum.md) 明确 `GAP-M1-03` / `M1-D3` 在 `M2-S6` 的验收目标为「消费层双字段/适用性透传契约 + 单测通过且 `stats.py` 零改动」 |
++
++### 2.3 `quantstudio/delivery/stats.py` 源码机理实证（只读核验）
++
++1. **枚举常量（`stats.py:376–378`）**：`_SYNC_UNKNOWN = "UNKNOWN"`、`_SYNC_NA = "NOT_APPLICABLE"`。
++2. **输出记录结构（`stats.py:620–649` `_sync_record`）**：每条 `item` 包含 `task`、`key`（7 元组）、`cloud_latest=None`、`cloud_comparison=_SYNC_UNKNOWN`（`L635`）、`health=_SYNC_UNKNOWN`、`reason_codes=[]` 等 `27` 个键；**输出项中不包含 `cloud_applicable` 字段**。
++3. **规则读取与判定行为（`stats.py:800–806` 与 `L831–840`）**：
++   - 仅当 `f.get("cloud_comparable") is True and basis and f.get("cloud_version")` 且 `upper` 与 `cloud` 同型时，将 `r["cloud_comparison"]` 置为 `"EQUAL"` / `"NEWER"` / `"OLDER"`（`L800–804`）；
++   - **① 典型不适用情形**（`rule.get("cloud_applicable", True)` 为 `False` 且上游未触发 `L800–804`，`r["cloud_comparison"] == "UNKNOWN"`）：`L805` `if r["cloud_comparison"] != "EQUAL" and rule.get("cloud_applicable", True):` 判定为假，不向 `why`（`reason_codes`）写入 `"CLOUD_UNKNOWN"`，同时 `L837` 仅检查 `("NEWER", "OLDER")`，因此不会由云端比较把 `health` 置为 `"ATTENTION"`，但 `r["cloud_comparison"]` 保持默认值 `"UNKNOWN"`（`L635`）；
++   - **② 异常冲突情形**（`rule.get("cloud_applicable", True)` 为 `False`，但上游事实仍满足 `L800–804` 导致 `r["cloud_comparison"] ∈ {"EQUAL", "NEWER", "OLDER"}`）：`L805` 仍跳过追加 `CLOUD_*` 到 `why`，但 `r["cloud_comparison"]` 仍会保留 `"EQUAL"`/`"NEWER"`/`"OLDER"`（且当其他维度导致 `why` 非空时，`L837` 对 `"NEWER"`/`"OLDER"` 仍会触发 `health = "ATTENTION"`）。该情形正是 §4.4 `NOT_APPLICABLE + (EQUAL|NEWER|OLDER) → CONFLICT` 冲突暴露行所要显式拦截并提示人工待核的边界。
++4. **消费层痛点本质**：`diagnose_sync` 返回的 `{"items", "scope", "reads"}`（`L992`）已经保护了 `health` 与 `reason_codes` 不被 `cloud_applicable=False` 污染，但仅凭 `item` 本身无法区分「该表根本不适用云端比较（`cloud_applicable=False`）」与「该表适用云端比较但本次不可证（`cloud_applicable=True` 且 `cloud_comparison="UNKNOWN"`）」。因此消费层必须**显式结合同一对象/表/版本的权威 `cloud_applicable` 规则**做只读透传投影，既保留 `raw_cloud_comparison` 原值不篡改，又输出明确的适用性标记与中文语义脚注。
++
++---
++
++## 三、前置核对结论、`08-live-status.md` 选型与不阻塞 `M2` 收口论证
++
++### 3.1 前置核对结论（均于 `2026-12-18` 本地只读实测）
++
++| 核对维度 | 依据文件 / 工具实测 | 结论 |
++|---|---|---|
++| **X3 独占写锁状态** | [`WM01-ruling.txt`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/coordination/WM02-WM01-release-20261215/WM01-ruling.txt)（`509 B` / `B570F4253B97A07BCB2147BD820D59A5D7BE2F4084552A509CBB7E5C64CBA6A5`）；`coordination/` 最新至 `WM03-J7-N9-20261218` | X3 对 `stats.py` / `test_delivery_stats.py` 的独占锁已于 `2026-12-15 14:59` 随 `eb25b467` 释放，无新增 X3 锁；且本方案对两文件零改动，完全无锁碰撞 |
++| **节点 24 域归属** | [`session-attribution.json`](file:///D:/miniQMT策略实盘/QuantStudio/docs/evidence/session-attribution.json)（`2,979 B` / `68` 行 / `BD0118366B2255123B58CBB622DF00839BC1DEF7A0DDE03C7BAECD204C56A466`）`L47–58` | `antigravity-web-three-end-sync`（节点 24）已明确承接 `quantstudio/delivery/` 与 `tests/test_delivery_`，新增两代码/测试路径完全落在已授权域内 |
++| **目标路径干净度** | `git status --porcelain` 与磁盘存在性探测（`HEAD = 3bd77f61`） | `stats.py` 与 `tests/test_delivery_stats.py` 状态为空；拟新增文件 `quantstudio/delivery/g2_pass_through.py` 与 `tests/test_delivery_g2_pass_through.py` 在主仓均不存在 |
++| **三端机检兼容性** | [`scripts/check_three_end_parity_inventory.py`](file:///D:/miniQMT策略实盘/QuantStudio/scripts/check_three_end_parity_inventory.py) `L157–240` | 该机检枚举 `cli_scripts`/`cli_subcommands`/`resolve_cli.py`/`pyqt_tabs`/`web` 路由/服务，**不枚举 `quantstudio/delivery/*.py` 内部模块**，不会引起 `144/144` 清单漂移 |
++| **接口规范锚点** | [`interface.md`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/review-01-acceptance/interface.md)（`6,682 B` / `51` 行 / `69208A48052E056C41970FF2C6D4BA934E8ECDCF8DCBA07F70DFE7BFBBC92E27`） | 消费契约（`items`/`reads`/`scope`、7 元组键序、未知态与展示要求）核对清晰 |
++
++### 3.2 `issues/08-live-status.md` L11 权属文案处置（明确选 **`b`**）
++
++- **现状核实**：[`issues/08-live-status.md`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md)（`2,766 B` / `36` 行 / `07141C5156330B5937582E6987CBD568CB756CD972CAE9104CD776F7ED6C4948`）`L11` 现文为：
++  `分工　节点23负责三端展示、CLI 命令及服务适配。Codex 提供状态事实与独立复验。`
++- **裁定冲突**：依据 `v128` 裁定账本 [`/decisions/230`](file:///D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json#L8676)（`U-20261213-DELIVERY-OWNER-AND-NODE24-REG`）与 [`/decisions/231`](file:///D:/miniQMT策略实盘/QuantStudio/docs/handoff/dispatch-decision-ledger-20261216-v128.json#L8785)（`U-20261213-361-N24-TASK-REASSIGN-AND-DELIVERY-5PATHS`），该职责已调整为**节点 24（Antigravity「Web 页面和三端一致专属会话」）执行，DSH 侧节点 23 仅负责审核**。
++- **本方案明确选择 `b`（留待卡 08 开卡时由所属线修正）**：
++  1. **选择理由**：`.scratch/mcp-duckdb-watermark-sync/issues/` 属于 `W3` 九卡工作包目录（且 `08-live-status.md` 与 `plan.json` 由该线及总调度协调维护）；本线未获得对该工作包文件的写授权，遵守边界纪律不越界改动他线工作包。
++  2. **责任方与交接机制**：责任方为**卡 08 开卡所属线（水位线九卡治理/调度协调方，节点 24 开卡时发起核对申请）**；交接要求已正式写入本方案及 [`docs/m2-s6-decisions-239-addendum.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-decisions-239-addendum.md) §三——卡 08 正式开卡准入前，必须先将 `issues/08-live-status.md` L11 修正为「节点 24 执行三端展示、CLI 命令及服务适配；DSH 节点 23 审核；Codex 提供状态事实与独立复验」。
++
++### 3.3 范围与「明确不做」清单
++
++- **本轮 `M2-S6`（Step ③）交付范围**：
++  1. [`quantstudio/delivery/g2_pass_through.py`](file:///D:/miniQMT策略实盘/QuantStudio/quantstudio/delivery/g2_pass_through.py)（纯新增：消费层只读适配 / 双字段透传契约模块）；
++  2. [`tests/test_delivery_g2_pass_through.py`](file:///D:/miniQMT策略实盘/QuantStudio/tests/test_delivery_g2_pass_through.py)（纯新增：`17` 个编号验收单测 `T7-01`–`T7-17`）；
++  3. [`docs/m2-s6-g2-pass-through-design.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-g2-pass-through-design.md)（本方案，纳入对应提交）；
++  4. [`docs/m2-s6-decisions-239-addendum.md`](file:///D:/miniQMT策略实盘/QuantStudio/docs/m2-s6-decisions-239-addendum.md)（口径对齐增补件，纳入对应提交）。
++- **明确不做什么（严禁越界）**：
++  - 不修改 `quantstudio/delivery/stats.py`、`tests/test_delivery_stats.py` 与 `quantstudio/delivery/__init__.py`（避免 `quantstudio/delivery/__init__.py` 变更影响已有导出面）；
++  - 不做 GUI（`task_tab.py` / `db_helper.py`）、CLI、Web（`daemon_svc.py` / Vue 页面）的实页接线与实页联调；
++  - 不预做卡 08（`08.1`–`08.5`）的实时刷新、断线/锁冲突联调、真实读取器接入与验证技能；
++  - 不修改 `26-SDD-全流程数据同步与质量闭环规范.md`、`spec.md v1.0`、`M2 立项表`、`未完成与独立登记清单.md`、`issues/08-live-status.md` 与 `/decisions` 账本；
++  - 不修改策略源码、阈值、`pyproject.toml`、Rust 代码，不操作 daemon，不写入交易仓，不执行 `git push`。
++
++### 3.4 「不阻塞 `M2` 收口」论证与卡 08 留门边界
++
++1. **当前 `M2` 拓扑**：`M2` 7 项结构任务中 `RFP-M2-001` 与 `M2-S1`–`M2-S5` 已全部通过验收并合入本地 `main`（`3bd77f61`），仅余 `M2-S6` 一项。
++2. **卡 08 外部依赖现实**：[`08-live-status.md`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/issues/08-live-status.md) 为 `ready-for-agent`（[`plan.json`](file:///D:/miniQMT策略实盘/QuantStudio/.scratch/mcp-duckdb-watermark-sync/plan.json) `blocked_by: ["01"]`），但其开卡尚需核对全局工作树、补充 `26-SDD` 变更、经过 ZCode 审核与用户单卡批准，目前并无排期。
++3. **解耦闭环可行性**：`M2-S6` 的本质契约问题在于——在不修改 `stats.py` 核心枚举的前提下，定义并验证「`diagnose_sync` 输出项 + 权威 `cloud_applicable` 规则快照 → 双字段透传与稳定语义脚注」的唯一消费层转换规则。该模块完全无 I/O、无页面/服务耦合，可在干净隔离分支中通过 17 个编号单元测试、`stats.diagnose_sync` 只读集成单测及双层 `E_iso`（`net_added=0`）独立完成验收，使 `M2` 顺利达成 7/7 闭合，随后按裁定另行审批开启双仓推送与交易仓同步窗口。
++4. **卡 08 留门边界**：当卡 08 后续按正式审批门启动时，只需由三端（GUI/CLI/Web）直接调用 `quantstudio.delivery.g2_pass_through.project_diagnose_sync_result(...)` 消费 `diagnose_sync` 结果，再专项验收 `08.1`–`08.5` 实页呈现、5 秒时效、异常状态提示与缓存证据即可，无需重新设计 G2 透传契约。
++
++---
++
++## 四、消费层只读适配 / 双字段透传契约设计（`quantstudio/delivery/g2_pass_through.py`）
++
++### 4.1 公开常量与函数接口
++
++```python
++CONTRACT_VERSION = "m2-s6-g2-pass-through.v1"
++VALID_RAW_CLOUD_COMPARISONS = frozenset({"UNKNOWN", "EQUAL", "NEWER", "OLDER"})
++VALID_APPLICABILITY_STATUSES = frozenset({"APPLICABLE", "NOT_APPLICABLE", "UNKNOWN"})
++VALID_DISPLAY_CLOUD_COMPARISONS = frozenset(
++    {"EQUAL", "NEWER", "OLDER", "UNKNOWN", "NOT_APPLICABLE", "CONFLICT"}
++)
++VALID_VERSION_CONSISTENCIES = frozenset({"UNIFORM", "PARTIAL", "MIXED", "UNSPECIFIED"})
++
++
++def project_cloud_comparison_item(
++    item: Mapping[str, Any],
++    *,
++    policy: Mapping[str, Any] | None = None,
++    applicability_rules: Mapping[Any, Any] | None = None,
++    rule_snapshot_version: str | None = None,
++) -> dict[str, Any]:
++    """对单条 diagnose_sync item 执行只读 G2 双字段透传投影（纯函数、无副作用）。"""
++
++
++def project_diagnose_sync_result(
++    diagnosis: Mapping[str, Any],
++    *,
++    policy: Mapping[str, Any] | None = None,
++    applicability_rules: Mapping[Any, Any] | None = None,
++    rule_snapshot_version: str | None = None,
++) -> dict[str, Any]:
++    """对 diagnose_sync 完整返回字典执行批量只读投影，在 items[*]['cloud_g2'] 挂载投影结果。"""
++```
++
++### 4.2 输入契约与权威 `cloud_applicable` 规则解析（Fail-Closed，严禁反推）
++
++1. **诊断输入解析**：
++   - `item` 为 `diagnose_sync(...)["items"]` 中的单条映射；`diagnosis` 为包含 `"items"`（`Sequence[Mapping]`）的 `diagnose_sync` 返回字典（其余顶层键如 `"scope"`、`"reads"` 原样深拷贝透传）。
++   - 从 `item.get("key")` 校验 7 元组身份键 `(profile, source, table, freq, generation, cutover_id, tz)`（或等长列表，校验后规范记录为 `tuple`；若 `key` 缺失、非长度为 7 的序列、或 `table = key[2]` 非非空字符串，则判定身份不可解，记录 `INVALID_ITEM_KEY`，后续按规则缺失态处理）。
++2. **显式权威规则来源（仅认以下两条显式入参，任选或同时传入）**：
++   - **`policy` 载体**：`policy["tables"][table]` 映射内的 `"cloud_applicable"` 键；可选版本字段为 `policy.get("rule_snapshot_version")`（或 `"version"`）与 `policy["tables"][table].get("version")`（或 `"rule_snapshot_version"`）；若顶层版本与表级版本同时存在且不等，判为内部版本冲突（`RULE_VERSION_CONFLICT`）；
++   - **`applicability_rules` 载体**：支持按完整 7 元组 `tuple(key)` 或字符串 `table` 键检索；每个条目值可为严格 `bool`，或包含 `"cloud_applicable"`（严格 `bool`）及可选 `"version"`/`"rule_snapshot_version"` 的映射（若 7 元组键与表名键同时存在且布尔值不等判 `RULE_CONFLICT`，版本不等判 `RULE_VERSION_CONFLICT`）；若传入非空顶层载体但本身不是 `Mapping`（或 `policy["tables"]` 存在但非 `Mapping`），判为 `INVALID` 载体。
++3. **双源组合裁决矩阵（`G2`）与缺失/冲突 Fail-Closed 为 `UNKNOWN`**：
++   - **不得沿用默认 `True`**：与 `stats.py:805`（`rule.get("cloud_applicable", True)`）不同，消费层适配模块**绝不把缺少 `"cloud_applicable"` 键猜成 `True`**；
++   - **四态单源判定**：每个已提供载体独立产出以下之一：
++     - `VALID(bool)`：成功解析到严格 `bool`（`type(val) is bool`）且无内部冲突；
++     - `MISSING`：载体未提供（`None`）或载体中未登记该表/对象（含 `policy["tables"]` 中缺 `table`）；
++     - `INCOMPLETE`：载体已登记该表/对象映射，但显式缺少 `"cloud_applicable"` 键；
++     - `INVALID`：值非严格 `bool`（如 `0`/`1`/`"false"`/`None`）、载体类型非法（非 `Mapping`）、版本字段非法（非非空字符串）、或单源内部值/版本自冲突。
++   - **同时传入 `policy` 与 `applicability_rules` 时的组合规则**：
++     - ① **一票 `INVALID` 否决**：任一源状态为 `INVALID`，**即使另一源为 `VALID(bool)`，一律 Fail-Closed 判 `UNKNOWN`**（保留 `INVALID` 原因码，绝不静默吞错）；
++     - ② **双源均 `VALID(bool)`**：同值 → 采纳，`rule_source="policy+applicability_rules"`，无冲突 notes；异值 → Fail-Closed `UNKNOWN`（`rule_source="conflict"`，`diagnostic_notes` 含 `"RULE_CONFLICT"`）；
++     - ③ **恰有一源 `VALID(bool)`，另一源为 `MISSING` 或 `INCOMPLETE`（单源缺失/缺键）** → 唯一有效源胜出，`rule_source` 精确记为实际命中的单源（`"policy"` 或 `"applicability_rules"`），并在 `diagnostic_notes` 强制显式留痕降级来源原因码：
++       - `policy` 有效 + `applicability_rules` 缺表 → `("APPLICABILITY_RULES_MISSING",)`；
++       - `policy` 缺表 + `applicability_rules` 有效 → `("POLICY_RULE_MISSING",)`；
++       - `policy` 有效 + `applicability_rules` 命中缺键 → `("APPLICABILITY_RULES_KEY_MISSING",)`；
++       - `policy` 命中缺键 + `applicability_rules` 有效 → `("POLICY_APPLICABILITY_KEY_MISSING",)`；
++     - ④ **双源均非 `VALID(bool)`（双缺失 / 双缺键 / 一缺失一缺键）** → Fail-Closed `UNKNOWN`，合并并保留双方细因码（如 `RULE_SOURCE_MISSING`、`RULE_MISSING`、`APPLICABILITY_KEY_MISSING`）。
++4. **跨源版本一致性校验（`G3`，不依赖是否显式传入 `rule_snapshot_version`）**：
++   - 校验并收集本次参与判定的全部非空版本：`v_arg`（显式传入的 `rule_snapshot_version`）、`v_policy`（`policy` 顶层/表级版本）、`v_rules`（`applicability_rules` 命中条目版本）；所有版本均须为非空 `str`（否则记 `"INVALID_RULE_VERSION"` 并判 `UNKNOWN`）；
++   - **即使调用方未显式传 `rule_snapshot_version`（为 `None`），只要已收集的非空版本集合基数 `>= 2`（例如 `policy` 版本为 `"v1"` 而 `applicability_rules` 版本为 `"v2"`）**，即构成跨源版本冲突：**一律 Fail-Closed 判 `cloud_applicable = None`、`cloud_applicability_status = "UNKNOWN"`、`rule_source = "conflict"`、`rule_snapshot_version = None`**，并在 `diagnostic_notes` 记入 `"RULE_VERSION_CONFLICT"`；
++   - 当版本集合基数 `== 1` 时，`rule_snapshot_version` 记为该唯一版本号；集合为空时为 `None`。
++5. **严禁反推红线**：函数实现严格不以 `item.get("cloud_comparison")`、`item.get("reason_codes")`、`item.get("health")`、`item.get("outside_session")` 作为推断 `cloud_applicable` 的依据。
++
++| 规则解析情况 | `cloud_applicable` | `cloud_applicability_status` | `rule_source` | `diagnostic_notes` 典型码 |
++|---|---|---|---|---|
++| 唯一且显式为 `True`（另一源或缺失/缺键） | `True` | `"APPLICABLE"` | `"policy"` / `"applicability_rules"` / `"policy+applicability_rules"` | `()` 或单源缺失/缺键留痕码 |
++| 唯一且显式为 `False`（另一源或缺失/缺键） | `False` | `"NOT_APPLICABLE"` | `"policy"` / `"applicability_rules"` / `"policy+applicability_rules"` | `()` 或单源缺失/缺键留痕码 |
++| `item["key"]` 畸形或 `table` 为空 | `None` | `"UNKNOWN"` | `"unresolved"` | `("INVALID_ITEM_KEY",)` |
++| `policy` 与 `applicability_rules` 均未提供/非映射 | `None` | `"UNKNOWN"` | `"missing"` | `("RULE_SOURCE_MISSING",)` |
++| 规则载体中查无该对象/表 | `None` | `"UNKNOWN"` | `"missing"` | `("RULE_MISSING",)` |
++| 表命中但缺少 `"cloud_applicable"` 键 | `None` | `"UNKNOWN"` | `"incomplete"` | `("APPLICABILITY_KEY_MISSING",)` |
++| 值非严格 `bool` | `None` | `"UNKNOWN"` | `"invalid"` | `("INVALID_APPLICABILITY_TYPE",)` |
++| 两源或键值粒度冲突 / 版本冲突 | `None` | `"UNKNOWN"` | `"conflict"` | `("RULE_CONFLICT",)` / `("RULE_VERSION_CONFLICT",)` |
++
++### 4.3 单条投影输出字段表（共 13 个固定键）
++
++| 键名 | 类型 | 取值域 / 约束 | 说明 |
++|---|---|---|---|
++| `contract_version` | `str` | 固定 `"m2-s6-g2-pass-through.v1"` | 消费层透传契约版本号 |
++| `task` | `Any` | 原样深拷贝自 `item.get("task")` | 任务显示名称 |
++| `key` | `tuple \| Any` | 7 元组转 `tuple`，非法时原样保留深拷贝 | 七项身份键 |
++| `raw_cloud_comparison` | `Any` | **原样保留** `item.get("cloud_comparison")`（含 `"UNKNOWN"`、`None` 或异常值，**严禁静默改写**） | 源字段审计锚点 |
++| `cloud_applicable` | `bool \| None` | `True \| False \| None` | 权威规则解析后的显式适用性 |
++| `cloud_applicability_status` | `str` | `"APPLICABLE" \| "NOT_APPLICABLE" \| "UNKNOWN"` | 三态适用性枚举 |
++| `display_cloud_comparison` | `str` | `"EQUAL" \| "NEWER" \| "OLDER" \| "UNKNOWN" \| "NOT_APPLICABLE" \| "CONFLICT"` | 供 GUI/CLI/Web 统一展示的派生状态 |
++| `display_label_zh` | `str` | 固定映射中文短标签（见 4.4 真值表） | 界面/命令行统一展示文本 |
++| `footnote_code` | `str \| None` | `None` 或固定脚注编码（见 4.4 真值表） | 供前端/自动化断言的稳定编码 |
++| `footnote_zh` | `str \| None` | `None` 或确定性中文语义说明脚注 | 给用户看的原值说明与边界提示 |
++| `rule_source` | `str` | `"policy" \| "applicability_rules" \| "policy+applicability_rules" \| "missing" \| "incomplete" \| "invalid" \| "conflict" \| "unresolved"` | 本次适用性裁决来源 |
++| `rule_snapshot_version` | `str \| None` | 显式入参或规则附带版本（未提供时为 `None`） | 规则版本追踪标识 |
++| `diagnostic_notes` | `tuple[str, ...]` | 按固定顺序排列的非空原因码元组 | 辅助排查规则/源值异常 |
++
++### 4.4 状态转移与脚注真值表（完整覆盖，无未定义组合）
++
++| `cloud_applicability_status` | `raw_cloud_comparison` | `display_cloud_comparison` | `display_label_zh` | `footnote_code` | `footnote_zh` |
++|---|---|---|---|---|---|
++| **`NOT_APPLICABLE`**（`False`） | `"UNKNOWN"`（**G2 核心场景**） | `"NOT_APPLICABLE"` | `"不适用云端比较"` | `"G2_NOT_APPLICABLE_RAW_UNKNOWN"` | `"本表规则声明不适用云端比较（cloud_applicable=False）；源 diagnose_sync 返回 raw_cloud_comparison=\"UNKNOWN\" 已原样保留，不视为云端缺失或异常。"` |
++| **`NOT_APPLICABLE`**（`False`） | `"EQUAL"` / `"NEWER"` / `"OLDER"` | `"CONFLICT"` | `"规则不适用但存在云端比较值（待核）"` | `"G2_NOT_APPLICABLE_RAW_COMPARED_CONFLICT"` | `"规则声明不适用云端比较，但源 raw_cloud_comparison 为已比较状态；已保留原值，请核对配置或事实来源。"` |
++| **`NOT_APPLICABLE`**（`False`） | 缺失（`None`）或非法的其他字符串 | `"NOT_APPLICABLE"` | `"不适用云端比较（源字段异常）"` | `"G2_NOT_APPLICABLE_RAW_INVALID"` | `"规则声明不适用云端比较，但源 raw_cloud_comparison 缺失或不在合法枚举内；已原样保留。"`（并记 `RAW_CLOUD_COMPARISON_INVALID`） |
++| **`APPLICABLE`**（`True`） | `"EQUAL"` | `"EQUAL"` | `"云端与本地一致"` | `None` | `None` |
++| **`APPLICABLE`**（`True`） | `"NEWER"` | `"NEWER"` | `"云端存在更新数据"` | `None` | `None` |
++| **`APPLICABLE`**（`True`） | `"OLDER"` | `"OLDER"` | `"云端落后于本地上界"` | `None` | `None` |
++| **`APPLICABLE`**（`True`） | `"UNKNOWN"` | `"UNKNOWN"` | `"云端比较未知"` | `"CLOUD_COMPARISON_UNKNOWN_WHILE_APPLICABLE"` | `"规则声明适用云端比较，但本次未能取得可证云端比较结论（raw_cloud_comparison=\"UNKNOWN\"），请按未知态待核。"` |
++| **`APPLICABLE`**（`True`） | 缺失（`None`）或非法的其他字符串 | `"UNKNOWN"` | `"云端比较未知（源字段异常）"` | `"CLOUD_COMPARISON_INVALID_RAW"` | `"规则声明适用云端比较，但源 raw_cloud_comparison 缺失或不在合法枚举内；已原样保留并按未知态处理。"`（并记 `RAW_CLOUD_COMPARISON_INVALID`） |
++| **`UNKNOWN`**（`None`：缺失/缺键/类型错/冲突） | 任意合法值或异常值 | `"UNKNOWN"` | `"云端适用性未知（待核规则）"` | `"APPLICABILITY_RULE_UNRESOLVED"` | `"权威 cloud_applicable 规则缺失、未显式声明或存在冲突，禁止反推适用性；已原样保留 raw_cloud_comparison 并按未知态待核。"` |
++
++### 4.5 批量投影、输入协议校验（`G4`）、混合版本聚合（`G3`）与不可变性约束
++
++1. **顶层输入协议校验（`G4` Fail-Fast）**：
++   - `project_cloud_comparison_item`：`item` 必须为 `Mapping`，否则抛 `TypeError`；`rule_snapshot_version` 若非 `None`，必须为非空 `str`（去除空白后非空），否则抛 `ValueError`；
++   - `project_diagnose_sync_result`：`diagnosis` 必须为 `Mapping`，否则抛 `TypeError`；必须包含 `"items"` 键，否则抛 `ValueError`；`diagnosis["items"]` 必须为非字符串/非字节序列 `Sequence`（拒绝 `None`/`str`/`bytes`/`Mapping`/`int`），否则抛 `TypeError`；其中每个元素 `items[i]` 必须为 `Mapping`，否则抛 `TypeError`；`rule_snapshot_version` 校验同上；
++   - 顶层 `scope` / `reads` 为可选透传键：若存在则 `copy.deepcopy` 保留，若缺失则不捏造。
++2. **`project_diagnose_sync_result` 输出形态与 `cloud_g2_summary` 混合版本语义（`G3`）**：
++   - 返回全新字典，保留输入顶层其它键（如 `scope`、`reads`）的 `copy.deepcopy` 副本；
++   - `items` 为等长新列表，每个元素 `out_item` 为原 `item` 的 `copy.deepcopy` 副本（**保留 `out_item["cloud_comparison"]` 原值不动**），并在新增独立键 `out_item["cloud_g2"]` 挂载 `project_cloud_comparison_item(...)` 的返回字典；
++   - 顶层附带只读摘要键 `"cloud_g2_summary"`：
++     ```python
++     {
++         "contract_version": CONTRACT_VERSION,
++         "total_items": len(out_items),
++         "by_applicability": {"APPLICABLE": ..., "NOT_APPLICABLE": ..., "UNKNOWN": ...},
++         "by_display": {"EQUAL": ..., "NEWER": ..., "OLDER": ..., "UNKNOWN": ..., "NOT_APPLICABLE": ..., "CONFLICT": ...},
++         "rule_snapshot_version": str | None,      # 仅 version_consistency == "UNIFORM" 时为唯一版本，否则 None
++         "rule_snapshot_versions": list[str],      # 去重排序后的全部已解析非空版本
++         "version_consistency": str,               # "UNIFORM" | "PARTIAL" | "MIXED" | "UNSPECIFIED"
++     }
++     ```
++   - `version_consistency` 四态语义：
++     - `"UNIFORM"`：所有项均解析到同一个非空版本号（或 `items` 为空且显式传入合法 `rule_snapshot_version`）；此时 `rule_snapshot_version` 等于该唯一版本；
++     - `"PARTIAL"`：仅存在 `1` 个非空版本号，但部分 `items` 的 `cloud_g2.rule_snapshot_version` 为 `None`（例如部分表缺失规则或冲突导致版本置 `None`）；此时顶层 `rule_snapshot_version` 为 `None`；
++     - `"MIXED"`：`items` 间解析出 `>= 2` 个不同的非空版本号（例如表 A 为 `"v1"`、表 B 为 `"v2"`）；此时顶层 `rule_snapshot_version` 为 `None`；
++     - `"UNSPECIFIED"`：全部项的 `rule_snapshot_version` 均为 `None` 且未显式传有效版本（含 `items` 为空且未传版本）。
++3. **只读、不可变与确定性**：
++   - 不得修改入参 `item`、`diagnosis`、`policy`、`applicability_rules`（包括嵌套列表/字典）；
++   - 不读取环境变量密钥、不读写磁盘/数据库、不发起网络请求、不启停进程或线程、不依赖系统时钟或随机源；同输入重复调用产出逐字段逐顺序一致。
++
++---
++
++## 五、验收单元测试设计（`tests/test_delivery_g2_pass_through.py`）
++
++新建独立测试文件 [`tests/test_delivery_g2_pass_through.py`](file:///D:/miniQMT策略实盘/QuantStudio/tests/test_delivery_g2_pass_through.py)，全部运行在内存隔离夹具上，零触碰生产库、配置密钥或既有 `stats.py` 基线测试：
++
++| 用例编号 | 覆盖场景与输入构造 | 核心硬断言 |
++|---|---|---|
++| **`T7-01`** | **G2 核心场景**：`cloud_applicable=False` + 源 `cloud_comparison="UNKNOWN"`（分别以 `policy` 与 `applicability_rules` 两条路径验证） | `raw_cloud_comparison == "UNKNOWN"`、`cloud_applicable is False`、`cloud_applicability_status == "NOT_APPLICABLE"`、`display_cloud_comparison == "NOT_APPLICABLE"`、`footnote_code == "G2_NOT_APPLICABLE_RAW_UNKNOWN"`、中文脚注非空且提及原值保留 |
++| **`T7-02`** | **正常适用已比较场景（参数化 3 例）**：`cloud_applicable=True` + `raw ∈ {"EQUAL", "NEWER", "OLDER"}` | `cloud_applicable is True`、`cloud_applicability_status == "APPLICABLE"`、`raw_cloud_comparison == display_cloud_comparison == raw`、`footnote_code is None`、`footnote_zh is None` |
++| **`T7-03`** | **真适用但结果未知**：`cloud_applicable=True` + `raw="UNKNOWN"` | `display_cloud_comparison == "UNKNOWN"`、`footnote_code == "CLOUD_COMPARISON_UNKNOWN_WHILE_APPLICABLE"`，严格区分于 `T7-01` |
++| **`T7-04`** | **规则不适用却出现比较值冲突（参数化 3 例）**：`cloud_applicable=False` + `raw ∈ {"EQUAL", "NEWER", "OLDER"}` | `raw_cloud_comparison == raw`（原值不被改写）、`display_cloud_comparison == "CONFLICT"`、`footnote_code == "G2_NOT_APPLICABLE_RAW_COMPARED_CONFLICT"` |
++| **`T7-05`** | **规则源或目标表缺失**：`policy=None, applicability_rules=None` 及 `policy={"tables": {}}` | `cloud_applicable is None`、`cloud_applicability_status == "UNKNOWN"`、`display_cloud_comparison == "UNKNOWN"`、`footnote_code == "APPLICABILITY_RULE_UNRESOLVED"`、`diagnostic_notes` 含 `"RULE_SOURCE_MISSING"` / `"RULE_MISSING"` |
++| **`T7-06`** | **显式缺键与非严格 bool 值（参数化）**：`policy={"tables": {tbl: {}}}`（缺少 `"cloud_applicable"`）及值为 `"false"`、`0`、`1`、`None` | `cloud_applicable is None`、`cloud_applicability_status == "UNKNOWN"`（**证实绝不退回 `stats.py:805` 的隐式 `True` 默认值**）、`diagnostic_notes` 含 `"APPLICABILITY_KEY_MISSING"` 或 `"INVALID_APPLICABILITY_TYPE"` |
++| **`T7-07`** | **规则间冲突**：① `policy` 为 `True` 且 `applicability_rules` 为 `False`；② `applicability_rules` 中 7 元组键与表名键布尔值冲突 | `cloud_applicable is None`、`cloud_applicability_status == "UNKNOWN"`、`rule_source == "conflict"`、`diagnostic_notes` 含 `"RULE_CONFLICT"`，且 `raw_cloud_comparison` 原样保留 |
++| **`T7-08`** | **规则快照版本冲突**：传入 `rule_snapshot_version="v2"` 与规则内 `"version": "v1"` 不一致 | `cloud_applicable is None`、`cloud_applicability_status == "UNKNOWN"`、`diagnostic_notes` 含 `"RULE_VERSION_CONFLICT"` |
++| **`T7-09`** | **严禁反推防线**：无规则输入下，构造 `item` 含 `reason_codes=["CLOUD_UNKNOWN"]`、`health="OK"`、或 `cloud_comparison="EQUAL"` | 一律不得从上述字段反推，`cloud_applicable is None`、`cloud_applicability_status == "UNKNOWN"`、`display_cloud_comparison == "UNKNOWN"` |
++| **`T7-10`** | **畸形 `key` 与非法 `cloud_comparison`**：`key` 仅 3 元组、及 `cloud_comparison=None` / `"UNSUPPORTED_VAL"` | `raw_cloud_comparison` 原样等于传入值、`diagnostic_notes` 分别命中 `"INVALID_ITEM_KEY"` / `"RAW_CLOUD_COMPARISON_INVALID"`，整体 fail-closed 不抛未捕获异常 |
++| **`T7-11`** | **不可变性与零 mutate 验证**：对 `diagnosis`、`policy`、`applicability_rules` 做调用前 `deepcopy` 快照；调用后修改返回字典的 `items[0]` 与 `cloud_g2` | 传入的三份原始对象与调用前快照逐层完全相等；修改返回值不影响入参及其他重跑结果 |
++| **`T7-12`** | **确定性与重复调用一致**：对包含 4 种场景的 `diagnosis` 连续调用 5 次 `project_diagnose_sync_result` | 5 次输出结构、键序、字符串与摘要完全相等 |
++| **`T7-13`** | **对接真实 `stats.diagnose_sync` 只读联调（零改 `stats.py`）**：使用内存 `read_facts` 实调 `stats.diagnose_sync`（包含 `cloud_applicable=False` 的任务 A 与 `cloud_applicable=True` 且一致的任务 B），再交由 `project_diagnose_sync_result` 投影 | 确认 `stats.diagnose_sync` 原样输出中任务 A `cloud_comparison == "UNKNOWN"`、`reason_codes == []`、`health == "OK"`；投影后任务 A `cloud_g2.raw_cloud_comparison == "UNKNOWN"`、`display_cloud_comparison == "NOT_APPLICABLE"`，任务 B `display_cloud_comparison == "EQUAL"`，证明两层契约无缝咬合 |
++| **`T7-14`** | **新模块无副作用静态边界（AST 校验）** | 使用 `ast.parse` 扫描新增模块 `quantstudio/delivery/g2_pass_through.py` 源码：确认仅导入允许的标准库（`collections.abc`/`copy`/`typing`），不导入 `duckdb`/`sqlite3`/`subprocess`/`socket`/`urllib`/`requests`/`os`/`pathlib`/`quantstudio.pipeline`/`quantstudio.backtest`、不调用 `open`/`os.system`/`Popen`（注：`stats.py` 与 `test_delivery_stats.py` 零改动由 Git diff 与 SHA-256 哈希对照独立证明） |
++| **`T7-15`** | **双源组合「单源缺失/缺键」与一票 `INVALID` 否决（`G2`）** | 覆盖 4 组组合：① `policy` 有效 + `applicability_rules` 缺表（`rule_source=="policy"`, 含 `APPLICABILITY_RULES_MISSING`）；② `policy` 缺表 + `applicability_rules` 有效（`rule_source=="applicability_rules"`, 含 `POLICY_RULE_MISSING`）；③ 一源有效 + 另一源命中但缺 `"cloud_applicable"` 键（双向分别断言 `APPLICABILITY_RULES_KEY_MISSING` / `POLICY_APPLICABILITY_KEY_MISSING`）；④ 一源有效 + 另一源值非严格 `bool` 或源内自冲突 → 必须 Fail-Closed 判 `UNKNOWN`，绝不回退有效单源 |
++| **`T7-16`** | **跨源版本冲突（未显式传参时）与 `summary` 混合版本聚合（`G3`）** | ① 不传 `rule_snapshot_version`（默认 `None`），`policy` 带 `"version": "v1"` 而 `applicability_rules` 带 `"version": "v2"` → Fail-Closed 判 `UNKNOWN` + `RULE_VERSION_CONFLICT` + `rule_snapshot_version is None`；② 分别验证 `project_diagnose_sync_result` 产出 `version_consistency` 四态：`UNIFORM`（`rule_snapshot_version == "v1"`）、`PARTIAL`（表 A 有 `"v1"` + 表 B 缺失版本 → 顶层 `rule_snapshot_version is None`）、`MIXED`（表 A `"v1"` + 表 B `"v2"` → `rule_snapshot_versions == ["v1", "v2"]`、`rule_snapshot_version is None`）、`UNSPECIFIED`（全无版本） |
++| **`T7-17`** | **`diagnosis` / `item` 顶层畸形与参数校验（`G4`）** | 参数化验证：`diagnosis` 非 `Mapping`（`list`/`None`）抛 `TypeError`；缺 `"items"` 键抛 `ValueError`；`diagnosis["items"]` 为 `str`/`bytes`/`dict`/`None` 抛 `TypeError`；`diagnosis["items"][0]` 非 `Mapping` 抛 `TypeError`；`item` 非 `Mapping` 抛 `TypeError`；`rule_snapshot_version=""` 或非 `str` 抛 `ValueError` |
++
++---
++
++## 六、铁律 18 纯增益判型与铁律 21/22 知识反哺检索留痕（`R1`）
++
++### 6.1 铁律 18 前置三审计与判型声明
++
++1. **是否影响其他功能**：**否**——本设计为纯新增只读投影模块，不改动 `stats.py`、`deliver`、`import_kernel.py`、`export_kernel.py` 或任何已有 GUI/CLI/Web 运行路径；所有既有接口输出与调用方行为 100% 保持原样。
++2. **是否影响回测性能**：**否**——仅属于交付与状态诊断展示契约模块，完全不参与回测主循环。
++3. **是否影响回测精度**：**否**——不触及行情、复权、因子或撮合任何数值逻辑。
++- **修复判型**：**契约增量补齐型（零侵入纯增益）**——遵循 `/decisions/239` 保护卡 01 核心代码零回归风险，消除消费层将「规则不适用」与「真适用但不可证」混为一谈的语义盲区。
++
++### 6.2 知识反哺检索留痕（`R1`）
++
++严格依据 [`21-知识反哺留痕.md`](file:///D:/miniQMT策略实盘/QuantStudio/knowledge/iron-rules/21-知识反哺留痕.md) 与 [`22-知识反哺R1R4.md`](file:///D:/miniQMT策略实盘/QuantStudio/knowledge/iron-rules/22-知识反哺R1R4.md) 在 `QuantStudio/knowledge/**` 与辅助通用库 `knowleage_base` 对应域 MOC 执行实测检索：
++
++- `知识反哺：[命中] 03-写前快照 / 18-纯增益审计 / 21-知识反哺留痕 / 22-知识反哺R1R4（knowledge/iron-rules/，2026-12-18）—— 严格先走书面方案与纯增益三审计；后续 Step ③ 在干净 LF 隔离 worktree 实施`
++- `知识反哺：[命中] DB-2026-0015（knowledge/db/D4/DB-2026-0015.md，2026-12-18）—— 检索 stats.py 相关条目时命中：警示不得把配置差异与真实故障混为一谈并稀释真实异常信号；本方案据此采用显式三态适用性与未知态防反推规则`
++- `知识反哺：[无命中] QuantStudio/knowledge/{contracts,db,ops,ptrade-deploy,qmt}（域：delivery g2_pass_through / cloud_applicable）与 knowleage_base/{06-数据与工具/MOC-数据与工具.md,12-客户运维/MOC-客户运维.md}，2026-12-18 —— 无卡 01 G2 消费层透传既有条目，待 Step ④ 验收时再按 R4 规范评定本轮沉淀或合法 N/A 理由`
++
++---
++
++## 七、Step ③ 隔离实施计划、Step ② 送审清单与回退方案
++
++### 7.1 Step ③ 隔离实施与 Step ④ 验收执行计划（仅待 Step ② 通过后启动）
++
++1. **隔离工作区与基点**：
++   - 基点：`main = 3bd77f610047dd88236406e228ca02c7e160f996`（创建前先核主仓 `stats.py`、`test_delivery_stats.py` 与受保护文件 SHA-256）；
++   - 隔离 worktree：`D:\miniQMT策略实盘\qs-rfp-m2-007-step3`（使用 `git worktree add -b rfp-m2-007-m2-s6-g2-pass-through ... 3bd77f61` 并在树内设 `core.autocrlf = false`，全部文件纯 LF 无 BOM）。
++2. **拟新增 / 修改文件清单（严格纯新增，零改动既有文件）**：
++   - 新增生产模块：`quantstudio/delivery/g2_pass_through.py`
++   - 新增单元测试：`tests/test_delivery_g2_pass_through.py`
++   - 纳管设计方案：`docs/m2-s6-g2-pass-through-design.md`（与主仓经 Step ② 审定版本逐字节一致）
++   - 纳管口径增补件：`docs/m2-s6-decisions-239-addendum.md`（与主仓经 Step ② 审定版本逐字节一致）
++   - **既有文件修改数：`0`**（`quantstudio/delivery/stats.py` 与 `tests/test_delivery_stats.py` 均零变动）。
++   - 说明：`Commit A` 包含以上 4 份文件；通过 Step ③ 代码审核后，`Commit B` 落盘 `docs/evidence/rfp-m2-007-step4/` 实跑证据与 `MANIFEST`（同样先清点主仓未跟踪与脏态清单防盲区）。
++3. **测试命令与预期结果**：
++   - 专项单测：`pytest tests/test_delivery_g2_pass_through.py -v` → 预期 **`17` 个编号用例（`T7-01`–`T7-17`，含参数化子用例）全部 `PASSED`**；
++   - 基线对照：`pytest tests/test_delivery_stats.py -q` → 预期相对基点 `3bd77f61` **零新增失败（维持原通过集与已有已知失败集零新增）**；
++   - 三端机检：`python scripts/check_three_end_parity_inventory.py --source worktree` → 预期 **`all_passed = true`（`144/144`）**；
++   - Step ④ 双层全量对照（`E_iso`）：基线 `L1 = 3bd77f61` vs 候选 `L2 = Commit A` 全量 `pytest` → 预期 **`net_added = 0`**，且 `S54` 核心集维持绝对零失败门槛，附 `pip_freeze` 校验与全 64 位 SHA-256 `MANIFEST`。
++
++### 7.2 Step ② 独立审核送审清单一览
++
++| 核查项 | 送审证明位置 |
++|---|---|
++| 引文及三处旧文 vs `/decisions/239` 精确路径/行号/哈希 | 本方案 §二（2.1–2.3）及独立增补件 `docs/m2-s6-decisions-239-addendum.md` |
++| 四条红线逐条写入 + 基线零改动、零改码、零暂存 | 本方案 §一、`stats.py` / `test_delivery_stats.py` / 冻结 `v1.0` 原件 / `/decisions` 账本哈希前后逐位一致 |
++| 输入/输出字段表、取值域、脚注、unknown 态与严禁反推规则 | 本方案 §四（4.1–4.5） |
++| `issues/08-live-status.md` L11 明确二选一（选 `b`）与交接责任 | 本方案 §3.2 + 增补件 §三 |
++| 17 例验收单测（含 `G2`/`G3`/`G4` 补正、`stats` 联调及新模块静态边界） | 本方案 §五（`T7-01`–`T7-17`） |
++| 不阻塞 `M2` 收口论证、卡 08 留门边界与 Step ③ 隔离计划 | 本方案 §3.3、§3.4、§七 |
++| 铁律 18 纯增益判型与 R1 知识反哺检索留痕 | 本方案 §六（6.1、6.2） |
++
++### 7.3 回退方案
++
++- Step ①/② 阶段无任何生产或测试代码进入仓库；如需中止或作废本方案，仅删除未跟踪的两份 `docs/m2-s6-*.md` 文档即可。
++- Step ③/⑤ 合入主仓时（须先在 `3bd77f61` 打注解标签 `pre-rfp-m2-007-3bd77f61`）：由于 `M2-S6` 四份交付物全部为纯新增文件且零改动 `stats.py` 与既有三端入口，合入后若出现任何意外问题，执行单条 `git revert -m 1 <merge_commit>` 或回退至 `pre-rfp-m2-007-3bd77f61` 即可实现 **100% 无损、零残留回退**。
+diff --git a/quantstudio/delivery/g2_pass_through.py b/quantstudio/delivery/g2_pass_through.py
+new file mode 100644
+index 00000000..b0a1faf9
+--- /dev/null
++++ b/quantstudio/delivery/g2_pass_through.py
+@@ -0,0 +1,454 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-007 (M2-S6): 卡 01 G2 消费层只读适配与双字段透传契约模块。
++
++严格遵循 /decisions/239 与用户选 A 裁定：
++- 零修改、零重定义 quantstudio/delivery/stats.py 核心枚举与 diagnose_sync 行为；
++- 纯只读、零 I/O 副作用、零可变输入修改、重复调用结果确定；
++- 显式接收权威 cloud_applicable 规则（严禁由源比较/原因码/健康态反推），缺失或冲突一律 Fail-Closed 为 UNKNOWN。
++"""
++from __future__ import annotations
++
++import copy
++from collections.abc import Mapping, Sequence
++from typing import Any
++
++CONTRACT_VERSION = "m2-s6-g2-pass-through.v1"
++
++VALID_RAW_CLOUD_COMPARISONS = frozenset({"UNKNOWN", "EQUAL", "NEWER", "OLDER"})
++VALID_APPLICABILITY_STATUSES = frozenset({"APPLICABLE", "NOT_APPLICABLE", "UNKNOWN"})
++VALID_DISPLAY_CLOUD_COMPARISONS = frozenset(
++    {"EQUAL", "NEWER", "OLDER", "UNKNOWN", "NOT_APPLICABLE", "CONFLICT"}
++)
++VALID_VERSION_CONSISTENCIES = frozenset({"UNIFORM", "PARTIAL", "MIXED", "UNSPECIFIED"})
++
++_TRUTH_TABLE_APPLICABLE: dict[str, tuple[str, str, str | None, str | None]] = {
++    "EQUAL": ("EQUAL", "云端与本地一致", None, None),
++    "NEWER": ("NEWER", "云端存在更新数据", None, None),
++    "OLDER": ("OLDER", "云端落后于本地上界", None, None),
++    "UNKNOWN": (
++        "UNKNOWN",
++        "云端比较未知",
++        "CLOUD_COMPARISON_UNKNOWN_WHILE_APPLICABLE",
++        '规则声明适用云端比较，但本次未能取得可证云端比较结论（raw_cloud_comparison="UNKNOWN"），请按未知态待核。',
++    ),
++}
++
++
++def _validate_version_arg(version: str | None) -> str | None:
++    if version is None:
++        return None
++    if not isinstance(version, str) or not version.strip():
++        raise ValueError("rule_snapshot_version must be a non-empty string or None")
++    return version.strip()
++
++
++def _extract_entry_versions(
++    mapping: Mapping[str, Any],
++) -> tuple[list[str], bool, bool]:
++    """从规则映射中提取可选版本，返回 (versions, invalid_type, internal_conflict)。"""
++    raw_candidates: list[str] = []
++    for k in ("rule_snapshot_version", "version"):
++        if k in mapping and mapping[k] is not None:
++            v = mapping[k]
++            if not isinstance(v, str) or not v.strip():
++                return [], True, False
++            raw_candidates.append(v.strip())
++    uniq = sorted(set(raw_candidates))
++    if len(uniq) > 1:
++        return uniq, False, True
++    return uniq, False, False
++
++
++def _eval_policy_source(
++    policy: Mapping[str, Any] | None,
++    table: str,
++) -> tuple[str, bool | None, list[str], bool, bool, list[str]]:
++    """评估 policy 载体，返回 (state, value, versions, invalid_ver, ver_conflict, notes)。"""
++    if policy is None:
++        return "ABSENT", None, [], False, False, []
++    if not isinstance(policy, Mapping):
++        return "INVALID", None, [], False, False, ["INVALID_POLICY_TYPE"]
++
++    top_vers, top_inv_ver, top_ver_conf = _extract_entry_versions(policy)
++    if "tables" not in policy or policy["tables"] is None:
++        return "MISSING", None, top_vers, top_inv_ver, top_ver_conf, ["POLICY_RULE_MISSING"]
++
++    tables = policy["tables"]
++    if not isinstance(tables, Mapping):
++        return "INVALID", None, top_vers, top_inv_ver, top_ver_conf, ["INVALID_POLICY_TABLES"]
++
++    if table not in tables:
++        return "MISSING", None, top_vers, top_inv_ver, top_ver_conf, ["POLICY_RULE_MISSING"]
++
++    entry = tables[table]
++    if not isinstance(entry, Mapping):
++        return "INVALID", None, top_vers, top_inv_ver, top_ver_conf, ["INVALID_POLICY_RULE_ENTRY"]
++
++    ent_vers, ent_inv_ver, ent_ver_conf = _extract_entry_versions(entry)
++    all_vers = sorted(set(top_vers) | set(ent_vers))
++    inv_ver = top_inv_ver or ent_inv_ver
++    ver_conf = top_ver_conf or ent_ver_conf or (len(all_vers) > 1)
++    if inv_ver or ver_conf:
++        notes = []
++        if inv_ver:
++            notes.append("INVALID_RULE_VERSION")
++        if ver_conf:
++            notes.append("RULE_VERSION_CONFLICT")
++        return "INVALID", None, all_vers, inv_ver, ver_conf, notes
++
++    if "cloud_applicable" not in entry:
++        return "INCOMPLETE", None, all_vers, False, False, ["POLICY_APPLICABILITY_KEY_MISSING"]
++
++    val = entry["cloud_applicable"]
++    if type(val) is not bool:
++        return "INVALID", None, all_vers, False, False, ["INVALID_APPLICABILITY_TYPE"]
++
++    return "VALID", val, all_vers, False, False, []
++
++
++def _parse_single_rule_entry(
++    raw_entry: Any,
++    missing_key_note: str,
++) -> tuple[str, bool | None, list[str], bool, bool, list[str]]:
++    if type(raw_entry) is bool:
++        return "VALID", raw_entry, [], False, False, []
++    if isinstance(raw_entry, Mapping):
++        vers, inv_ver, ver_conf = _extract_entry_versions(raw_entry)
++        if inv_ver or ver_conf:
++            notes = []
++            if inv_ver:
++                notes.append("INVALID_RULE_VERSION")
++            if ver_conf:
++                notes.append("RULE_VERSION_CONFLICT")
++            return "INVALID", None, vers, inv_ver, ver_conf, notes
++        if "cloud_applicable" not in raw_entry:
++            return "INCOMPLETE", None, vers, False, False, [missing_key_note]
++        val = raw_entry["cloud_applicable"]
++        if type(val) is not bool:
++            return "INVALID", None, vers, False, False, ["INVALID_APPLICABILITY_TYPE"]
++        return "VALID", val, vers, False, False, []
++    return "INVALID", None, [], False, False, ["INVALID_APPLICABILITY_TYPE"]
++
++
++def _eval_applicability_rules_source(
++    rules: Mapping[Any, Any] | None,
++    norm_key: tuple[Any, ...],
++    table: str,
++) -> tuple[str, bool | None, list[str], bool, bool, list[str]]:
++    """评估 applicability_rules 载体（支持 7 元组键与表名键及自冲突检测）。"""
++    if rules is None:
++        return "ABSENT", None, [], False, False, []
++    if not isinstance(rules, Mapping):
++        return "INVALID", None, [], False, False, ["INVALID_APPLICABILITY_RULES_TYPE"]
++
++    has_key = norm_key in rules
++    has_table = table in rules
++    if not has_key and not has_table:
++        return "MISSING", None, [], False, False, ["APPLICABILITY_RULES_MISSING"]
++
++    candidates: list[tuple[str, bool | None, list[str], bool, bool, list[str]]] = []
++    if has_key:
++        candidates.append(
++            _parse_single_rule_entry(rules[norm_key], "APPLICABILITY_RULES_KEY_MISSING")
++        )
++    if has_table:
++        candidates.append(
++            _parse_single_rule_entry(rules[table], "APPLICABILITY_RULES_KEY_MISSING")
++        )
++
++    if len(candidates) == 1:
++        return candidates[0]
++
++    c1, c2 = candidates
++    all_vers = sorted(set(c1[2]) | set(c2[2]))
++    inv_ver = c1[3] or c2[3]
++    ver_conf = c1[4] or c2[4] or (len(all_vers) > 1)
++    notes: list[str] = []
++    for n in c1[5] + c2[5]:
++        if n not in notes:
++            notes.append(n)
++    if inv_ver and "INVALID_RULE_VERSION" not in notes:
++        notes.append("INVALID_RULE_VERSION")
++    if ver_conf and "RULE_VERSION_CONFLICT" not in notes:
++        notes.append("RULE_VERSION_CONFLICT")
++
++    if c1[0] == "INVALID" or c2[0] == "INVALID" or inv_ver or ver_conf:
++        return "INVALID", None, all_vers, inv_ver, ver_conf, notes
++    if c1[0] == "VALID" and c2[0] == "VALID":
++        if c1[1] != c2[1]:
++            if "RULE_CONFLICT" not in notes:
++                notes.append("RULE_CONFLICT")
++            return "INVALID", None, all_vers, inv_ver, ver_conf, notes
++        return "VALID", c1[1], all_vers, False, False, notes
++    return "INCOMPLETE", None, all_vers, False, False, notes
++
++
++def _dedupe_preserve(items: Sequence[str]) -> list[str]:
++    out: list[str] = []
++    for it in items:
++        if it not in out:
++            out.append(it)
++    return out
++
++
++def _resolve_applicability(
++    norm_key: tuple[Any, ...] | Any,
++    key_valid: bool,
++    table: str | None,
++    policy: Mapping[str, Any] | None,
++    applicability_rules: Mapping[Any, Any] | None,
++    v_arg: str | None,
++) -> tuple[bool | None, str, str, str | None, list[str]]:
++    """综合双源与跨源版本解析适用性，返回 (applicable, status, rule_source, snap_ver, notes)。"""
++    if not key_valid or table is None or not isinstance(norm_key, tuple):
++        return None, "UNKNOWN", "unresolved", v_arg, ["INVALID_ITEM_KEY"]
++
++    p_state, p_val, p_vers, p_inv_ver, p_ver_conf, p_notes = _eval_policy_source(policy, table)
++    r_state, r_val, r_vers, r_inv_ver, r_ver_conf, r_notes = _eval_applicability_rules_source(
++        applicability_rules, norm_key, table
++    )
++
++    all_vers = set(p_vers) | set(r_vers)
++    if v_arg is not None:
++        all_vers.add(v_arg)
++    cross_ver_conflict = p_ver_conf or r_ver_conf or (len(all_vers) > 1)
++    any_inv_ver = p_inv_ver or r_inv_ver
++    resolved_ver: str | None = next(iter(all_vers)) if (len(all_vers) == 1 and not any_inv_ver and not cross_ver_conflict) else None
++
++    if p_state == "INVALID" or r_state == "INVALID" or any_inv_ver or cross_ver_conflict:
++        notes = _dedupe_preserve(p_notes + r_notes)
++        if any_inv_ver and "INVALID_RULE_VERSION" not in notes:
++            notes.append("INVALID_RULE_VERSION")
++        if cross_ver_conflict and "RULE_VERSION_CONFLICT" not in notes:
++            notes.append("RULE_VERSION_CONFLICT")
++        if any(n in ("RULE_CONFLICT", "RULE_VERSION_CONFLICT") for n in notes):
++            rs = "conflict"
++        else:
++            rs = "invalid"
++        return None, "UNKNOWN", rs, None if cross_ver_conflict or any_inv_ver else resolved_ver, notes
++
++    if p_state == "ABSENT" and r_state == "ABSENT":
++        return None, "UNKNOWN", "missing", resolved_ver, ["RULE_SOURCE_MISSING"]
++
++    if p_state == "VALID" and r_state == "VALID":
++        if p_val != r_val:
++            return None, "UNKNOWN", "conflict", resolved_ver, ["RULE_CONFLICT"]
++        status = "APPLICABLE" if p_val else "NOT_APPLICABLE"
++        return p_val, status, "policy+applicability_rules", resolved_ver, []
++
++    if p_state == "VALID":
++        status = "APPLICABLE" if p_val else "NOT_APPLICABLE"
++        notes = _dedupe_preserve(r_notes) if r_state != "ABSENT" else []
++        return p_val, status, "policy", resolved_ver, notes
++
++    if r_state == "VALID":
++        status = "APPLICABLE" if r_val else "NOT_APPLICABLE"
++        notes = _dedupe_preserve(p_notes) if p_state != "ABSENT" else []
++        return r_val, status, "applicability_rules", resolved_ver, notes
++
++    # 双源均未产出 VALID(bool)（缺失或缺少 cloud_applicable 键）
++    notes = _dedupe_preserve(p_notes + r_notes)
++    if p_state == "INCOMPLETE" or r_state == "INCOMPLETE":
++        if "APPLICABILITY_KEY_MISSING" not in notes:
++            notes.append("APPLICABILITY_KEY_MISSING")
++        return None, "UNKNOWN", "incomplete", resolved_ver, notes
++
++    if "RULE_MISSING" not in notes:
++        notes.append("RULE_MISSING")
++    return None, "UNKNOWN", "missing", resolved_ver, notes
++
++
++def _derive_display(
++    applicable: bool | None,
++    raw_cloud_comparison: Any,
++    notes: list[str],
++) -> tuple[str, str, str | None, str | None]:
++    raw_valid = isinstance(raw_cloud_comparison, str) and raw_cloud_comparison in VALID_RAW_CLOUD_COMPARISONS
++    if not raw_valid and "RAW_CLOUD_COMPARISON_INVALID" not in notes:
++        notes.append("RAW_CLOUD_COMPARISON_INVALID")
++
++    if applicable is False:
++        if raw_cloud_comparison == "UNKNOWN":
++            return (
++                "NOT_APPLICABLE",
++                "不适用云端比较",
++                "G2_NOT_APPLICABLE_RAW_UNKNOWN",
++                '本表规则声明不适用云端比较（cloud_applicable=False）；源 diagnose_sync 返回 raw_cloud_comparison="UNKNOWN" 已原样保留，不视为云端缺失或异常。',
++            )
++        if raw_valid:
++            return (
++                "CONFLICT",
++                "规则不适用但存在云端比较值（待核）",
++                "G2_NOT_APPLICABLE_RAW_COMPARED_CONFLICT",
++                "规则声明不适用云端比较，但源 raw_cloud_comparison 为已比较状态；已保留原值，请核对配置或事实来源。",
++            )
++        return (
++            "NOT_APPLICABLE",
++            "不适用云端比较（源字段异常）",
++            "G2_NOT_APPLICABLE_RAW_INVALID",
++            "规则声明不适用云端比较，但源 raw_cloud_comparison 缺失或不在合法枚举内；已原样保留。",
++        )
++
++    if applicable is True:
++        if raw_valid:
++            return _TRUTH_TABLE_APPLICABLE[raw_cloud_comparison]
++        return (
++            "UNKNOWN",
++            "云端比较未知（源字段异常）",
++            "CLOUD_COMPARISON_INVALID_RAW",
++            "规则声明适用云端比较，但源 raw_cloud_comparison 缺失或不在合法枚举内；已原样保留并按未知态处理。",
++        )
++
++    return (
++        "UNKNOWN",
++        "云端适用性未知（待核规则）",
++        "APPLICABILITY_RULE_UNRESOLVED",
++        "权威 cloud_applicable 规则缺失、未显式声明或存在冲突，禁止反推适用性；已原样保留 raw_cloud_comparison 并按未知态待核。",
++    )
++
++
++def project_cloud_comparison_item(
++    item: Mapping[str, Any],
++    *,
++    policy: Mapping[str, Any] | None = None,
++    applicability_rules: Mapping[Any, Any] | None = None,
++    rule_snapshot_version: str | None = None,
++) -> dict[str, Any]:
++    """对单条 diagnose_sync item 执行只读 G2 双字段透传投影（纯函数、无副作用）。"""
++    if not isinstance(item, Mapping):
++        raise TypeError("item must be a Mapping")
++    v_arg = _validate_version_arg(rule_snapshot_version)
++
++    raw_key = item.get("key")
++    key_valid = False
++    table: str | None = None
++    if isinstance(raw_key, (tuple, list)) and len(raw_key) == 7:
++        norm_key: Any = tuple(copy.deepcopy(x) for x in raw_key)
++        cand_table = norm_key[2]
++        if isinstance(cand_table, str) and cand_table.strip() != "":
++            key_valid = True
++            table = cand_table
++    else:
++        norm_key = copy.deepcopy(raw_key)
++
++    applicable, status, rule_source, snap_ver, notes = _resolve_applicability(
++        norm_key=norm_key,
++        key_valid=key_valid,
++        table=table,
++        policy=policy,
++        applicability_rules=applicability_rules,
++        v_arg=v_arg,
++    )
++
++    raw_cloud = copy.deepcopy(item.get("cloud_comparison"))
++    display_cmp, display_zh, fn_code, fn_zh = _derive_display(applicable, raw_cloud, notes)
++
++    return {
++        "contract_version": CONTRACT_VERSION,
++        "task": copy.deepcopy(item.get("task")),
++        "key": norm_key,
++        "raw_cloud_comparison": raw_cloud,
++        "cloud_applicable": applicable,
++        "cloud_applicability_status": status,
++        "display_cloud_comparison": display_cmp,
++        "display_label_zh": display_zh,
++        "footnote_code": fn_code,
++        "footnote_zh": fn_zh,
++        "rule_source": rule_source,
++        "rule_snapshot_version": snap_ver,
++        "diagnostic_notes": tuple(_dedupe_preserve(notes)),
++    }
++
++
++def project_diagnose_sync_result(
++    diagnosis: Mapping[str, Any],
++    *,
++    policy: Mapping[str, Any] | None = None,
++    applicability_rules: Mapping[Any, Any] | None = None,
++    rule_snapshot_version: str | None = None,
++) -> dict[str, Any]:
++    """对 diagnose_sync 完整返回字典执行批量只读投影，在 items[*]['cloud_g2'] 挂载投影结果。"""
++    if not isinstance(diagnosis, Mapping):
++        raise TypeError("diagnosis must be a Mapping")
++    if "items" not in diagnosis:
++        raise ValueError("diagnosis must contain an 'items' key")
++    items = diagnosis["items"]
++    if isinstance(items, (str, bytes, bytearray, Mapping)) or not isinstance(items, Sequence):
++        raise TypeError("diagnosis['items'] must be a non-string Sequence of Mappings")
++    for idx, it in enumerate(items):
++        if not isinstance(it, Mapping):
++            raise TypeError(f"diagnosis['items'][{idx}] must be a Mapping")
++
++    v_arg = _validate_version_arg(rule_snapshot_version)
++
++    out: dict[str, Any] = {}
++    for k, v in diagnosis.items():
++        if k == "items":
++            continue
++        out[k] = copy.deepcopy(v)
++
++    by_app = {"APPLICABLE": 0, "NOT_APPLICABLE": 0, "UNKNOWN": 0}
++    by_disp = {
++        "EQUAL": 0,
++        "NEWER": 0,
++        "OLDER": 0,
++        "UNKNOWN": 0,
++        "NOT_APPLICABLE": 0,
++        "CONFLICT": 0,
++    }
++    resolved_versions: set[str] = set()
++    has_none_version = False
++
++    out_items: list[dict[str, Any]] = []
++    for it in items:
++        item_copy = dict(copy.deepcopy(it))
++        proj = project_cloud_comparison_item(
++            it,
++            policy=policy,
++            applicability_rules=applicability_rules,
++            rule_snapshot_version=v_arg,
++        )
++        item_copy["cloud_g2"] = proj
++        out_items.append(item_copy)
++
++        by_app[proj["cloud_applicability_status"]] += 1
++        by_disp[proj["display_cloud_comparison"]] += 1
++        ver = proj["rule_snapshot_version"]
++        if ver is None:
++            has_none_version = True
++        else:
++            resolved_versions.add(ver)
++
++    sorted_versions = sorted(resolved_versions)
++    if len(out_items) == 0:
++        if v_arg is not None:
++            ver_consistency = "UNIFORM"
++            top_ver: str | None = v_arg
++            sorted_versions = [v_arg]
++        else:
++            ver_consistency = "UNSPECIFIED"
++            top_ver = None
++    elif len(sorted_versions) == 0:
++        ver_consistency = "UNSPECIFIED"
++        top_ver = None
++    elif len(sorted_versions) == 1 and not has_none_version:
++        ver_consistency = "UNIFORM"
++        top_ver = sorted_versions[0]
++    elif len(sorted_versions) == 1 and has_none_version:
++        ver_consistency = "PARTIAL"
++        top_ver = None
++    else:
++        ver_consistency = "MIXED"
++        top_ver = None
++
++    out["items"] = out_items
++    out["cloud_g2_summary"] = {
++        "contract_version": CONTRACT_VERSION,
++        "total_items": len(out_items),
++        "by_applicability": by_app,
++        "by_display": by_disp,
++        "rule_snapshot_version": top_ver,
++        "rule_snapshot_versions": sorted_versions,
++        "version_consistency": ver_consistency,
++    }
++    return out
+diff --git a/tests/test_delivery_g2_pass_through.py b/tests/test_delivery_g2_pass_through.py
+new file mode 100644
+index 00000000..dd97ee2e
+--- /dev/null
++++ b/tests/test_delivery_g2_pass_through.py
+@@ -0,0 +1,628 @@
++# -*- coding: utf-8 -*-
++"""RFP-M2-007 (M2-S6): 卡 01 G2 消费层只读适配与双字段透传契约验收单测（T7-01–T7-17）。"""
++from __future__ import annotations
++
++import ast
++import copy
++from datetime import datetime
++from pathlib import Path
++from zoneinfo import ZoneInfo
++
++import pytest
++
++from quantstudio.delivery import stats
++from quantstudio.delivery.g2_pass_through import (
++    CONTRACT_VERSION,
++    VALID_APPLICABILITY_STATUSES,
++    VALID_DISPLAY_CLOUD_COMPARISONS,
++    VALID_RAW_CLOUD_COMPARISONS,
++    VALID_VERSION_CONSISTENCIES,
++    project_cloud_comparison_item,
++    project_diagnose_sync_result,
++)
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++
++
++def _make_key(table: str = "stock_basic", *, source: str = "mcp", freq: str = "daily") -> tuple:
++    return ("mcp_only", source, table, freq, "gen1", "cut1", "Asia/Shanghai")
++
++
++def _make_item(
++    table: str = "stock_basic",
++    *,
++    cloud_comparison: object = "UNKNOWN",
++    health: str = "OK",
++    reason_codes: list[str] | None = None,
++    task: str = "task_a",
++    key: object | None = None,
++) -> dict:
++    return {
++        "task": task,
++        "key": _make_key(table) if key is None else key,
++        "cloud_latest": None,
++        "cloud_comparison": cloud_comparison,
++        "health": health,
++        "reason_codes": [] if reason_codes is None else list(reason_codes),
++    }
++
++
++def _make_diagnosis(items: list[dict]) -> dict:
++    return {
++        "items": items,
++        "scope": {"inventory_status": "ENUMERATED", "watermarks": []},
++        "reads": {"attempts": len(items), "stopped": None},
++    }
++
++
++# T7-01: G2 核心场景（cloud_applicable=False + raw="UNKNOWN"）
++@pytest.mark.parametrize("via", ["policy", "applicability_rules"])
++def test_t7_01_g2_not_applicable_with_raw_unknown(via: str) -> None:
++    item = _make_item("stock_basic", cloud_comparison="UNKNOWN")
++    if via == "policy":
++        proj = project_cloud_comparison_item(
++            item,
++            policy={"tables": {"stock_basic": {"cloud_applicable": False}}},
++        )
++    else:
++        proj = project_cloud_comparison_item(
++            item,
++            applicability_rules={_make_key("stock_basic"): False},
++        )
++    assert proj["contract_version"] == CONTRACT_VERSION
++    assert proj["raw_cloud_comparison"] == "UNKNOWN"
++    assert proj["cloud_applicable"] is False
++    assert proj["cloud_applicability_status"] == "NOT_APPLICABLE"
++    assert proj["display_cloud_comparison"] == "NOT_APPLICABLE"
++    assert proj["footnote_code"] == "G2_NOT_APPLICABLE_RAW_UNKNOWN"
++    assert proj["footnote_zh"] and "UNKNOWN" in proj["footnote_zh"]
++    assert proj["diagnostic_notes"] == ()
++
++
++# T7-02: 正常适用已比较场景（EQUAL / NEWER / OLDER）
++@pytest.mark.parametrize("raw_val", ["EQUAL", "NEWER", "OLDER"])
++def test_t7_02_applicable_compared_values(raw_val: str) -> None:
++    item = _make_item("stock_daily", cloud_comparison=raw_val)
++    proj = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_daily": {"cloud_applicable": True}}},
++    )
++    assert proj["cloud_applicable"] is True
++    assert proj["cloud_applicability_status"] == "APPLICABLE"
++    assert proj["raw_cloud_comparison"] == raw_val
++    assert proj["display_cloud_comparison"] == raw_val
++    assert proj["footnote_code"] is None
++    assert proj["footnote_zh"] is None
++    assert proj["diagnostic_notes"] == ()
++
++
++# T7-03: 真适用但结果未知（strictly distinct from T7-01）
++def test_t7_03_applicable_with_unknown_distinguished_from_g2() -> None:
++    item = _make_item("stock_daily", cloud_comparison="UNKNOWN")
++    proj = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_daily": {"cloud_applicable": True}}},
++    )
++    assert proj["raw_cloud_comparison"] == "UNKNOWN"
++    assert proj["cloud_applicable"] is True
++    assert proj["cloud_applicability_status"] == "APPLICABLE"
++    assert proj["display_cloud_comparison"] == "UNKNOWN"
++    assert proj["footnote_code"] == "CLOUD_COMPARISON_UNKNOWN_WHILE_APPLICABLE"
++    assert proj["footnote_zh"] and "UNKNOWN" in proj["footnote_zh"]
++
++
++# T7-04: 规则不适用却出现比较值冲突（保留原值，显式 CONFLICT）
++@pytest.mark.parametrize("raw_val", ["EQUAL", "NEWER", "OLDER"])
++def test_t7_04_not_applicable_with_compared_value_is_conflict(raw_val: str) -> None:
++    item = _make_item("trade_cal", cloud_comparison=raw_val)
++    proj = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"trade_cal": {"cloud_applicable": False}}},
++    )
++    assert proj["raw_cloud_comparison"] == raw_val
++    assert proj["cloud_applicable"] is False
++    assert proj["cloud_applicability_status"] == "NOT_APPLICABLE"
++    assert proj["display_cloud_comparison"] == "CONFLICT"
++    assert proj["footnote_code"] == "G2_NOT_APPLICABLE_RAW_COMPARED_CONFLICT"
++
++
++# T7-05: 规则源或目标表缺失 -> UNKNOWN
++def test_t7_05_missing_rule_source_or_table_is_unknown() -> None:
++    item = _make_item("stock_basic", cloud_comparison="EQUAL")
++    p_none = project_cloud_comparison_item(item, policy=None, applicability_rules=None)
++    assert p_none["cloud_applicable"] is None
++    assert p_none["cloud_applicability_status"] == "UNKNOWN"
++    assert p_none["display_cloud_comparison"] == "UNKNOWN"
++    assert p_none["raw_cloud_comparison"] == "EQUAL"
++    assert p_none["rule_source"] == "missing"
++    assert p_none["footnote_code"] == "APPLICABILITY_RULE_UNRESOLVED"
++    assert "RULE_SOURCE_MISSING" in p_none["diagnostic_notes"]
++
++    p_tbl = project_cloud_comparison_item(item, policy={"tables": {}})
++    assert p_tbl["cloud_applicable"] is None
++    assert p_tbl["cloud_applicability_status"] == "UNKNOWN"
++    assert "RULE_MISSING" in p_tbl["diagnostic_notes"]
++
++
++# T7-06: 显式缺键与非严格 bool 值 -> UNKNOWN（绝不默认 True）
++@pytest.mark.parametrize("bad_val", ["false", "true", 0, 1, None])
++def test_t7_06_missing_key_or_non_strict_bool_is_unknown(bad_val: object) -> None:
++    item = _make_item("stock_basic", cloud_comparison="UNKNOWN")
++    proj_missing_key = project_cloud_comparison_item(item, policy={"tables": {"stock_basic": {}}})
++    assert proj_missing_key["cloud_applicable"] is None
++    assert proj_missing_key["cloud_applicability_status"] == "UNKNOWN"
++    assert "APPLICABILITY_KEY_MISSING" in proj_missing_key["diagnostic_notes"]
++
++    proj_bad_type = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": bad_val}}},
++    )
++    assert proj_bad_type["cloud_applicable"] is None
++    assert proj_bad_type["cloud_applicability_status"] == "UNKNOWN"
++    assert "INVALID_APPLICABILITY_TYPE" in proj_bad_type["diagnostic_notes"]
++
++
++# T7-07: 规则间冲突（双源冲突 + applicability_rules 内 7 元组键与表名键冲突）
++def test_t7_07_rule_conflicts_fail_closed() -> None:
++    item = _make_item("stock_basic", cloud_comparison="EQUAL")
++    proj_cross = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": True}}},
++        applicability_rules={"stock_basic": False},
++    )
++    assert proj_cross["cloud_applicable"] is None
++    assert proj_cross["cloud_applicability_status"] == "UNKNOWN"
++    assert proj_cross["rule_source"] == "conflict"
++    assert proj_cross["raw_cloud_comparison"] == "EQUAL"
++    assert "RULE_CONFLICT" in proj_cross["diagnostic_notes"]
++
++    proj_inner = project_cloud_comparison_item(
++        item,
++        applicability_rules={_make_key("stock_basic"): True, "stock_basic": False},
++    )
++    assert proj_inner["cloud_applicable"] is None
++    assert proj_inner["cloud_applicability_status"] == "UNKNOWN"
++    assert proj_inner["rule_source"] == "conflict"
++    assert "RULE_CONFLICT" in proj_inner["diagnostic_notes"]
++
++
++# T7-08: 显式传入 rule_snapshot_version 与规则版本冲突
++def test_t7_08_explicit_snapshot_version_conflict() -> None:
++    item = _make_item("stock_basic", cloud_comparison="UNKNOWN")
++    proj = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": False, "version": "v1"}}},
++        rule_snapshot_version="v2",
++    )
++    assert proj["cloud_applicable"] is None
++    assert proj["cloud_applicability_status"] == "UNKNOWN"
++    assert proj["rule_source"] == "conflict"
++    assert proj["rule_snapshot_version"] is None
++    assert "RULE_VERSION_CONFLICT" in proj["diagnostic_notes"]
++
++
++# T7-09: 严禁由 reason_codes / health / cloud_comparison 反推适用性
++@pytest.mark.parametrize(
++    "item_kwargs",
++    [
++        {"cloud_comparison": "UNKNOWN", "health": "OK", "reason_codes": []},
++        {"cloud_comparison": "UNKNOWN", "health": "ATTENTION", "reason_codes": ["CLOUD_UNKNOWN"]},
++        {"cloud_comparison": "EQUAL", "health": "OK", "reason_codes": []},
++    ],
++)
++def test_t7_09_never_infer_applicability_from_item_fields(item_kwargs: dict) -> None:
++    item = _make_item("stock_basic", **item_kwargs)
++    proj = project_cloud_comparison_item(item, policy=None, applicability_rules=None)
++    assert proj["cloud_applicable"] is None
++    assert proj["cloud_applicability_status"] == "UNKNOWN"
++    assert proj["display_cloud_comparison"] == "UNKNOWN"
++
++
++# T7-10: 畸形 key 与缺失/非法 cloud_comparison 原样保留且 fail-closed
++@pytest.mark.parametrize("bad_cmp", [None, "UNSUPPORTED_ENUM", 123])
++def test_t7_10_malformed_key_and_invalid_raw_comparison(bad_cmp: object) -> None:
++    bad_key_item = _make_item(key=("only", "three", "parts"), cloud_comparison="UNKNOWN")
++    proj_key = project_cloud_comparison_item(
++        bad_key_item,
++        policy={"tables": {"parts": {"cloud_applicable": False}}},
++    )
++    assert proj_key["cloud_applicable"] is None
++    assert proj_key["cloud_applicability_status"] == "UNKNOWN"
++    assert proj_key["rule_source"] == "unresolved"
++    assert "INVALID_ITEM_KEY" in proj_key["diagnostic_notes"]
++
++    item_bad_cmp = _make_item("stock_basic", cloud_comparison=bad_cmp)
++    proj_cmp = project_cloud_comparison_item(
++        item_bad_cmp,
++        policy={"tables": {"stock_basic": {"cloud_applicable": False}}},
++    )
++    assert proj_cmp["raw_cloud_comparison"] == bad_cmp
++    assert proj_cmp["display_cloud_comparison"] == "NOT_APPLICABLE"
++    assert proj_cmp["footnote_code"] == "G2_NOT_APPLICABLE_RAW_INVALID"
++    assert "RAW_CLOUD_COMPARISON_INVALID" in proj_cmp["diagnostic_notes"]
++
++
++# T7-11: 不可变性与零 mutate（含返回对象修改不影响入参）
++def test_t7_11_immutability_and_no_input_mutation() -> None:
++    diagnosis = _make_diagnosis(
++        [
++            _make_item("stock_basic", cloud_comparison="UNKNOWN", reason_codes=["OTHER"]),
++            _make_item("stock_daily", cloud_comparison="EQUAL"),
++        ]
++    )
++    policy = {
++        "rule_snapshot_version": "v1",
++        "tables": {
++            "stock_basic": {"cloud_applicable": False},
++            "stock_daily": {"cloud_applicable": True},
++        },
++    }
++    rules = {_make_key("stock_basic"): False, _make_key("stock_daily"): True}
++
++    snap_diag = copy.deepcopy(diagnosis)
++    snap_policy = copy.deepcopy(policy)
++    snap_rules = copy.deepcopy(rules)
++
++    out = project_diagnose_sync_result(diagnosis, policy=policy, applicability_rules=rules)
++    assert diagnosis == snap_diag
++    assert policy == snap_policy
++    assert rules == snap_rules
++
++    # 修改返回件不应反向污染入参
++    out["items"][0]["reason_codes"].append("MUTATED")
++    out["items"][0]["cloud_g2"]["display_label_zh"] = "MUTATED"
++    out["scope"]["watermarks"].append("MUTATED")
++    assert diagnosis == snap_diag
++    assert out["items"][0]["cloud_comparison"] == "UNKNOWN"
++
++
++# T7-12: 重复调用确定性与枚举完备性校验
++def test_t7_12_deterministic_repeat_calls() -> None:
++    diagnosis = _make_diagnosis(
++        [
++            _make_item("stock_basic", cloud_comparison="UNKNOWN"),
++            _make_item("stock_daily", cloud_comparison="EQUAL"),
++            _make_item("trade_cal", cloud_comparison="OLDER"),
++            _make_item("unconfigured_tbl", cloud_comparison="UNKNOWN"),
++        ]
++    )
++    policy = {
++        "rule_snapshot_version": "2026-12-18",
++        "tables": {
++            "stock_basic": {"cloud_applicable": False},
++            "stock_daily": {"cloud_applicable": True},
++            "trade_cal": {"cloud_applicable": False},
++        },
++    }
++    runs = [project_diagnose_sync_result(diagnosis, policy=policy) for _ in range(5)]
++    for run in runs[1:]:
++        assert run == runs[0]
++        assert [list(it["cloud_g2"].keys()) for it in run["items"]] == [
++            list(it["cloud_g2"].keys()) for it in runs[0]["items"]
++        ]
++    assert VALID_RAW_CLOUD_COMPARISONS == frozenset({"UNKNOWN", "EQUAL", "NEWER", "OLDER"})
++    assert VALID_APPLICABILITY_STATUSES == frozenset({"APPLICABLE", "NOT_APPLICABLE", "UNKNOWN"})
++    assert VALID_VERSION_CONSISTENCIES == frozenset({"UNIFORM", "PARTIAL", "MIXED", "UNSPECIFIED"})
++    assert "CONFLICT" in VALID_DISPLAY_CLOUD_COMPARISONS
++
++
++# T7-13: 对接真实 stats.diagnose_sync 只读联调（零改动 stats.py）
++def test_t7_13_end_to_end_readonly_integration_with_real_diagnose_sync() -> None:
++    sh = ZoneInfo("Asia/Shanghai")
++    as_of = datetime(2026, 12, 18, 15, 5, tzinfo=sh)
++    key_na = ("mcp_only", "mcp", "stock_basic", "daily", None, None, "Asia/Shanghai")
++    key_app = ("mcp_only", "mcp", "stock_daily", "daily", None, None, "Asia/Shanghai")
++
++    tasks = [
++        {
++            "name": "t_na",
++            "profile": "mcp_only",
++            "source": "mcp",
++            "table": "stock_basic",
++            "freq": "daily",
++            "generation": None,
++            "cutover_id": None,
++            "tz": "Asia/Shanghai",
++            "enabled": True,
++            "mode": "incremental",
++            "passthrough": False,
++            "dataset_kind": "table",
++        },
++        {
++            "name": "t_app",
++            "profile": "mcp_only",
++            "source": "mcp",
++            "table": "stock_daily",
++            "freq": "daily",
++            "generation": None,
++            "cutover_id": None,
++            "tz": "Asia/Shanghai",
++            "enabled": True,
++            "mode": "incremental",
++            "passthrough": False,
++            "dataset_kind": "table",
++        },
++    ]
++    calendar = {
++        "sse": True,
++        "trusted": True,
++        "valid_through": "2026-12-31",
++        "version": "cal-1",
++        "open_days": ["2026-12-17", "2026-12-18"],
++    }
++    policy = {
++        "max_age_s": 300,
++        "rule_snapshot_version": "r-20261218",
++        "calendar": calendar,
++        "aliases": {"stock_basic": "stock_basic", "stock_daily": "stock_daily"},
++        "cloud_tables": ["stock_daily"],
++        "inventory": {"rows": [
++            {"profile": "mcp_only", "source": "mcp", "table": "stock_basic", "freq": "daily", "generation": None, "cutover_id": None, "tz": "Asia/Shanghai"},
++            {"profile": "mcp_only", "source": "mcp", "table": "stock_daily", "freq": "daily", "generation": None, "cutover_id": None, "tz": "Asia/Shanghai"},
++        ], "total": 2},
++        "tables": {
++            "stock_basic": {
++                "basis": "list_date",
++                "daily_expected": False,
++                "cloud_applicable": False,
++                "generation_required": False,
++                "requires_universe": False,
++                "coordinated": False,
++                "watermark_applicable": True,
++            },
++            "stock_daily": {
++                "basis": "trade_date",
++                "daily_expected": False,
++                "cloud_applicable": True,
++                "generation_required": False,
++                "requires_universe": False,
++                "coordinated": False,
++                "watermark_applicable": True,
++            },
++        },
++    }
++    facts = {
++        key_na: {
++            "key": key_na,
++            "evidence_id": "ev-na-1",
++            "run_id": "run-1",
++            "audit_run_id": "run-1",
++            "audit_complete": True,
++            "observed_at": "2026-12-18T15:04:00+08:00",
++            "scope_verified": True,
++            "stable": True,
++            "version_before": 1,
++            "version_after": 1,
++            "result": "success",
++            "has_data": True,
++            "basis": "list_date",
++            "db_max": "2026-12-18",
++            "watermark_count": 1,
++            "watermark": "2026-12-18",
++            "keys_verified": True,
++            "scope_id": "S1",
++            "expected_scope_id": "S1",
++            "truncated": False,
++            "expected_keys": [("000001.SZ",)],
++            "actual_keys": [("000001.SZ",)],
++            "cloud_comparable": False,
++        },
++        key_app: {
++            "key": key_app,
++            "evidence_id": "ev-app-1",
++            "run_id": "run-1",
++            "audit_run_id": "run-1",
++            "audit_complete": True,
++            "observed_at": "2026-12-18T15:04:00+08:00",
++            "scope_verified": True,
++            "stable": True,
++            "version_before": 1,
++            "version_after": 1,
++            "result": "success",
++            "has_data": True,
++            "basis": "trade_date",
++            "db_max": "2026-12-18",
++            "watermark_count": 1,
++            "watermark": "2026-12-18",
++            "keys_verified": True,
++            "scope_id": "S1",
++            "expected_scope_id": "S1",
++            "truncated": False,
++            "expected_keys": [("000001.SZ",)],
++            "actual_keys": [("000001.SZ",)],
++            "cloud_comparable": True,
++            "cloud_version": "c1",
++            "cloud_latest": "2026-12-18",
++        },
++    }
++    budget = {"timeout_s": 5.0, "read_timeout_s": 1.0, "max_requests": 10, "max_bytes": 1_000_000}
++
++    raw_diag = stats.diagnose_sync(tasks, read_facts=facts, as_of=as_of, policy=policy, budget=budget)
++    assert raw_diag["items"][0]["cloud_comparison"] == "UNKNOWN"
++    assert raw_diag["items"][0]["reason_codes"] == []
++    assert raw_diag["items"][0]["health"] == "OK"
++    assert raw_diag["items"][1]["cloud_comparison"] == "EQUAL"
++
++    projected = project_diagnose_sync_result(raw_diag, policy=policy)
++    assert projected["items"][0]["cloud_comparison"] == "UNKNOWN"
++    assert projected["items"][0]["cloud_g2"]["raw_cloud_comparison"] == "UNKNOWN"
++    assert projected["items"][0]["cloud_g2"]["cloud_applicable"] is False
++    assert projected["items"][0]["cloud_g2"]["display_cloud_comparison"] == "NOT_APPLICABLE"
++    assert projected["items"][0]["cloud_g2"]["footnote_code"] == "G2_NOT_APPLICABLE_RAW_UNKNOWN"
++    assert projected["items"][1]["cloud_g2"]["display_cloud_comparison"] == "EQUAL"
++    assert projected["cloud_g2_summary"]["version_consistency"] == "UNIFORM"
++    assert projected["cloud_g2_summary"]["rule_snapshot_version"] == "r-20261218"
++
++
++# T7-14: 新模块 g2_pass_through.py 无副作用静态边界（AST 校验；stats.py 零改动由 Git diff 与 SHA-256 证明）
++def test_t7_14_new_module_ast_side_effect_free_boundary() -> None:
++    mod_path = REPO_ROOT / "quantstudio" / "delivery" / "g2_pass_through.py"
++    tree = ast.parse(mod_path.read_text(encoding="utf-8"))
++    allowed_modules = {"__future__", "copy", "collections.abc", "typing"}
++    imported: set[str] = set()
++    called_names: set[str] = set()
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Import):
++            for alias in node.names:
++                imported.add(alias.name)
++        elif isinstance(node, ast.ImportFrom):
++            if node.module:
++                imported.add(node.module)
++        elif isinstance(node, ast.Call):
++            if isinstance(node.func, ast.Name):
++                called_names.add(node.func.id)
++            elif isinstance(node.func, ast.Attribute):
++                called_names.add(node.func.attr)
++
++    assert imported <= allowed_modules, f"Disallowed imports: {imported - allowed_modules}"
++    forbidden_calls = {"open", "eval", "exec", "system", "Popen", "run", "connect"}
++    assert not (called_names & forbidden_calls), f"Forbidden calls: {called_names & forbidden_calls}"
++
++
++# T7-15 (G2): 双源同时传入时「单源缺失/缺键」组合语义 + 一票 INVALID 否决
++def test_t7_15_dual_source_partial_missing_incomplete_and_invalid_veto() -> None:
++    item = _make_item("stock_basic", cloud_comparison="UNKNOWN")
++    key = _make_key("stock_basic")
++
++    # 1) policy 有效 + applicability_rules 缺表 -> policy 胜出且留痕
++    p1 = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": False}}},
++        applicability_rules={"other_tbl": True},
++    )
++    assert p1["cloud_applicable"] is False
++    assert p1["cloud_applicability_status"] == "NOT_APPLICABLE"
++    assert p1["rule_source"] == "policy"
++    assert p1["diagnostic_notes"] == ("APPLICABILITY_RULES_MISSING",)
++
++    # 2) policy 缺表 + applicability_rules 有效 -> applicability_rules 胜出且留痕
++    p2 = project_cloud_comparison_item(
++        item,
++        policy={"tables": {}},
++        applicability_rules={key: False},
++    )
++    assert p2["cloud_applicable"] is False
++    assert p2["rule_source"] == "applicability_rules"
++    assert p2["diagnostic_notes"] == ("POLICY_RULE_MISSING",)
++
++    # 3a) policy 有效 + applicability_rules 命中但缺键
++    p3a = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": True}}},
++        applicability_rules={"stock_basic": {"version": "v1"}},
++    )
++    assert p3a["cloud_applicable"] is True
++    assert p3a["rule_source"] == "policy"
++    assert p3a["diagnostic_notes"] == ("APPLICABILITY_RULES_KEY_MISSING",)
++
++    # 3b) policy 命中但缺键 + applicability_rules 有效
++    p3b = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {}}},
++        applicability_rules={"stock_basic": False},
++    )
++    assert p3b["cloud_applicable"] is False
++    assert p3b["rule_source"] == "applicability_rules"
++    assert p3b["diagnostic_notes"] == ("POLICY_APPLICABILITY_KEY_MISSING",)
++
++    # 4) 一源有效 + 另一源值非严格 bool / 源内自冲突 -> 一票否决判 UNKNOWN
++    p_veto_type = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": True}}},
++        applicability_rules={"stock_basic": "true"},
++    )
++    assert p_veto_type["cloud_applicable"] is None
++    assert p_veto_type["cloud_applicability_status"] == "UNKNOWN"
++    assert p_veto_type["rule_source"] == "invalid"
++    assert "INVALID_APPLICABILITY_TYPE" in p_veto_type["diagnostic_notes"]
++
++    p_veto_inner = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": True}}},
++        applicability_rules={key: True, "stock_basic": False},
++    )
++    assert p_veto_inner["cloud_applicable"] is None
++    assert p_veto_inner["cloud_applicability_status"] == "UNKNOWN"
++    assert p_veto_inner["rule_source"] == "conflict"
++    assert "RULE_CONFLICT" in p_veto_inner["diagnostic_notes"]
++
++
++# T7-16 (G3): 跨源无显式传参版本冲突与 cloud_g2_summary 混合版本四态语义
++def test_t7_16_cross_source_version_conflict_without_arg_and_summary_mixed_versions() -> None:
++    item = _make_item("stock_basic", cloud_comparison="UNKNOWN")
++    # 未显式传 rule_snapshot_version，policy(v1) vs applicability_rules(v2)
++    proj_conf = project_cloud_comparison_item(
++        item,
++        policy={"tables": {"stock_basic": {"cloud_applicable": False, "version": "v1"}}},
++        applicability_rules={"stock_basic": {"cloud_applicable": False, "version": "v2"}},
++    )
++    assert proj_conf["cloud_applicable"] is None
++    assert proj_conf["cloud_applicability_status"] == "UNKNOWN"
++    assert proj_conf["rule_source"] == "conflict"
++    assert proj_conf["rule_snapshot_version"] is None
++    assert "RULE_VERSION_CONFLICT" in proj_conf["diagnostic_notes"]
++
++    # UNIFORM
++    d_uniform = project_diagnose_sync_result(
++        _make_diagnosis([_make_item("t1"), _make_item("t2")]),
++        policy={"rule_snapshot_version": "v1", "tables": {"t1": {"cloud_applicable": True}, "t2": {"cloud_applicable": False}}},
++    )
++    assert d_uniform["cloud_g2_summary"]["version_consistency"] == "UNIFORM"
++    assert d_uniform["cloud_g2_summary"]["rule_snapshot_version"] == "v1"
++    assert d_uniform["cloud_g2_summary"]["rule_snapshot_versions"] == ["v1"]
++
++    # PARTIAL (t1 has v1, t2 missing rule -> version None)
++    d_partial = project_diagnose_sync_result(
++        _make_diagnosis([_make_item("t1"), _make_item("t2")]),
++        policy={"tables": {"t1": {"cloud_applicable": True, "version": "v1"}}},
++    )
++    assert d_partial["cloud_g2_summary"]["version_consistency"] == "PARTIAL"
++    assert d_partial["cloud_g2_summary"]["rule_snapshot_version"] is None
++    assert d_partial["cloud_g2_summary"]["rule_snapshot_versions"] == ["v1"]
++
++    # MIXED (t1 has v1, t2 has v2)
++    d_mixed = project_diagnose_sync_result(
++        _make_diagnosis([_make_item("t1"), _make_item("t2")]),
++        policy={"tables": {"t1": {"cloud_applicable": True, "version": "v1"}, "t2": {"cloud_applicable": False, "version": "v2"}}},
++    )
++    assert d_mixed["cloud_g2_summary"]["version_consistency"] == "MIXED"
++    assert d_mixed["cloud_g2_summary"]["rule_snapshot_version"] is None
++    assert d_mixed["cloud_g2_summary"]["rule_snapshot_versions"] == ["v1", "v2"]
++
++    # UNSPECIFIED (neither item nor arg provides version)
++    d_unspec = project_diagnose_sync_result(
++        _make_diagnosis([_make_item("t1")]),
++        policy={"tables": {"t1": {"cloud_applicable": False}}},
++    )
++    assert d_unspec["cloud_g2_summary"]["version_consistency"] == "UNSPECIFIED"
++    assert d_unspec["cloud_g2_summary"]["rule_snapshot_version"] is None
++    assert d_unspec["cloud_g2_summary"]["rule_snapshot_versions"] == []
++
++
++# T7-17 (G4): diagnosis 与 item 顶层畸形及非法 rule_snapshot_version 明确抛异常
++@pytest.mark.parametrize(
++    "bad_diag,exc_type",
++    [
++        (None, TypeError),
++        ([], TypeError),
++        ("not-a-dict", TypeError),
++        ({}, ValueError),
++        ({"items": None}, TypeError),
++        ({"items": "bad-str"}, TypeError),
++        ({"items": b"bad-bytes"}, TypeError),
++        ({"items": {"a": 1}}, TypeError),
++        ({"items": [123]}, TypeError),
++    ],
++)
++def test_t7_17_malformed_diagnosis_raises_explicit_error(bad_diag: object, exc_type: type[Exception]) -> None:
++    with pytest.raises(exc_type):
++        project_diagnose_sync_result(bad_diag)  # type: ignore[arg-type]
++
++
++def test_t7_17_malformed_item_and_bad_version_arg_raise() -> None:
++    with pytest.raises(TypeError):
++        project_cloud_comparison_item(["not", "mapping"])  # type: ignore[arg-type]
++    with pytest.raises(ValueError):
++        project_cloud_comparison_item(_make_item(), rule_snapshot_version="   ")
++    with pytest.raises(ValueError):
++        project_diagnose_sync_result(_make_diagnosis([]), rule_snapshot_version=123)  # type: ignore[arg-type]

@@ -1,0 +1,27 @@
+BASE_COMMIT=3bd77f610047dd88236406e228ca02c7e160f996
+COMMIT_A_TEST_SOURCE=1a6bed919222155eb584f90e384108e5049e185a
+QUANTSTUDIO_FILE=D:\miniQMT策略实盘\_rfp-m2-007-l1-wt\quantstudio\__init__.py
+PYTEST_EXIT_CODE=2
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: D:\miniQMT策略实盘\_rfp-m2-007-l1-wt
+configfile: pyproject.toml
+plugins: anyio-4.14.2, langsmith-0.8.18, cov-6.3.0, torchtyping-0.1.5, typeguard-2.13.3
+collecting ... collected 0 items / 1 error
+
+=================================== ERRORS ====================================
+___________ ERROR collecting tests/test_delivery_g2_pass_through.py ___________
+ImportError while importing test module 'D:\miniQMT策略实盘\_rfp-m2-007-l1-wt\tests\test_delivery_g2_pass_through.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\Administrator\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_delivery_g2_pass_through.py:14: in <module>
+    from quantstudio.delivery.g2_pass_through import (
+E   ModuleNotFoundError: No module named 'quantstudio.delivery.g2_pass_through'
+=========================== short test summary info ===========================
+ERROR tests/test_delivery_g2_pass_through.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 0.59s ===============================
