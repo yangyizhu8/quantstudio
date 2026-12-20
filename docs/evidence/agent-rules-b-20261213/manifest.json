@@ -1,0 +1,102 @@
+[
+  {
+    "path": ".agents/rules/.gitattributes",
+    "bytes": 36,
+    "sha256": "2b678a9fb404440d091d70c2b6664175211db1953f0a914d1227e6e26a047df8"
+  },
+  {
+    "path": ".agents/rules/quantstudio-overflow.md",
+    "bytes": 94,
+    "sha256": "eaa2d7a80da83b36ca218e3331d5916aeac22093ae383803e3aff913286c6c80"
+  },
+  {
+    "path": ".githooks/pre-commit",
+    "bytes": 1219,
+    "sha256": "e5d41b58862dd07265aa047cf32e57c41f7633a0d96db45a04832e62ddc866bb"
+  },
+  {
+    "path": ".githooks/pre-push",
+    "bytes": 10093,
+    "sha256": "7c60d60a6551016d57945692536057a6dbc99a36e78394f9966d54f1e526b2e9"
+  },
+  {
+    "path": "AGENTS.md",
+    "bytes": 17929,
+    "sha256": "e9e4c5736e78dc22bfadc6ee49c606ca1e269b2afbd104ce40b021b114954ae7"
+  },
+  {
+    "path": "docs/agent-rules-b-design.md",
+    "bytes": 3610,
+    "sha256": "e437b6a92355ec06c013c52e1c8cdcbffdac57c7cd8d66389001acab9d45ece0"
+  },
+  {
+    "path": "docs/agent-skill-contracts-design.md",
+    "bytes": 4770,
+    "sha256": "a7ce02319b6de5910e528a5c6bdfea10452623f39800df44aa61d04bcc9cc56e"
+  },
+  {
+    "path": "docs/evidence/agent-rules-b-20261213/README.md",
+    "bytes": 4047,
+    "sha256": "be2a303fd2a4e4d84dd7e736ced97bb228e107c89e4a1fb99496a755961eb91e"
+  },
+  {
+    "path": "docs/evidence/agent-rules-b-20261213/binding.json",
+    "bytes": 363,
+    "sha256": "252e190396f722c119f22350f61bd896eb66d455e03aa281068bfda153199cc2"
+  },
+  {
+    "path": "docs/evidence/agent-rules-b-20261213/skill-diff.json",
+    "bytes": 1181,
+    "sha256": "1310456abb1951e1cef16e6a6e35982679cdde23be4286fb429202d410f7c619"
+  },
+  {
+    "path": "docs/evidence/agent-rules-b-20261213/verification.json",
+    "bytes": 3494,
+    "sha256": "c913cb01e30fbcb321102cb28f923277840e963dbe39a6f3d4324b6183dd604a"
+  },
+  {
+    "path": "knowledge/iron-rules/14-主仓同步trading.md",
+    "bytes": 3148,
+    "sha256": "e227780caf9ed7a55f69d0c231e4cfabf76dddd4c79df1bae9498811bfd7119b"
+  },
+  {
+    "path": "knowledge/iron-rules/29-审核轮派发零遗漏.md",
+    "bytes": 12710,
+    "sha256": "993c874c90c78bead3061d93c8d97dd9cd430f7ed3fe4c674e7c74b62477887b"
+  },
+  {
+    "path": "knowledge/iron-rules/30-数据管线SDD契约.md",
+    "bytes": 1325,
+    "sha256": "ceb2f7434411a1120220b2ab5436caf885a0bc18a695eca461b29ac286e04919"
+  },
+  {
+    "path": "scripts/check-iron-rules-budget.py",
+    "bytes": 11085,
+    "sha256": "c23a1f953fce3354721ac048d5266d45700ac8426d0aa42dd314aba51fd192e8"
+  },
+  {
+    "path": "scripts/check-staged-scope.py",
+    "bytes": 10938,
+    "sha256": "0e7a6c13406a3862755db716836b98c236a392bb4cdd44c3155d82e4d9baccb8"
+  },
+  {
+    "path": "scripts/check-strategy-skill-sync.py",
+    "bytes": 3582,
+    "sha256": "e193b09d24fa7ee3f6918899706f8b2fb543fa449b12475c52ae954d6d886727"
+  },
+  {
+    "path": "scripts/check_iron_rules_archive.py",
+    "bytes": 4242,
+    "sha256": "8d79e1bdbdfdeefb360c6f6f745fe4d1579d6b0a65a9a10bec4c55594a46a855"
+  },
+  {
+    "path": "scripts/gen-antigravity-overflow.py",
+    "bytes": 5859,
+    "sha256": "c1ee1e5a95e7bfa87cfba7db6be5b32d839edaf58a5a854ac4cb24380035f915"
+  },
+  {
+    "path": "tests/test_agent_rule_guards.py",
+    "bytes": 8100,
+    "sha256": "72355e1e35b9daad8da96d250112507b18732a03306a779cffa2c06b6c1a2388"
+  }
+]

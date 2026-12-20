@@ -1,0 +1,31 @@
+{
+  "source_files": 56,
+  "installed_files": 56,
+  "identical": 52,
+  "differences": [
+    {
+      "path": "SKILL.md",
+      "status": "changed",
+      "source_sha256": "23191a16ff9f9c91d6b4573f5c563f9bd58e93793c656e8a97c3263ca9294b1a",
+      "installed_sha256": "5a8b8b12cc131501efbb03dabdd249e3678bc54436cbc59037ed4fca974a05be"
+    },
+    {
+      "path": "references/ptrade-api-signatures.json",
+      "status": "changed",
+      "source_sha256": "2f9ee610dc57db31ac15a30b357119f23fa4d2b4fc823edee1fd721d074437a0",
+      "installed_sha256": "1b4b11ff4ac6e033432ef8e1508076030a8b7bac88c6c08b872f1497edff3b37"
+    },
+    {
+      "path": "references/ptrade-runtime-compatibility.md",
+      "status": "changed",
+      "source_sha256": "cddb75a941071245bc1be88e7fd00ccbfa977af750cf5baec27fc95102e41fa6",
+      "installed_sha256": "79fe90a529a6b8a471868fb0142dea35d6dda851c540a44d530b5f4f4f22da93"
+    },
+    {
+      "path": "scripts/validate_agent_strategy.py",
+      "status": "changed",
+      "source_sha256": "88cc7879c55059b2b0a322707257892229b88a60f84b9640f4cb25e303b48fa2",
+      "installed_sha256": "d0f0aac26f8a59dcab37875f0b858df9421a2bf9476975c6953acf086b587c4c"
+    }
+  ]
+}

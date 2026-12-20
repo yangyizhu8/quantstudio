@@ -60,6 +60,25 @@ if [ $BUDGET_RC -ne 0 ]; then
     exit 9
 fi
 
+# ── 溢出镜像门（2026-11-28 窄幅 B · Antigravity 24,000B 截断补全）──────────
+# 判据：.agents/rules/quantstudio-overflow.md 须逐字节匹配 HEAD:AGENTS.md 的派生结果。超限时
+#       从边界前的最后一个铁律标题补全尾部，未超限时只保留短标记。
+#       （scripts/gen-antigravity-overflow.py --check）。
+# 姿态：fail-closed——镜像缺失或漂移即拒推；修复＝python scripts/gen-antigravity-overflow.py --write
+GEN_OVERFLOW="$ROOT/scripts/gen-antigravity-overflow.py"
+if [ ! -f "$GEN_OVERFLOW" ]; then
+    echo "[gen-overflow] 缺 scripts/gen-antigravity-overflow.py —— 溢出镜像门不可用，拒绝推送。" >&2
+    echo "[gen-overflow] 恢复脚本后重试；如确认无风险须显式 git push --no-verify（并在回报中声明）。" >&2
+    exit 9
+fi
+"$PY" "$GEN_OVERFLOW" --check
+OVERFLOW_RC=$?
+if [ $OVERFLOW_RC -ne 0 ]; then
+    echo "[gen-overflow] 溢出镜像未对齐（rc=$OVERFLOW_RC）⇒ 中止推送。" >&2
+    echo "[gen-overflow] 修复：python scripts/gen-antigravity-overflow.py --write 后重试。" >&2
+    exit 9
+fi
+
 while read -r local_ref local_sha remote_ref remote_sha; do
     case "$remote_ref" in
         refs/heads/main)

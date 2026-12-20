@@ -1,0 +1,17 @@
+{
+  "file": "quantstudio/backtest/ptrade_api.py",
+  "line": 1891,
+  "method": "get_price",
+  "names": [
+    "security",
+    "start_date",
+    "end_date",
+    "frequency",
+    "fields",
+    "fq",
+    "count",
+    "is_dict"
+  ],
+  "unexpected_keyword": "got an unexpected keyword argument 'include'",
+  "mode": "AST + inspect.Signature.bind_partial, no backtest"
+}

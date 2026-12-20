@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-13",
+  "encoding": "o200k_base",
+  "rank_sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+  "archive_unchanged": 30,
+  "head": "7b74cfe4177b542b9ac7840ca404a212fa208014",
+  "baseline": [
+    31751,
+    9773
+  ],
+  "project": [
+    17929,
+    5495
+  ],
+  "global_codex": [
+    9175,
+    2444
+  ],
+  "root_tokens": [
+    12217,
+    7939
+  ],
+  "skill_diff_exit": 1,
+  "checks": {
+    "budget": {
+      "command": [
+        "python",
+        "-B",
+        "scripts/check-iron-rules-budget.py",
+        "--verbose"
+      ],
+      "exit": 0,
+      "stdout": "[iron-rules-budget] ① 预算查：本仓 AGENTS.md 17,929 B（≤32,000）；DSH 链合计 35,602 B（≤60,000，构成：全局 17,301+本仓 17,929+CLAUDE 372；另估框架开销 ~500 B）\n[iron-rules-budget] ② 覆盖查：30 条规则 × 111 个关键词逐件命中，常驻 19 项；归档 30 件与登记表双向对账一致\n[iron-rules-budget] ③ 指针查：AGENTS.md 内 30 个指针目标全部存在\n[iron-rules-budget] ④ 反向指针查：30 件归档全部被 AGENTS.md 引用（孤儿 0）\n[iron-rules-budget] PASS 四查全绿：AGENTS.md 17,929 B / 链 35,602 B / 30 条×111 词命中 / 指针 30 双向闭合 / 孤儿 0\n"
+    },
+    "archive": {
+      "command": [
+        "python",
+        "-B",
+        "scripts/check_iron_rules_archive.py",
+        "--strict",
+        "--json"
+      ],
+      "exit": 0,
+      "stdout": "{\n  \"index_rows\": 30,\n  \"archive_files\": 30,\n  \"ok_count\": 30,\n  \"warns\": [],\n  \"fails\": [],\n  \"result\": \"PASS\"\n}\n"
+    },
+    "mirror": {
+      "command": [
+        "python",
+        "-B",
+        "scripts/gen-antigravity-overflow.py",
+        "--check"
+      ],
+      "exit": 0,
+      "stdout": "[gen-overflow] PASS 镜像零漂移：源 HEAD:AGENTS.md 30,435 B / 锚 offset 23,983 B / 镜像体 6,452 B / 重叠 17 B\n"
+    },
+    "scope": {
+      "command": [
+        "python",
+        "-B",
+        "scripts/check-staged-scope.py",
+        "--self-test"
+      ],
+      "exit": 0,
+      "stdout": "  [OK] all-covered → PASS (expect PASS)\n  [OK] add-A-with-foreign-file → FAIL (expect FAIL)  越界=['review-kb/daily/2026-11-11-复盘报告.md']\n  [OK] no-allowlist → FAIL (expect FAIL)  越界=['scripts/kb_hook.py']\n  [OK] explicit-star → PASS (expect PASS)\n  [OK] glob-match → PASS (expect PASS)\n  [OK] empty-index → PASS (expect PASS)\nSELF_TEST: PASS (6/6)\n"
+    },
+    "hook_syntax": {
+      "command": [
+        "bash",
+        "-n",
+        ".githooks/pre-commit"
+      ],
+      "exit": 0,
+      "stdout": ""
+    },
+    "git_diff": {
+      "command": [
+        "git",
+        "--no-optional-locks",
+        "diff",
+        "--check",
+        "--",
+        "AGENTS.md",
+        ".githooks/pre-commit",
+        "scripts/check-iron-rules-budget.py",
+        "scripts/check_iron_rules_archive.py",
+        "scripts/check-staged-scope.py"
+      ],
+      "exit": 0,
+      "stdout": ""
+    },
+    "tests": {
+      "command": [
+        "python3.11",
+        "-B",
+        "-m",
+        "pytest",
+        "--noconftest",
+        "-o",
+        "addopts=",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs",
+        "--tb=short",
+        "tests/test_agent_rule_guards.py",
+        "tests/test_check_staged_scope.py"
+      ],
+      "exit": 0,
+      "stdout": ".......................................                                  [100%]\n39 passed in 6.71s\n"
+    }
+  }
+}
