@@ -807,8 +807,31 @@ def test_sync_config_and_preloaded_cost(tag):
     rows = {x["source_table"]: x for x in ret["scope"]["by_source"]}
     assert rows["unmapped_fixture"]["state"] == "NO_DIRECT_TASK"
     assert set(rows["stock_daily_basic"]["targets"]) == {"stock_float_share", "stock_daily_valuation"}
-    assert "mcp_etf_daily_backfill_20260907_20261016" in rows["etf_daily"]["temporary_full"]
-    assert len(rows["etf_daily"]["tasks"]) >= 2
+    # [SDD-EXEMPT: eb25b467 存量测试自引入即与仓库配置漂移，按现行 SPEC-T3-OBS-001 纯测试同步，无配置或生产行为变化]
+    etf_tasks = [t for t in tasks if t["table"] == "etf_daily"]
+    assert any(t["name"] == "mcp_etf_daily" and t.get("mode") != "full_range" for t in etf_tasks)
+    assert Counter(rows["etf_daily"]["tasks"]) == Counter(t["name"] for t in etf_tasks)
+    assert Counter(rows["etf_daily"]["temporary_full"]) == Counter(
+        t["name"] for t in etf_tasks if t.get("mode") == "full_range"
+    )
+
+    # 真实清单可能没有临时任务，在计时和内存采样结束后独立验证两类任务。
+    regular = _sync_task("etf_daily")
+    backfill = dict(regular, name="fixture_etf_backfill", mode="full_range")
+    fixture_policy = _sync_policy()
+    fixture_policy["tables"] = {"etf_daily": {}}
+    fixture = S.diagnose_sync(
+        [regular, backfill],
+        read_facts={},
+        policy=fixture_policy,
+        as_of=_SYNC_CLOCK,
+        budget=dict(_SYNC_BUDGET),
+    )
+    (etf_row,) = fixture["scope"]["by_source"]
+    assert etf_row["source_table"] == "etf_daily"
+    assert Counter(etf_row["tasks"]) == Counter(["etf_daily", "fixture_etf_backfill"])
+    assert etf_row["temporary_full"] == ["fixture_etf_backfill"]
+    assert "etf_daily" not in etf_row["temporary_full"]
     assert Counter(t["name"] for t in tasks) == Counter(x["task"] for x in ret["items"])
     assert len(rows) == len(sources) + 1
     assert ret["reads"]["attempts"] == sum(t.get("enabled", True) for t in tasks)
