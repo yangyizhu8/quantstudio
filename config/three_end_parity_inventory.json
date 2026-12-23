@@ -375,12 +375,14 @@
       "domain_id": "w3_watermark_and_tasks",
       "title": "W3 水位线只读接口与任务观测面（严禁代写 W3 逻辑，联验归口卡 08）",
       "tier": "B",
+      "spec_id": "SPEC-W3-DISPLAY-001",
       "kernel_anchors": [
         "quantstudio/delivery/stats.py",
         "quantstudio/pipeline/daemon.py"
       ],
       "cli_scripts": [
-        "quantstudio-daemon"
+        "quantstudio-daemon",
+        "qs-sync-diagnose"
       ],
       "cli_subcommands": [],
       "cli_modules": [],
@@ -392,7 +394,8 @@
       ],
       "web_api_modules": [
         "quantstudio/web/api/daemon.py",
-        "quantstudio/web/api/tasks.py"
+        "quantstudio/web/api/tasks.py",
+        "quantstudio/web/api/sync_diagnosis.py"
       ],
       "web_routes": [
         "GET /api/daemon/status",
@@ -400,6 +403,7 @@
         "POST /api/daemon/stop",
         "POST /api/daemon/once",
         "GET /api/tasks",
+        "GET /api/sync/diagnosis",
         "POST /api/tasks/{name}/run",
         "GET /api/tasks/jobs/{job_id}",
         "POST /api/tasks/jobs/{job_id}/cancel",
@@ -421,7 +425,14 @@
         "w3_readonly_diagnose_sync_contract",
         "web_token_auth"
       ],
-      "behavior_test_refs": [],
+      "behavior_test_refs": [
+        "tests/test_w3_readonly_parity.py::test_three_end_matrix",
+        "tests/test_w3_readonly_limits.py::test_cancel_and_busy",
+        "tests/test_w3_readonly_entries.py::test_cli_readonly",
+        "tests/test_w3_readonly_entries.py::test_web_full_auth",
+        "tests/test_w3_readonly_entries.py::test_pyqt_display",
+        "tests/test_w3_inventory_negative.py::test_inventory_mutants"
+      ],
       "known_gaps": []
     },
     {

@@ -164,7 +164,56 @@ function danger<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 }
 
+export interface SyncRow {
+  ordinal: number
+  task: string
+  key: string[]
+  committed_watermark: string | number | null
+  session_max: string | number | null
+  db_max_raw: string | number | null
+  observed_at: string | null
+  evidence_id: string | null
+  fact_version: string | null
+  outside_session: string | null
+  comparison: string | null
+  freshness: string | null
+  cloud_comparison: string | null
+  coverage: string | null
+  quality_gate: string | null
+  evidence_state: string | null
+  reason_codes: string[]
+  review: string | null
+  cloud_g2: null | {
+    raw_cloud_comparison: string
+    display_cloud_comparison: string
+    display_label_zh: string
+    footnote_code: string | null
+    footnote_zh: string | null
+  }
+}
+export interface SyncView {
+  state: 'OK' | 'PARTIAL' | 'UNAVAILABLE'
+  reason: string | null
+  as_of: string | null
+  items: SyncRow[]
+  reads: { attempts?: number; stopped?: string; unvisited?: number }
+  scope: { inventory_status?: string; watermarks?: string[] }
+}
+
+async function syncDiagnosis(): Promise<SyncView> {
+  try {
+    return await request<SyncView>('/api/sync/diagnosis', { cache: 'no-store' })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 503) {
+      const detail = e.detail as SyncView | null
+      if (detail?.state === 'UNAVAILABLE' && Array.isArray(detail.items)) return detail
+    }
+    throw e
+  }
+}
+
 export const api = {
+  syncDiagnosis,
   healthz: () => request<HealthInfo>('/api/healthz'),
   tables: () => request<{ tables: TableInfo[] }>('/api/browser/tables'),
   query: (sql: string) => request<QueryResult>('/api/browser/query',

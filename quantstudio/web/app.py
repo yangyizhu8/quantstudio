@@ -26,6 +26,7 @@ from .api import health as health_api
 from .api import quality as quality_api
 from .api import quarantine as quarantine_api
 from .api import tasks as tasks_api
+from .api import sync_diagnosis as sync_diagnosis_api
 from .core import errors
 from .core.config import Settings, _default_db_path, repo_root
 from .core.config_write import ConfigStore
@@ -171,6 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(logs_api.router)
     app.include_router(daemon_api.router)
     app.include_router(tasks_api.router)
+    app.include_router(sync_diagnosis_api.router)
     app.include_router(config_edit_api.router)
     app.include_router(exports_api.router)
     app.include_router(backtest_api.router)

@@ -472,6 +472,194 @@ def _scan_placeholders(obj: Any, path: str = "$") -> list[str]:
     return hits
 
 
+# [SDD-SYNC: v1.3 SPEC-W3-DISPLAY-001]
+_BASE = "98ff5921e1ef9426e3c82ed8034d1976bed741ec"
+_BLOB = "db4dac9ac1415cfcd4ba4e259814abdf8b05b01a"
+_SPEC = "SPEC-W3-DISPLAY-001"
+_W3_REFS = {
+    "tests/test_w3_readonly_parity.py::test_three_end_matrix",
+    "tests/test_w3_readonly_limits.py::test_cancel_and_busy",
+    "tests/test_w3_readonly_entries.py::test_cli_readonly",
+    "tests/test_w3_readonly_entries.py::test_web_full_auth",
+    "tests/test_w3_readonly_entries.py::test_pyqt_display",
+    "tests/test_w3_inventory_negative.py::test_inventory_mutants",
+}
+
+
+def _history(mode, explicit, commit, blob, domain):
+    return (mode == "head" and not explicit and commit == _BASE and blob == _BLOB
+            and "spec_id" not in domain)
+
+
+def _reachable(tree, starts):
+    """只遍历实际调用及连接的回调，忽略死分支与返回后的语句。"""
+    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    aliases = {a.asname or a.name: a.name for n in tree.body
+               if isinstance(n, ast.ImportFrom) for a in n.names}
+    queue, done, calls = list(starts), set(), set()
+
+    def visit(n):
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            return
+        if isinstance(n, ast.If) and isinstance(n.test, ast.Constant):
+            for child in n.body if n.test.value else n.orelse:
+                visit(child)
+            return
+        if isinstance(n, ast.Call):
+            name = ast.unparse(n.func).split(".")[-1]
+            name = aliases.get(name, name)
+            calls.add(name)
+            queue.append(name)
+            if name in ("connect", "singleShot") and n.args:
+                queue.append(ast.unparse(n.args[-1]).split(".")[-1])
+        for child in ast.iter_child_nodes(n):
+            visit(child)
+            if isinstance(child, (ast.Return, ast.Raise)):
+                break
+
+    while queue:
+        name = queue.pop()
+        if name in done or name not in functions:
+            continue
+        done.add(name)
+        for stmt in functions[name].body:
+            visit(stmt)
+            if isinstance(stmt, (ast.Return, ast.Raise)):
+                break
+    return calls, done
+
+
+_FRONTEND_CHECK = r"""
+const fs = require('fs'), ts = require('typescript'), vue = require('@vue/compiler-sfc')
+const [client, page] = JSON.parse(fs.readFileSync(0, 'utf8'))
+const {descriptor, errors} = vue.parse(page)
+if (errors.length || !descriptor.scriptSetup || !descriptor.template) throw Error('Vue SFC')
+function parse(src, kind=ts.ScriptKind.TS) {
+  const f=ts.createSourceFile('input.ts',src,ts.ScriptTarget.Latest,true,kind)
+  if(f.parseDiagnostics.length) throw Error('TypeScript syntax')
+  return f
+}
+function walk(n,fn) {
+  if(ts.isIfStatement(n) && n.expression.kind===ts.SyntaxKind.FalseKeyword) return
+  fn(n)
+  ts.forEachChild(n,c=>{walk(c,fn)})
+}
+function func(src, name) {
+  const f=parse(src).statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name)
+  if(!f?.body) throw Error(name)
+  return f.body
+}
+let request=false, query=false, bind=false
+walk(func(client,'syncDiagnosis'),n=>{
+  if(ts.isCallExpression(n)&&n.expression.getText()==='request'&&
+     n.arguments[0]?.text==='/api/sync/diagnosis'&&ts.isAwaitExpression(n.parent)
+     &&ts.isReturnStatement(n.parent.parent)) request=true
+})
+walk(func(descriptor.scriptSetup.content,'refreshDiagnosis'),n=>{
+  if(ts.isCallExpression(n)&&n.expression.getText()==='api.syncDiagnosis'&&
+     n.parent.parent.name?.text==='view') query=true
+  if(ts.isBinaryExpression(n)&&n.left.getText()==='diagnosis.value'&&n.right.getText()==='view'
+     &&n.operatorToken.kind===ts.SyntaxKind.EqualsToken) bind=true
+})
+if(!request||!query||!bind) throw Error('syncDiagnosis request -> diagnosis.value')
+const result=vue.compileTemplate({source:descriptor.template.content,filename:'TasksPage.vue',id:'w3'})
+if(result.errors.length)throw Error('template')
+const fields=new Set()
+let loop=false, refresh=false
+walk(parse(result.code,ts.ScriptKind.JS),n=>{
+  if(ts.isPropertyAccessExpression(n)){
+    if(n.expression.getText()==='row'||n.expression.getText()==='row.cloud_g2')fields.add(n.name.text)
+    if(n.name.text==='refreshDiagnosis')refresh=true
+  }
+  if(ts.isCallExpression(n)&&n.arguments[0]?.getText()==='_ctx.diagnosis.items'&&
+     n.arguments[1]?.parameters?.[0]?.name?.text==='row')loop=true
+})
+if(!loop||!refresh)throw Error('diagnosis.items -> row / refresh')
+for(const k of 'task key committed_watermark session_max db_max_raw observed_at comparison freshness cloud_comparison coverage quality_gate evidence_state raw_cloud_comparison display_cloud_comparison footnote_code footnote_zh'.split(' '))
+  if(!fields.has(k))throw Error('missing '+k)
+"""
+
+
+def _w3_check(reader, domain):
+    errors = []
+    def need(ok, path, symbol):
+        if not ok:
+            errors.append(f"W3 {path}: {symbol}")
+
+    need(domain.get("spec_id") == _SPEC, "inventory", _SPEC)
+    for field, name in (("cli_scripts", "qs-sync-diagnose"),
+                        ("web_api_modules", "quantstudio/web/api/sync_diagnosis.py"),
+                        ("web_routes", "GET /api/sync/diagnosis"),
+                        ("security_gates", "w3_readonly_diagnose_sync_contract"),
+                        ("security_gates", "web_token_auth")):
+        need(name in domain.get(field, []), "inventory", name)
+    refs = domain.get("behavior_test_refs", [])
+    need(isinstance(refs, list) and set(refs) == _W3_REFS and len(refs) == len(_W3_REFS),
+         "inventory", "behavior_test_refs")
+    for ref in sorted(_W3_REFS):
+        path, symbol = ref.split("::")
+        tree = ast.parse(reader.read_text(path))
+        need(any(isinstance(n, ast.FunctionDef) and n.name == symbol and
+                 any(isinstance(s, ast.Assert) for s in ast.walk(n)) for n in tree.body), path, symbol)
+    cli = tomllib.loads(reader.read_text("pyproject.toml"))["project"]["scripts"]
+    need(cli.get("qs-sync-diagnose") == "quantstudio.delivery.readonly_cli:main",
+         "pyproject.toml", "qs-sync-diagnose")
+    for path, entry, required in (
+        ("quantstudio/delivery/readonly_cli.py", "main", {"diagnose", "describe", "print", "dumps"}),
+        ("quantstudio/web/api/sync_diagnosis.py", "sync_diagnosis", {"diagnose", "JSONResponse"}),
+        ("quantstudio/delivery/readonly_diagnosis.py", "diagnose",
+         {"diagnose_sync", "project_diagnose_sync_result", "_row"}),
+    ):
+        tree = ast.parse(reader.read_text(path))
+        calls, _ = _reachable(tree, [entry])
+        for name in required:
+            need(name in calls, path, f"{entry} -> {name}")
+        code = ast.unparse(tree)
+        if entry == "main":
+            need("json.dumps(view," in code and "describe(row)" in code and "print(output)" in code,
+                 path, "view -> stdout")
+        elif entry == "sync_diagnosis":
+            need("@router.get('/api/sync/diagnosis')" in code and "JSONResponse(view," in code,
+                 path, "GET /api/sync/diagnosis -> view")
+        else:
+            need("read_facts=source" in code and "budget=ctx.budget" in code and "policy=ctx.policy" in code
+                 and "project_diagnose_sync_result(result," in code and "projection['items']" in code
+                 and "rows.append(row)" in code and "items=rows" in code, path, "diagnose_sync -> G2 -> items")
+            for k in ("committed_watermark", "session_max", "db_max_raw", "observed_at", "comparison",
+                      "freshness", "coverage", "quality_gate", "evidence_state", "cloud_comparison",
+                      "raw_cloud_comparison", "display_cloud_comparison", "footnote_code", "footnote_zh"):
+                need(code.count(repr(k)) >= (2 if k.startswith("footnote") else 1), path, k)
+    app = ast.parse(reader.read_text("quantstudio/web/app.py"))
+    need("app.include_router(sync_diagnosis_api.router)" in ast.unparse(app), "app.py", "include_router")
+    need("/api/sync/diagnosis" not in ast.unparse(_extract_assign_node(app, "PUBLIC_PATHS")),
+         "app.py", "PUBLIC_PATHS")
+    path = "quantstudio/gui/tabs/task_tab.py"
+    gui = ast.parse(reader.read_text(path))
+    calls, reached = _reachable(gui, ["refresh", "_deferred_first_render", "_render_tasks", "_accept_diagnosis"])
+    for forbidden in ("_resolve_watermark_cached", "_format_data_bound", "_format_gate_status",
+                      "_busy_placeholder", "_busy_hint", "get_watermarks", "get_data_bounds", "get_watermark_gate_status"):
+        need(forbidden not in calls, path, "bypass " + forbidden)
+    need({"_request_diagnosis", "_diagnosis_cells", "_load_tasks"} <= reached and
+         {"describe", "_DiagnosisWorker", "start"} <= calls, path, "refresh -> diagnosis")
+    code = ast.unparse(gui)
+    for link in ("self._diagnosis_ready.connect(self._accept_diagnosis)", "diagnose(self.factory())",
+                 "self.ready.emit(self.generation, view)", "cell('session_max')", "cell('committed_watermark')",
+                 "cell('quality_gate')", "item.setToolTip(tip)"):
+        need(link in code, path, link)
+    need("db_max_raw" not in code, path, "raw fallback")
+    try:
+        result = subprocess.run(
+            ["node", "-e", _FRONTEND_CHECK], cwd=reader.repo / "webapp", timeout=20,
+            input=json.dumps([reader.read_text("webapp/src/api/client.ts"),
+                              reader.read_text("webapp/src/pages/TasksPage.vue")]),
+            capture_output=True, text=True, encoding="utf8", errors="replace")
+        need(result.returncode == 0, "TasksPage.vue", "Vue/TypeScript " + result.stderr[:700])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        errors.append(f"W3 TasksPage.vue: parser unavailable ({type(exc).__name__})")
+    return errors
+
+
+
 def run_check(
     repo: Path,
     inventory_path: Path,
@@ -503,6 +691,12 @@ def run_check(
     else:
         raise FileNotFoundError(f"Inventory file not found: {inventory_path}")
 
+    commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+    blob = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD:" + rel_inv], text=True).strip()
+    domain = next((d for d in inv.get("domains", []) if d.get("domain_id") == "w3_watermark_and_tasks"), {})
+    historical = _history(source_mode, explicit_inventory, commit, blob, domain)
+    if inventory_source == "worktree_fallback":
+        raise ValueError("HEAD inventory missing")
     discovered = _discover_source_inventory(reader)
     inv_sets = _collect_inventory_sets(inv)
 
@@ -585,9 +779,22 @@ def run_check(
     if strict and (inv.get("schema_version") != "1.0" or not inv.get("meta", {}).get("spec_ref")):
         hygiene_errors.append("Strict metadata check failed")
 
-    all_errors = diff_errors + registry_errors + gate_errors + hygiene_errors
+    w3_errors = []
+    if not historical:
+        try:
+            w3_errors = _w3_check(reader, domain)
+        except (OSError, ValueError, SyntaxError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+            w3_errors = [f"W3 validation failed: {exc}"]
+    expected = 144 if historical else 147
+    if total_discovered != expected:
+        w3_errors.append(f"inventory size: expected {expected}, got {total_discovered}")
+    all_errors = diff_errors + registry_errors + gate_errors + hygiene_errors + w3_errors
     return {
         "source_mode": source_mode,
+        "commit": commit,
+        "w3_readonly_check_status": ("not_in_head_baseline" if historical else
+                                     "failed" if w3_errors else "static_passed"),
+        "behavior_status": "requires_separate_execution_evidence",
         "inventory_source": inventory_source,
         "all_passed": len(all_errors) == 0,
         "coverage": {

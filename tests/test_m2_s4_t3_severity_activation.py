@@ -734,7 +734,7 @@ def test_t3_12_parity_inventory_no_regression():
     assert proc.returncode == 0, proc.stderr + proc.stdout
     data = json.loads(proc.stdout)
     assert data["all_passed"] is True
-    assert data["coverage"]["covered_count"] == 144
+    assert data["coverage"]["covered_count"] == data["coverage"]["total_discovered"] == 147
     assert data["coverage"]["uncovered_count"] == 0
 
 

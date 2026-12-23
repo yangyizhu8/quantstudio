@@ -8,7 +8,8 @@ import json
 import logging
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QThreadPool, QRunnable, pyqtSignal
+from quantstudio.delivery.readonly_diagnosis import describe, diagnose, identity, unavailable
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableWidgetItem,
     QHeaderView, QLabel, QMessageBox, QAbstractItemView)
@@ -59,13 +60,38 @@ def format_route_diag_text(report: dict) -> str:
 
 
 
+class _DiagnosisWorker(QRunnable):
+    """[SDD-SYNC: v1.3 SPEC-W3-DISPLAY-001] 工作线程仅获取数据，信号送回 GUI。"""
+    def __init__(self, factory, generation, ready):
+        super().__init__()
+        self.factory, self.generation, self.ready = factory, generation, ready
+
+    def run(self):
+        try:
+            view = diagnose(self.factory())
+        except Exception:
+            view = unavailable("INTERNAL_ERROR")
+        try:
+            self.ready.emit(self.generation, view)
+        except RuntimeError:
+            # 窗口已销毁，不操作控件或底层占用。
+            return
+
+
+
 class TaskTab(QWidget):
     """采集任务管理：加载任务列表 + 执行单任务 + 全部执行 + 刷新 + 重置水位
     + 常驻增量拉取进程开关（状态切换按钮）"""
 
+    _diagnosis_ready = pyqtSignal(int, object)
+
     def __init__(self, main_window):
         super().__init__()
         self.mw = main_window
+        self._diagnosis_generation = 0
+        self._diagnosis_rows = {}
+        self._pending_diagnosis = None
+        self._diagnosis_ready.connect(self._accept_diagnosis)
         self.collector = None  # DEPRECATED v3：手动拉取改用 LockedTaskWorker 内部 from_configs
         self.tasks = []
         # v3 daemon 子进程状态（取代旧 DaemonWorker/QThread）
@@ -93,11 +119,11 @@ class TaskTab(QWidget):
         # S1 去抖：daemon 身份校验未通过的连击计数（N=3 才判死，防瞬态误判永久脱钩）
         self._daemon_death_streak = 0
         self._setup_ui()
-        # 笔1（GUI 异步化，2026-09-23 GUI 启动卡死案）：**只把「贵的那一步」移出构造期**。
+        # 只在事件循环启动后请求诊断，构造时先完成配置装配。
         # 背景：主库带大 WAL 时 duckdb.connect() 需先回放 WAL（生产实测 22.3 分钟），
         # 构造期同步读库会让 MainWindow 构造永不返回 → 窗口永不出现。
         # 拆分：读 collector_tasks.json（毫秒级，构造期同步 → self.tasks 契约不变）
-        #       vs 水位查询 _render_tasks（昂贵，延后到窗口显示后的事件循环）。
+        #       vs 后台共享诊断，渲染只用已返回的视图。
         self._set_loading_placeholder(True)
         self._load_tasks_config()
         QTimer.singleShot(0, self._deferred_first_render)
@@ -199,6 +225,8 @@ class TaskTab(QWidget):
         self.task_table.setColumnCount(9)
         self.task_table.setHorizontalHeaderLabels(
             ["任务名", "数据源", "目标表", "频率", "水位线", "数据止点", "水位状态", "状态", "操作"])
+        for column, text in enumerate(("正式水位（增量起点）", "本地业务止点", "质量门"), 4):
+            self.task_table.horizontalHeaderItem(column).setToolTip(text)
         header = self.task_table.horizontalHeader()
         # 操作列固定宽（容纳"全量拉取"+"增量拉取"两按钮），其余列自适应拉伸
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -235,17 +263,60 @@ class TaskTab(QWidget):
         value = self.data_source_combo.itemData(index)
         self.mw.apply_data_source_mode(value, self.data_source_combo)
 
+    def _request_diagnosis(self):
+        """首屏和手动刷新共用序号。只合并相同任务视图的在途请求。"""
+        key = tuple((t.get("name"), identity(t)) for t in self.tasks)
+        if self._pending_diagnosis == key:
+            return
+        self._diagnosis_generation += 1
+        self._diagnosis_rows = {}
+        self._pending_diagnosis = None
+        factory = getattr(self.mw, "sync_diagnosis_factory", None)
+        if not callable(factory):
+            return
+        self._pending_diagnosis = key
+        worker = _DiagnosisWorker(factory, self._diagnosis_generation, self._diagnosis_ready)
+        QThreadPool.globalInstance().start(worker)
+
+    def _accept_diagnosis(self, generation, view):
+        if generation != self._diagnosis_generation or self._pending_diagnosis is None:
+            return
+        self._pending_diagnosis = None
+        self._diagnosis_rows = {row["ordinal"]: row for row in view["items"]}
+        for i, task in enumerate(self.tasks):
+            for column, cell in enumerate(self._diagnosis_cells(i, task), 4):
+                self.task_table.setItem(i, column, cell)
+        self.task_table.setToolTip("只读诊断 · " + (view["reason"] or view["state"]))
+
+    def _diagnosis_cells(self, i, task):
+        row = self._diagnosis_rows.get(i)
+        if (not row or tuple(row["key"]) != identity(task) or row["task"] != task.get("name")
+                or (task.get("source_priority") or [task.get("source")])[0] != row["key"][1]):
+            row = {}
+        tip = describe(row) if row else "身份或证据不足，待核"
+        def cell(name):
+            value = row.get(name)
+            item = QTableWidgetItem(str(value) if value is not None else "待核")
+            item.setToolTip(tip)
+            return item
+        return cell("committed_watermark"), cell("session_max"), cell("quality_gate")
+
+    def closeEvent(self, event):
+        self._diagnosis_generation += 1
+        self._pending_diagnosis = None
+        super().closeEvent(event)
+
+
     def _load_tasks(self):
-        """读配置 + 渲染（「刷新」按钮与自动重试的入口；返回契约不变）。"""
         self._load_tasks_config()
+        self._request_diagnosis()
         self._render_tasks()
-        # 笔2：降级后自动恢复 —— 库忙/超时（含 WAL 回放）时启动 30s 自动重试；成功即停。
         self._schedule_degraded_retry()
 
     def _load_tasks_config(self):
         """读 collector_tasks.json 的 tasks 数组（**便宜步骤**：构造期同步执行）。
 
-        笔1 拆分依据：任务清单来自本地 JSON（毫秒级），而 `_render_tasks` 要查 DuckDB 水位
+        笔1 拆分依据：任务清单来自本地 JSON（毫秒级），后台诊断独立取数
         （大 WAL 时可分钟级）。只延后后者 → `self.tasks` 在构造后即可用（既有契约不变）。
         """
         tasks_path = self.mw.config_dir / "collector_tasks.json"
@@ -265,7 +336,9 @@ class TaskTab(QWidget):
             self.tasks = []
 
     def _deferred_first_render(self):
-        """笔1：首屏的 DB 读取（水位查询）延后到窗口显示后的事件循环执行。"""
+        if self._diagnosis_generation:
+            return
+        self._request_diagnosis()
         self._render_tasks()
         self._schedule_degraded_retry()
 
@@ -299,7 +372,7 @@ class TaskTab(QWidget):
                 from quantstudio.gui.db_helper import AUTO_RETRY_INTERVAL_S
                 self._degraded_retry_timer = QTimer(self)
                 self._degraded_retry_timer.setInterval(int(AUTO_RETRY_INTERVAL_S * 1000))
-                self._degraded_retry_timer.timeout.connect(self._load_tasks)
+                self._degraded_retry_timer.timeout.connect(self._schedule_degraded_retry)
             self._degraded_retry_timer.start()
         else:
             self._set_loading_placeholder(False)
@@ -333,12 +406,6 @@ class TaskTab(QWidget):
         return original
 
     def _render_tasks(self):
-        # 查一次水位缓存（P1-3：不再每任务查一次 DuckDB）
-        wms = self.mw.db_helper.get_watermarks()
-        # FP-1/FP-2（2026-10-18）：数据止点 + 水位门控状态，各查一次（只读，带 TTL 缓存；
-        # 任一失败降级为空 → 显示「—」/「正常」，不阻断任务页其余渲染）
-        bounds = self._load_data_bounds()
-        gate_status = self._load_gate_status()
         self.task_table.setRowCount(len(self.tasks))
         for i, task in enumerate(self.tasks):
             self.task_table.setItem(i, 0, QTableWidgetItem(task.get("name", "")))
@@ -352,38 +419,10 @@ class TaskTab(QWidget):
             table_name = task.get("table", "")
             self.task_table.setItem(i, 2, QTableWidgetItem(table_name))
             self.task_table.setItem(i, 3, QTableWidgetItem(task.get("freq", "daily")))
-            # Prefer the configured source; fall back to the latest real source watermark.
-            wm, wm_source = self._resolve_watermark_cached(
-                wms, effective_source, table_name, task.get("freq", "daily"))
-            busy = self._busy_hint()
-            wm_item = QTableWidgetItem(self._busy_placeholder(wm, busy))
-            if wm == "" or wm == "无":
-                if busy:
-                    wm_item.setToolTip("水位查询返回空，且库刚被采集占用（busy）⇒ 这是\"读不到\"，不是\"没有水位\"。请稍后刷新再判断，勿据此重置水位。")
-            if wm_source and wm_source != effective_source:
-                wm_item.setToolTip(
-                    f"\u914d\u7f6e\u9996\u9009\u6e90: {effective_source}\n"
-                    f"\u5b9e\u9645\u6c34\u4f4d\u6e90: {wm_source}")
-                source_item.setToolTip(
-                    source_item.toolTip()
-                    + f"\n\u5f53\u524d\u663e\u793a\u7684\u6c34\u4f4d\u6765\u81ea\u56de\u9000\u6e90 {wm_source}\u3002")
-            self.task_table.setItem(i, 4, wm_item)
-            # FP-1：数据止点（只读 max(time)）——与「水位线」并列展示。
-            # 两列语义不同：水位线=下次增量起点；数据止点=库内真实边界。
-            bound_text, bound_tip = self._format_data_bound(bounds, table_name)
-            if busy and bound_text == "—":
-                bound_tip = "数据止点查询返回空且库刚被采集占用（busy）⇒ 稍后刷新再看，不代表库内无数据。"
-            bound_item = QTableWidgetItem(self._busy_placeholder(bound_text, busy))
-            bound_item.setToolTip(bound_tip)
-            self.task_table.setItem(i, 5, bound_item)
-            # FP-2：水位状态（正常 / 延迟提交 / 门控保持 + 原因）
-            gate_text, gate_tip = self._format_gate_status(
-                gate_status, table_name, task.get("freq", "daily"))
-            if busy and gate_text == "未知":
-                gate_tip = "门控状态读取降级且库刚被采集占用（busy）⇒ 稍后刷新再看。"
-            gate_item = QTableWidgetItem(self._busy_placeholder(gate_text, busy))
-            gate_item.setToolTip(gate_tip)
-            self.task_table.setItem(i, 6, gate_item)
+            watermark, bound, gate = self._diagnosis_cells(i, task)
+            self.task_table.setItem(i, 4, watermark)
+            self.task_table.setItem(i, 5, bound)
+            self.task_table.setItem(i, 6, gate)
             task_name = task.get("name", "")
             running_mode = self._running_tasks.get(task_name)
             status_text = self._get_status_text(task_name, running_mode)
@@ -1497,7 +1536,6 @@ class TaskTab(QWidget):
             self._sync_daemon_state()
         else:
             self._update_daemon_btn()
-        self._render_tasks()
         # 批次审计
         try:
             audits = self.mw.db_helper.query_batch_audit(20)
