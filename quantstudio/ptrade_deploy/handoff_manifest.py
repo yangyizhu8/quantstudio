@@ -675,3 +675,520 @@ def validate_handoff_manifest(
         warnings=warnings,
         details=details,
     )
+
+
+# [SDD-SYNC: v1.5 SPEC-W5-HANDOFF-001] 仅显式受管入口使用，不改变历史消费者。
+import stat
+import uuid
+from decimal import Decimal, localcontext
+
+
+# 定稿 C1 原始 Draft 2020-12，两个分支的次序也是输入角色。
+W5_REPORT_SCHEMA = json.loads(r'''{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","required":["schema_id","artifact_id","run_id","source_strategy_sha256","ptrade_backtest_sha256","alignment_basis","completed_at","evidence_sha256","diagnostic_only","alignment_verdict","residuals"],"additionalProperties":false,"properties":{"schema_id":{"const":"w5.alignment/1"},"artifact_id":{"type":"string","pattern":"\\S"},"run_id":{"type":"string","pattern":"\\S"},"source_strategy_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"ptrade_backtest_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"alignment_basis":{"type":"string","pattern":"\\S"},"completed_at":{"type":"string","format":"date-time"},"evidence_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"diagnostic_only":{"const":false},"alignment_verdict":{"enum":["PASS","DEGRADED","FAIL","UNKNOWN"]},"residuals":{"type":"array","minItems":1,"items":{"type":"object","required":["date","metric","unit","delta"],"additionalProperties":false,"properties":{"date":{"type":"string","format":"date"},"metric":{"type":"string","pattern":"\\S"},"unit":{"type":"string","pattern":"\\S"},"delta":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"}}}}}},{"type":"object","required":["schema_id","artifact_id","run_id","source_strategy_sha256","ptrade_backtest_sha256","alignment_basis","completed_at","evidence_sha256","diagnostic_only","verdict","daily","metrics"],"additionalProperties":false,"properties":{"schema_id":{"const":"w5.equivalence/1"},"artifact_id":{"type":"string","pattern":"\\S"},"run_id":{"type":"string","pattern":"\\S"},"source_strategy_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"ptrade_backtest_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"alignment_basis":{"type":"string","pattern":"\\S"},"completed_at":{"type":"string","format":"date-time"},"evidence_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"diagnostic_only":{"const":false},"verdict":{"enum":["PASS","DEGRADED","FAIL","UNKNOWN"]},"daily":{"type":"array","minItems":1,"items":{"type":"object","required":["date","local","ptrade"],"additionalProperties":false,"properties":{"date":{"type":"string","format":"date"},"local":{"type":"object","required":["logic_sha256","selection","nav"],"additionalProperties":false,"properties":{"logic_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"selection":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"\\S"}},"nav":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"}}},"ptrade":{"type":"object","required":["logic_sha256","selection","nav"],"additionalProperties":false,"properties":{"logic_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"selection":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"\\S"}},"nav":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"}}}}}},"metrics":{"type":"array","minItems":1,"items":{"type":"object","required":["name","unit","local","ptrade"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"\\S"},"unit":{"type":"string","pattern":"\\S"},"local":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"},"ptrade":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"}}}}}}]}''')
+_W5_PATHS = {
+    "ptrade_backtest_path": "backtest.py",
+    "alignment_report_path": "alignment.json",
+    "equiv_report_path": "equiv.json",
+}
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _w5_name(name):
+    _require(isinstance(name, str) and re.fullmatch(r"[\w-][\w.-]*", name)
+             and not name.endswith(".") and ".." not in name
+             and not re.fullmatch(r"CON|PRN|AUX|NUL|(?:COM|LPT)[0-9¹²³]",
+                                  name.split(".")[0], re.I), "非法受管标识")
+    return name
+
+
+def _inspect_w5(path, *, directory=False):
+    """先从盘符向下检查，禁止先 resolve 再检查。低版本 Windows 另取不跟随句柄。"""
+    _require(path.is_absolute() and ".." not in path.parts, "受管路径必须为绝对路径")
+    for part in (*reversed(path.parents), path):
+        if part.name:
+            _require(not re.search(r'[:*?"<>|\x00-\x1f]', part.name)
+                     and not part.name.endswith((" ", ".")), "路径别名")
+        info = part.lstat()
+        junction = getattr(os.path, "isjunction", None)
+        _require(not stat.S_ISLNK(info.st_mode) and not part.is_symlink()
+                 and not (junction and junction(part))
+                 and not getattr(info, "st_reparse_tag", 0)
+                 and not (getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT),
+                 "禁止链接或重解析点")
+        if os.name == "nt" and junction is None:
+            import win32file
+
+            # FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS
+            handle = win32file.CreateFile(str(part), 0, 7, None, 3, 0x02200000, None)
+            try:
+                props = win32file.GetFileInformationByHandle(handle)
+                _require(not props[0] & stat.FILE_ATTRIBUTE_REPARSE_POINT, "句柄指向重解析点")
+            finally:
+                handle.Close()
+        if part != path or directory:
+            _require(stat.S_ISDIR(info.st_mode), "预期目录")
+        else:
+            _require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "禁止硬链接或非普通文件")
+    _require(info.st_ino and str(path.resolve(strict=True)) == str(path), "路径不规范或身份未知")
+    return info.st_dev, info.st_ino
+
+
+def _read_w5(path):
+    identity = _inspect_w5(path)
+    with path.open("rb") as f:
+        opened = os.fstat(f.fileno())
+        _require((opened.st_dev, opened.st_ino) == identity, "打开时被替换")
+        data = f.read()
+    _require(_inspect_w5(path) == identity, "读取时被替换")
+    return identity, data
+
+
+def _digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _record(data):
+    return {"size": len(data), "sha256": _digest(data)}
+
+
+def _decode_w5(data):
+    def unique(pairs):
+        obj = dict(pairs)
+        _require(len(obj) == len(pairs), "JSON 重复键")
+        return obj
+
+    def invalid(value):
+        raise ValueError("JSON 非有限数")
+
+    obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique,
+                     parse_constant=invalid, parse_float=Decimal)
+    _require(type(obj) is dict, "预期 JSON 对象")
+    return obj
+
+
+def _encoded(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                      allow_nan=False).encode("utf-8")
+
+
+def _instant(value):
+    _require(isinstance(value, str) and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?"
+        r"(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value), "缺时区或时间格式错误")
+    return _dt.datetime.fromisoformat(value.replace("Z", "+00:00").replace("z", "+00:00"))
+
+
+def _report(data, branch):
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    obj = _decode_w5(data)
+    checker = FormatChecker()
+
+    @checker.checks("date-time", raises=ValueError)
+    def timestamp(value):
+        return bool(_instant(value))
+
+    schema = W5_REPORT_SCHEMA["oneOf"][branch]
+    validator = Draft202012Validator(schema, format_checker=checker)
+    error = next(validator.iter_errors(obj), None)
+    if error:
+        raise ValueError(f"双报告不符合 C1：{error.json_path}")
+    for key in ("source_strategy_sha256", "ptrade_backtest_sha256", "evidence_sha256"):
+        _require(_HEX64_RE.fullmatch(obj[key]), "摘要格式不符")
+    return obj
+
+
+def _number(value):
+    _require(isinstance(value, str) and re.fullmatch(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?", value),
+             "十进制字符串无效")
+    return Decimal(value)
+
+
+def _check_details(proof, alignment, equiv):
+    basis, days = proof["basis"], proof["trading_days"]
+    _require(set(basis) == {"start", "end", "universe", "benchmark", "fees", "matching", "data_version"}
+             and all(isinstance(basis[k], str) and basis[k].strip() for k in basis if k != "universe")
+             and isinstance(basis["universe"], list) and basis["universe"]
+             and all(isinstance(s, str) and s.strip() for s in basis["universe"])
+             and len(set(basis["universe"])) == len(basis["universe"])
+             and _encoded(basis).decode() == alignment["alignment_basis"] == equiv["alignment_basis"],
+             "冻结比较口径不一致")
+    _require(days == [row["date"] for row in equiv["daily"]] == sorted(set(days))
+             and _dt.date.fromisoformat(basis["start"]) <= _dt.date.fromisoformat(days[0])
+             and _dt.date.fromisoformat(days[-1]) <= _dt.date.fromisoformat(basis["end"]),
+             "交易日重漏或区间不符")
+    _require(equiv["daily"] == proof["daily"] and equiv["metrics"] == proof["metrics"],
+             "报告与冻结明细不符")
+    exact = True
+    for row in equiv["daily"]:
+        left, right = row["local"], row["ptrade"]
+        for side in (left, right):
+            _require(_HEX64_RE.fullmatch(side["logic_sha256"])
+                     and set(side["selection"]) <= set(basis["universe"]), "逻辑摘要或选股越界")
+        exact &= (left["logic_sha256"] == right["logic_sha256"]
+                  and left["selection"] == right["selection"]
+                  and _number(left["nav"]) == _number(right["nav"]))
+    units = {}
+    for row in equiv["metrics"]:
+        _require(row["name"] not in units, "重复指标")
+        units[row["name"]] = row["unit"]
+        exact &= _number(row["local"]) == _number(row["ptrade"])
+    samples = {}
+    for row in proof["samples"]:
+        key = row["date"], row["name"]
+        _require(key not in samples and row["date"] in days and row["unit"] == units[row["name"]],
+                 "冻结样本日期、指标或单位不符")
+        with localcontext() as ctx:
+            ctx.prec = len(row["ptrade"]) + len(row["local"]) + 2
+            samples[key] = _number(row["ptrade"]) - _number(row["local"])
+    _require({k[1] for k in samples} == set(units), "缺少指标样本")
+    for row in alignment["residuals"]:
+        key = row["date"], row["metric"]
+        delta = _number(row["delta"])
+        _require(key in samples and samples.pop(key) == delta and row["unit"] == units[row["metric"]],
+                 "残差重复或复算不符")
+        exact &= delta == 0
+    _require(not samples and (alignment["alignment_verdict"] != "PASS" or exact),
+             "缺少残差或存在未获准差异")
+
+
+@dataclass(frozen=True)
+class _W5Inputs:
+    root: Path
+    credential: Path
+    registration: dict
+    identities: dict
+    files: dict
+    basis: str
+    issued: _dt.datetime
+    producer: str
+
+
+def _freeze_w5(inputs, credential, credential_sha256, managed_root, policy, approved_version):
+    """credential_sha256 由授权调用方独立提供，不能从待验报告中取。"""
+    _require(approved_version == "v1.5", "仅支持已批 v1.5")
+    root, inp, cred = map(Path, (managed_root, inputs, credential))
+    ids = {root: _inspect_w5(root, directory=True), inp: _inspect_w5(inp, directory=True)}
+    _require(not policy.allow_arbitrary and not policy.allow_symlinks
+             and [p for p in policy.source_roots if root == p or p in root.parents] == [root]
+             and all(p == root or root not in p.parents for p in policy.source_roots),
+             "受管根必须唯一且无重叠")
+    _require(root != inp and root not in inp.parents and root not in cred.parents, "输入必须独立")
+    ids[cred], raw = _read_w5(cred)
+    _require(_digest(raw) == credential_sha256, "运行凭据摘要不符")
+    c = _decode_w5(raw)
+    aid, rid = _w5_name(c["artifact_id"]), _w5_name(c["run_id"])
+    _require(c["target"] == "dual" and c["approved_rule"] == "exact/1", "缺批准依据或非 dual")
+    _require("db_fallback_reason" not in c and c["db_path_requested"] == c["db_path_used"],
+             "受管路径禁止库回落")
+    db = Path(c["db_path_used"])
+    _require(str(db) == c["db_path_used"] and root not in db.parents, "库位置不规范")
+    ids[db] = _inspect_w5(db)
+    with db.open("rb") as opened:
+        st = os.fstat(opened.fileno())
+        _require((st.st_dev, st.st_ino) == ids[db] and list(ids[db]) == c["db_identity"]
+                 and all(type(i) is int for i in c["db_identity"]), "打开库身份不符")
+    ids[DEFAULT_CONTRACT_TABLE_PATH], table = _read_w5(DEFAULT_CONTRACT_TABLE_PATH)
+    _require(c["contract_sha256"] == _digest(table), "契约表原字节漂移")
+    bt = aid + "_ptrade.py"
+    names = ["original.py", bt, "source_import_report.json", "alignment.json", "equiv.json",
+             "run_card.json", "evidence.json"]
+    files = {}
+    for name in names:
+        path = inp / name
+        _require(path not in ids, "文件自指")
+        ids[path], files[name] = _read_w5(path)
+        _require(files[name] and _digest(files[name]) == c["hashes"][name], "输入与凭据不符")
+    _require(len(set(ids.values())) == len(ids) and set(c["hashes"]) == set(names), "文件串件")
+    card, sir, proof = (_decode_w5(files[n]) for n in ("run_card.json", "source_import_report.json",
+                                                       "evidence.json"))
+    a, b = _report(files["alignment.json"], 0), _report(files["equiv.json"], 1)
+    for key in ("artifact_id", "run_id", "source_strategy_sha256", "ptrade_backtest_sha256"):
+        _require(a[key] == b[key] == proof[key] == c[key], "不同批次或源码")
+    _require(a["evidence_sha256"] == b["evidence_sha256"] == c["hashes"]["evidence.json"]
+             and c["source_strategy_sha256"] == c["hashes"]["original.py"]
+             and c["ptrade_backtest_sha256"] == c["hashes"][bt], "独立指纹不符")
+    _require(a["alignment_verdict"] == b["verdict"] == c["alignment_verdict"] == c["equiv_verdict"]
+             and a["alignment_verdict"] in ("PASS", "DEGRADED"), "判定冲突或阻断")
+    _require(card["strategy_id"] == sir["strategy_id"] == aid and card["run_id"] == rid
+             and card["qmt_target"] is None and card["status"] in ("PASS", "PARTIAL")
+             and card["validation"]["source_import"] == card["validation"]["api_portability"] == "PASS"
+             and card["profile"]["ptrade_profile_id"] == c["transform_policy"] in ALLOWED_TRANSFORM_POLICIES
+             and sir["status"] == "PASS" and sir["source_path"] == "original.py"
+             and sir["design_metadata_resolution"]["source_sha256"] == c["source_strategy_sha256"]
+             and all(card["data_window"][k] == proof["basis"][k] for k in ("start", "end")),
+             "非受管导入或导入记录不符")
+    for name in (bt, "source_import_report.json"):
+        rows = [row for row in card["artifacts"] if row["name"] == name]
+        _require(len(rows) == 1 and rows[0]["path"] == str(inp / name)
+                 and rows[0]["sha256"] == c["hashes"][name], "运行卡产物未绑定")
+    issued = _instant(c["issued_at"])
+    for obj in (a, b):
+        _require(_instant(card["created_at"]) == _instant(sir["created_at"])
+                 <= _instant(obj["completed_at"]) <= issued <= _dt.datetime.now(_dt.timezone.utc),
+                 "运行时序错误")
+    _check_details(proof, a, b)
+    producer = subprocess.check_output(
+        ["git", "-c", "core.quotepath=false", "-c", "core.longpaths=true",
+         "-C", str(_REPO_ROOT), "rev-parse", "--verify", "HEAD"], text=True, timeout=5).strip()
+    _require(_HEX40_RE.fullmatch(c["source_commit_sha"]) and _HEX40_RE.fullmatch(producer),
+             "缺少真实提交")
+    files["backtest.py"] = files.pop(bt)
+    return _W5Inputs(root, cred, c, ids, files, a["alignment_basis"], issued, producer)
+
+
+
+def _sync_w5_dir(path):
+    _inspect_w5(path, directory=True)
+    if os.name == "nt":
+        import win32file
+
+        handle = win32file.CreateFile(str(path), 0x40000000, 7, None, 3, 0x02200000, None)
+        try:
+            win32file.FlushFileBuffers(handle)
+        finally:
+            handle.Close()
+    else:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def _rename_w5_exclusive(stage, final):
+    """只接受同卷无覆盖改名。失败时原地保留，不清理、不重试。"""
+    _require(stage.parent == final.parent and not os.path.lexists(final), "发布目标已存在或跨目录")
+    if os.name == "nt":
+        import win32file
+
+        # MOVEFILE_WRITE_THROUGH，不传 REPLACE_EXISTING 或 COPY_ALLOWED。
+        win32file.MoveFileEx(str(stage), str(final), 8)
+    else:
+        import ctypes
+
+        libc = ctypes.CDLL(None, use_errno=True)
+        _require(hasattr(libc, "renameat2"), "没有无覆盖改名原语")
+        if libc.renameat2(-100, os.fsencode(stage), -100, os.fsencode(final), 1):
+            raise OSError(ctypes.get_errno(), "独占改名失败")
+
+
+def _publish_w5(stage, final):
+    _rename_w5_exclusive(stage, final)
+
+
+def _new_bytes(path, data):
+    _inspect_w5(path.parent, directory=True)
+    with path.open("xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    identity, actual = _read_w5(path)
+    _require(actual == data, "独占写入复读失败")
+    return identity
+
+
+def _check_cancel(cancelled):
+    _require(cancelled() is False, "已取消或无法确认取消状态")
+
+
+def _commit_w5(temp, final, cancelled):
+    _check_cancel(cancelled)
+    _rename_w5_exclusive(temp, final)
+
+
+def _expected_w5(frozen, created):
+    c = frozen.registration
+    result = {k: c[k] for k in ("artifact_id", "ptrade_backtest_sha256", "alignment_verdict",
+                                 "source_commit_sha", "transform_policy", "source_strategy_sha256",
+                                 "db_path_requested", "db_path_used")}
+    result.update(_W5_PATHS, spec_ref="spec §5.1 v1.5", alignment_basis=frozen.basis,
+                  equiv_report_sha256=c["hashes"]["equiv.json"],
+                  contract_table_sha256=compute_contract_table_sha256(),
+                  producer_commit=frozen.producer, created_at=created)
+    _require(set(result) == set(REQUIRED_FIELDS), "交接字段数或键漂移")
+    return result
+
+
+def _index_w5(frozen, packaged):
+    c = frozen.registration
+    external = {}
+    for path in frozen.identities:
+        if path == frozen.credential or path.name in ("evidence.json", "run_card.json"):
+            identity, raw = _read_w5(path)
+            _require(identity == frozen.identities[path], "凭据身份改变")
+            external["credential" if path == frozen.credential else path.name] = {
+                "path": str(path), **_record(raw)}
+    return dict(artifact_id=c["artifact_id"], run_id=c["run_id"], version="v1.5",
+                producer_commit=frozen.producer, contract_raw_sha256=c["contract_sha256"],
+                contract_lf_sha256=compute_contract_table_sha256(),
+                files={name: _record(raw) for name, raw in packaged.items()}, **external)
+
+
+def _match_files(directory, expected, identities):
+    ids = set()
+    for name, data in expected.items():
+        identity, read = _read_w5(directory / name)
+        _require(identity == identities[name] and identity not in ids and read == data,
+                 f"文件身份或原字节变动：{name}")
+        ids.add(identity)
+
+
+def _strict_read(directory, policy, expected, packaged, identities, version):
+    _match_files(directory, packaged, identities)
+    path = directory / "handoff.json"
+    _require(_decode_w5(packaged[path.name]) == expected, "交接字段逐值不符")
+    for name in (*_W5_PATHS.values(), "original.py"):
+        _require(_resolve_ref_path(name, directory, _REPO_ROOT) == directory / name,
+                 "禁止仓根回落")
+    result = validate_handoff_manifest(
+        path, expected_source_path=directory / "backtest.py", policy=policy,
+        strict_gate=True, allow_no_git_repo=False, repo_root=_REPO_ROOT,
+        expected_spec_version=version)
+    _match_files(directory, packaged, identities)
+    _require(result.passed and result.status == "VALID_" + expected["alignment_verdict"]
+             and result.details["source_strategy_verify"] == "RAW_FILE_MATCH",
+             f"严格交接复核失败：{result.error_codes}")
+    return result
+
+
+def _receipt(frozen, index_bytes, completed):
+    c = frozen.registration
+    return dict(artifact_id=c["artifact_id"], run_id=c["run_id"], version="v1.5",
+                status="VALID_PASS", index_sha256=_digest(index_bytes), completed_at=completed)
+
+
+def _check_directory(parent, identity, folder, folder_id):
+    _require(_inspect_w5(parent, directory=True) == identity
+             and _inspect_w5(folder, directory=True) == folder_id and folder_id[0] == identity[0],
+             "受管目录或卷被替换")
+
+
+def _file_inputs(frozen):
+    return {name: data for name, data in frozen.files.items()
+            if name not in ("evidence.json", "run_card.json")}
+
+
+def _managed_w5(*, inputs, credential, credential_sha256, managed_root, policy,
+                approved_version, cancelled, verify_only):
+    def freeze():
+        return _freeze_w5(inputs, credential, credential_sha256, managed_root, policy, approved_version)
+
+    frozen = freeze()
+    c = frozen.registration
+    root = frozen.root
+    parent = root / c["artifact_id"]
+    final = parent / c["run_id"]
+    packaged = _file_inputs(frozen)
+    if verify_only:
+        _require(c["alignment_verdict"] == "PASS", "只有通过件可验收")
+        receipt_id, receipt_bytes = _read_w5(final / "complete.json")
+        receipt = _decode_w5(receipt_bytes)
+        manifest = _read_w5(final / "handoff.json")[1]
+        created = _decode_w5(manifest)["created_at"]
+        expected = _expected_w5(frozen, created)
+        packaged["handoff.json"] = manifest
+        packaged["index.json"] = _encoded(_index_w5(frozen, packaged))
+        ids = {n: _inspect_w5(final / n) for n in packaged}
+        _require(frozen.issued <= _instant(created) <= _instant(receipt["completed_at"])
+                 <= _dt.datetime.now(_dt.timezone.utc), "回执时序不符")
+        _require(receipt_bytes == _encoded(_receipt(frozen, packaged["index.json"], receipt["completed_at"])),
+                 "回执与索引不符")
+        _strict_read(final, policy, expected, packaged, ids, approved_version)
+        _require(freeze() == frozen and _read_w5(final / "complete.json") == (receipt_id, receipt_bytes),
+                 "复读期间发生变动")
+        return receipt
+
+    _check_cancel(cancelled)
+    parent.mkdir(exist_ok=True)
+    parent_id = _inspect_w5(parent, directory=True)
+    _require([p.name for p in root.iterdir() if p.name.casefold() == parent.name.casefold()]
+             == [parent.name], "产物名大小写冲突")
+    _require(not any(p.name.casefold() == final.name.casefold() for p in parent.iterdir()),
+             "运行目录已占用")
+    # 永久独占运行号，失败同样保留占用事实。仅允许另行登记的新运行号。
+    claim = parent / (".claim-" + final.name.casefold())
+    claim_id = _new_bytes(claim, credential_sha256.encode("ascii"))
+    stage = parent / f".stage-{final.name}-{uuid.uuid4().hex}"
+    stage.mkdir(mode=0o700)
+    folder_id = _inspect_w5(stage, directory=True)
+
+    def guard(folder):
+        _check_directory(parent, parent_id, folder, folder_id)
+        _require(_inspect_w5(root, directory=True) == frozen.identities[root]
+                 and _read_w5(claim) == (claim_id, credential_sha256.encode("ascii")),
+                 "根或独占凭据被替换")
+        _check_cancel(cancelled)
+
+    guard(stage)
+    ids = {n: _new_bytes(stage / n, data) for n, data in packaged.items()}
+    created = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    _require(frozen.issued <= _instant(created), "交接早于运行凭据")
+    expected = _expected_w5(frozen, created)
+    kwargs = {k: v for k, v in expected.items()
+              if k not in ("ptrade_backtest_sha256", "equiv_report_sha256", "contract_table_sha256")}
+    kwargs.update({k: str(stage / name) for k, name in _W5_PATHS.items()})
+    manifest = build_handoff_manifest(**kwargs)
+    _require(all(manifest[k] == kwargs[k] for k in _W5_PATHS), "构造路径漂移")
+    manifest.update(_W5_PATHS)
+    _require(manifest == expected, "构造摘要或元数据漂移")
+    path = stage / "handoff.json"
+    guard(stage)
+    _require(not os.path.lexists(path), "清单已存在")
+    write_handoff_manifest(path, manifest)
+    ids[path.name], packaged[path.name] = _read_w5(path)
+    with path.open("r+b") as stream:
+        os.fsync(stream.fileno())
+    result = _strict_read(stage, policy, expected, packaged, ids, approved_version)
+    status = dict(conversion=_decode_w5(frozen.files["run_card.json"])["status"],
+                  handoff=result.status, deployment="NOT_RUN", warnings=result.warnings,
+                  pending=result.status == "VALID_DEGRADED")
+    if status["pending"]:
+        return status
+    index_bytes = _encoded(_index_w5(frozen, packaged))
+    ids["index.json"] = _new_bytes(stage / "index.json", index_bytes)
+    packaged["index.json"] = index_bytes
+    _sync_w5_dir(stage)
+    _sync_w5_dir(parent)
+    _sync_w5_dir(root)
+    _require(freeze() == frozen, "发布前输入变动")
+    _match_files(stage, packaged, ids)
+    guard(stage)
+    _publish_w5(stage, final)
+    _sync_w5_dir(parent)
+    guard(final)
+    _strict_read(final, policy, expected, packaged, ids, approved_version)
+    completed = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    _require(_instant(created) <= _instant(completed), "回执早于生成")
+    receipt = _encoded(_receipt(frozen, index_bytes, completed))
+    temp = final / (".receipt-" + uuid.uuid4().hex)
+    temp_id = _new_bytes(temp, receipt)
+    _sync_w5_dir(final)
+    _require(freeze() == frozen and _read_w5(temp) == (temp_id, receipt), "提交前证据漂移")
+    _match_files(final, packaged, ids)
+    guard(final)
+    done = final / "complete.json"
+    _commit_w5(temp, done, cancelled)
+    _require(_read_w5(done) == (temp_id, receipt), "缺少完整完成回执")
+    return dict(status, receipt=str(done), cancelled_after_commit=bool(cancelled()))
+
+
+def _checked_w5(verify_only, **kwargs):
+    try:
+        return _managed_w5(verify_only=verify_only, **kwargs)
+    except (KeyError, TypeError, AttributeError, IndexError, ArithmeticError) as exc:
+        raise ValueError("受管输入缺项或类型无效") from exc
+
+
+def publish_managed_w5(**kwargs):
+    """仅供受管编排器显式调用。拒绝时抛异常，绝不调用部署。"""
+    return _checked_w5(False, **kwargs)
+
+
+def verify_w5_receipt(**kwargs):
+    """消费者只接受完整回执，并从外部可信凭据重新核对整个包。"""
+    return _checked_w5(True, **kwargs)

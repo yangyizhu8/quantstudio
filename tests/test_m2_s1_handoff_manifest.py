@@ -711,3 +711,450 @@ def test_policy_weaning_preserved():
         runner.run_deploy("dummy.yaml")  # type: ignore[call-arg]
     with pytest.raises(TypeError, match="policy"):
         runner.run_deploy("dummy.yaml", policy=None)  # type: ignore[arg-type]
+
+
+# [SDD-SYNC: v1.5 SPEC-W5-HANDOFF-001] 受控离线双报告，独立构造期望值。
+import datetime as dt
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+from quantstudio.strategy_compiler import orchestrator as orchestration
+
+
+def _put_json(path, obj):
+    path.write_bytes(json.dumps(obj, ensure_ascii=False).encode())
+
+
+def _get_json(path):
+    return json.loads(path.read_bytes())
+
+
+def _offline(tmp_path, verdict="PASS"):
+    root = tmp_path / "managed"
+    root.mkdir()
+    inp = tmp_path / "inputs"
+    inp.mkdir()
+    db = tmp_path / "slice.db"
+    import duckdb
+    with duckdb.connect(str(db)) as con:
+        con.execute("CREATE TABLE snapshot AS SELECT 42 AS version")
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT version FROM snapshot").fetchone() == (42,)
+    with db.open("rb") as opened:
+        stat = os.fstat(opened.fileno())
+    original, bt = inp / "original.py", inp / "demo_ptrade.py"
+    original.write_bytes(b"# original\n")
+    bt.write_bytes(b"# converted\n")
+    now = "2025-02-10T12:00:00+08:00"
+    sir = inp / "source_import_report.json"
+    _put_json(sir, dict(status="PASS", strategy_id="demo", source_path="original.py",
+                        created_at=now, design_metadata_resolution={"source_sha256": _raw_sha(original)}))
+    day = "2025-02-07"
+    basis = dict(start=day, end=day, universe=["000001.SZ"], benchmark="000300.SH",
+                 fees="fee-v1", matching="open", data_version="snapshot-42")
+    basis_text = json.dumps(basis, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    card = inp / "run_card.json"
+    _put_json(card, dict(strategy_id="demo", run_id="run01", qmt_target=None, created_at=now,
+                         status="PASS", profile={"ptrade_profile_id": "ptrade-default"},
+                         validation={"source_import": "PASS", "api_portability": "PASS"},
+                         data_window={"start": day, "end": day},
+                         artifacts=[dict(name=p.name, path=str(p), sha256=_raw_sha(p)) for p in (bt, sir)]))
+    side = dict(logic_sha256="a" * 64, selection=["000001.SZ"], nav="1.000")
+    daily = [dict(date=day, local=side, ptrade=side)]
+    metrics = [dict(name="return", unit="ratio", local="0.20", ptrade="0.20")]
+    residuals = [dict(date=day, metric="return", unit="ratio", delta="0.00")]
+    proof = inp / "evidence.json"
+    common = dict(artifact_id="demo", run_id="run01", source_strategy_sha256=_raw_sha(original),
+                  ptrade_backtest_sha256=_raw_sha(bt))
+    _put_json(proof, dict(**common, basis=basis, trading_days=[day], daily=daily, metrics=metrics,
+                          samples=[dict(date=day, **metrics[0])]))
+    shared = dict(**common, alignment_basis=basis_text, completed_at=now,
+                  evidence_sha256=_raw_sha(proof), diagnostic_only=False)
+    ar, eq = inp / "alignment.json", inp / "equiv.json"
+    _put_json(ar, dict(**shared, schema_id="w5.alignment/1", alignment_verdict=verdict, residuals=residuals))
+    _put_json(eq, dict(**shared, schema_id="w5.equivalence/1", verdict=verdict, daily=daily, metrics=metrics))
+    credential = tmp_path / "credential.json"
+    _put_json(credential, dict(**common, target="dual", source_commit_sha=_repo_head_sha(),
+                               transform_policy="ptrade-default", approved_rule="exact/1",
+                               alignment_verdict=verdict, equiv_verdict=verdict, issued_at=now,
+                               db_path_requested=str(db), db_path_used=str(db),
+                               db_identity=[stat.st_dev, stat.st_ino],
+                               contract_sha256=_raw_sha(hm.DEFAULT_CONTRACT_TABLE_PATH),
+                               hashes={p.name: _raw_sha(p) for p in inp.iterdir()}))
+    return dict(inputs=inp, credential=credential, credential_sha256=_raw_sha(credential),
+                managed_root=root, policy=operator_policy(source_roots=(root,)),
+                approved_version="v1.5", cancelled=lambda: False)
+
+
+def _refresh(req, **updates):
+    cred = _get_json(req["credential"])
+    cred.update(updates)
+    cred["hashes"] = {p.name: _raw_sha(p) for p in req["inputs"].iterdir()}
+    _put_json(req["credential"], cred)
+    req["credential_sha256"] = _raw_sha(req["credential"])
+
+
+def _blocked(req):
+    with pytest.raises((ValueError, OSError)):
+        orchestration.run_managed_w5(**req)
+    assert not list(req["managed_root"].rglob("complete.json"))
+
+
+def test_managed_w5_chain(tmp_path, monkeypatch):
+    req = _offline(tmp_path)
+    events = []
+    monkeypatch.setattr(runner, "run_deploy", lambda *a, **kw: pytest.fail("不得部署"))
+
+    def spy(name):
+        original = getattr(hm, name)
+
+        def call(*a, **kw):
+            events.append(name)
+            if name == "validate_handoff_manifest":
+                assert kw["strict_gate"] and not kw["allow_no_git_repo"]
+                assert kw["expected_spec_version"] == "v1.5"
+                assert kw["repo_root"] == REPO
+            return original(*a, **kw)
+
+        monkeypatch.setattr(hm, name, call)
+
+    assert hasattr(orchestration, "run_managed_w5")
+    assert hasattr(orchestration, "finalize_w5_handoff")
+    for name in ("build_handoff_manifest", "write_handoff_manifest",
+                 "validate_handoff_manifest", "_publish_w5", "_commit_w5"):
+        spy(name)
+    result = orchestration.run_managed_w5(**req)
+    assert events == ["build_handoff_manifest", "write_handoff_manifest",
+                      "validate_handoff_manifest", "_publish_w5", "validate_handoff_manifest", "_commit_w5"]
+    assert result["handoff"] == "VALID_PASS" and result["deployment"] == "NOT_RUN"
+    package = req["managed_root"] / "demo/run01"
+    manifest = _get_json(package / "handoff.json")
+    cred = _get_json(req["credential"])
+    assert manifest == dict(artifact_id="demo", spec_ref="spec §5.1 v1.5",
+                            ptrade_backtest_path="backtest.py", ptrade_backtest_sha256=_raw_sha(package / "backtest.py"),
+                            alignment_report_path="alignment.json", alignment_verdict="PASS",
+                            alignment_basis=_get_json(package / "alignment.json")["alignment_basis"],
+                            source_commit_sha=_repo_head_sha(), producer_commit=_repo_head_sha(),
+                            equiv_report_path="equiv.json", equiv_report_sha256=_raw_sha(package / "equiv.json"),
+                            contract_table_sha256=hashlib.sha256(hm.DEFAULT_CONTRACT_TABLE_PATH.read_bytes()
+                                                                .replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest(),
+                            transform_policy="ptrade-default", source_strategy_sha256=_raw_sha(package / "original.py"),
+                            db_path_used=cred["db_path_used"], db_path_requested=cred["db_path_requested"],
+                            created_at=manifest["created_at"])
+    assert len(manifest) == 17
+    index = _get_json(package / "index.json")
+    receipt = _get_json(package / "complete.json")
+    assert receipt["index_sha256"] == _raw_sha(package / "index.json")
+    assert dt.datetime.fromisoformat(cred["issued_at"]) <= dt.datetime.fromisoformat(
+        manifest["created_at"]) <= dt.datetime.fromisoformat(receipt["completed_at"])
+    assert set(index["files"]) == {"original.py", "backtest.py", "source_import_report.json",
+                                   "alignment.json", "equiv.json", "handoff.json"}
+    for key, value in index["files"].items():
+        assert value == {"size": (package / key).stat().st_size, "sha256": _raw_sha(package / key)}
+    assert index["credential"]["sha256"] == _raw_sha(req["credential"])
+    assert not list(tmp_path.rglob("*.handoff.json"))
+    assert hm.verify_w5_receipt(**req) == receipt
+    (package / "equiv.json").write_bytes(b"{}")
+    with pytest.raises(ValueError):
+        hm.verify_w5_receipt(**req)
+
+
+@pytest.mark.parametrize("verdict", ["FAIL", "UNKNOWN", "DEGRADED", "OTHER"])
+def test_managed_w5_verdict(tmp_path, verdict):
+    req = _offline(tmp_path, verdict)
+    if verdict == "DEGRADED":
+        result = orchestration.run_managed_w5(**req)
+        assert result["handoff"] == "VALID_DEGRADED" and result["warnings"] and result["pending"]
+        assert not list(tmp_path.rglob("complete.json"))
+    else:
+        _blocked(req)
+
+
+@pytest.mark.parametrize("field", hm.REQUIRED_FIELDS)
+@pytest.mark.parametrize("missing", [True, False])
+def test_managed_w5_fields(tmp_path, monkeypatch, field, missing):
+    req = _offline(tmp_path)
+    write = hm.write_handoff_manifest
+
+    def corrupt(path, payload):
+        changed = payload.copy()
+        if missing:
+            del changed[field]
+        else:
+            changed[field] = "swapped"
+        return write(path, changed)
+
+    monkeypatch.setattr(hm, "write_handoff_manifest", corrupt)
+    _blocked(req)
+
+
+@pytest.mark.parametrize("case", [
+    "basis", "batch", "date", "duplicate", "extra", "nan", "diagnostic", "blank", "format",
+    "nozone", "future", "precision", "unit", "missing_day", "logic", "selection", "nav",
+    "summary", "metric", "duplicate_metric", "conflict", "swap", "no_proof", "fallback",
+    "db_identity", "different_db", "commit", "policy", "qmt", "version", "rule", "card",
+    "sir", "hardlink", "cancel", "broad", "target", "alias", "partial", "fsync", "late",
+    "after_publish", "missing_report", "stage_link", "after_validate", "wrong_receipt",
+])
+def test_managed_w5_reject(tmp_path, monkeypatch, case):
+    req = _offline(tmp_path)
+    inp = req["inputs"]
+    ar, eq = inp / "alignment.json", inp / "equiv.json"
+    a, b = _get_json(ar), _get_json(eq)
+    if case == "basis":
+        a["alignment_basis"] = b["alignment_basis"] = "unverified"
+    elif case == "batch":
+        a["run_id"] = "another"
+    elif case == "date":
+        a["residuals"][0]["date"] = "2025-02-29"
+    elif case == "extra":
+        b["unexpected"] = True
+    elif case == "diagnostic":
+        a["diagnostic_only"] = True
+    elif case == "blank":
+        a["artifact_id"] = " "
+    elif case == "format":
+        a["completed_at"] = "2025-02-30T12:00:00Z"
+    elif case == "nozone":
+        b["completed_at"] = "2025-02-10T12:00:00"
+    elif case == "future":
+        b["completed_at"] = "2099-02-10T12:00:00Z"
+    elif case == "precision":
+        a["residuals"][0]["delta"] = "0." + "0" * 50 + "1"
+    elif case == "unit":
+        a["residuals"][0]["unit"] = "percent"
+    elif case == "missing_day":
+        b["daily"] *= 2
+    elif case in ("logic", "selection", "nav"):
+        key, val = {"logic": ("logic_sha256", "b" * 64), "selection": ("selection", []),
+                    "nav": ("nav", "1.00001")}[case]
+        b["daily"][0]["ptrade"][key] = val
+    elif case == "summary":
+        del b["daily"]
+    elif case == "metric":
+        b["metrics"][0]["ptrade"] = "1"
+    elif case == "duplicate_metric":
+        b["metrics"] *= 2
+    elif case == "conflict":
+        b["verdict"] = "DEGRADED"
+    _put_json(ar, a)
+    _put_json(eq, b)
+    if case == "duplicate":
+        ar.write_bytes(b'{"artifact_id":"demo",' + ar.read_bytes()[1:])
+    if case == "nan":
+        eq.write_bytes(eq.read_bytes().replace(b'"1.000"', b'NaN'))
+    if case == "no_proof":
+        (inp / "evidence.json").write_bytes(b"{}")
+    if case in ("card", "sir"):
+        p = inp / ("run_card.json" if case == "card" else "source_import_report.json")
+        obj = _get_json(p)
+        obj.update({"run_id": "other"} if case == "card" else {"source_path": "../original.py"})
+        _put_json(p, obj)
+    updates = {"fallback": dict(db_fallback_reason="ISOLATED_SLICE_DB"),
+               "different_db": dict(db_path_used=str(ar)), "db_identity": dict(db_identity=[0, 0]),
+               "commit": dict(source_commit_sha="0" * 40), "policy": dict(transform_policy="bad"),
+               "qmt": dict(target="qmt"), "rule": dict(approved_rule="")}.get(case, {})
+    _refresh(req, **updates)
+    if case == "swap":
+        eq.write_bytes(eq.read_bytes() + b" ")
+    if case == "version":
+        req["approved_version"] = "v1.0"
+    if case == "hardlink":
+        (tmp_path / "alias").hardlink_to(eq)
+    if case == "cancel":
+        req["cancelled"] = lambda: True
+    if case == "broad":
+        req["policy"] = operator_policy(source_roots=(tmp_path, req["managed_root"]))
+    if case == "target":
+        (req["managed_root"] / "demo/run01").mkdir(parents=True)
+    if case == "alias":
+        (req["managed_root"] / "DEMO").mkdir()
+    if case == "partial":
+        monkeypatch.setattr(hm, "write_handoff_manifest", lambda p, obj: p.write_bytes(b"{"))
+    if case == "fsync":
+        def fail_flush(path):
+            raise OSError("flush")
+        monkeypatch.setattr(hm, "_sync_w5_dir", fail_flush)
+    if case == "late":
+        req["cancelled"] = lambda: (req["managed_root"] / "demo/run01").exists()
+    if case in ("after_publish", "missing_report"):
+        publish = hm._publish_w5
+
+        def replace(stage, final):
+            publish(stage, final)
+            if case == "missing_report":
+                (final / "alignment.json").rename(final / "renamed.json")
+            else:
+                (final / "backtest.py").write_bytes(b"substitute")
+
+        monkeypatch.setattr(hm, "_publish_w5", replace)
+    if case == "stage_link":
+        original = hm.write_handoff_manifest
+
+        def link(path, obj):
+            original(path, obj)
+            (tmp_path / "linked").hardlink_to(path)
+
+        monkeypatch.setattr(hm, "write_handoff_manifest", link)
+    if case == "after_validate":
+        validate = hm.validate_handoff_manifest
+
+        def tamper(path, **kw):
+            result = validate(path, **kw)
+            (path.parent / "alignment.json").write_bytes(b"{}")
+            return result
+
+        monkeypatch.setattr(hm, "validate_handoff_manifest", tamper)
+    if case == "wrong_receipt":
+        monkeypatch.setattr(hm, "_commit_w5", lambda *args: None)
+    _blocked(req)
+
+
+def test_managed_w5_concurrent(tmp_path):
+    req = _offline(tmp_path)
+
+    def run(_):
+        try:
+            return orchestration.run_managed_w5(**req)["handoff"]
+        except (ValueError, OSError):
+            return "blocked"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(run, range(2))) == ["VALID_PASS", "blocked"]
+    assert len(list(tmp_path.rglob("complete.json"))) == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 真实 Junction")
+def test_managed_w5_junction(tmp_path):
+    import _winapi
+    req = _offline(tmp_path)
+    link = tmp_path / "junction"
+    _winapi.CreateJunction(str(req["inputs"]), str(link))
+    req["inputs"] = link
+    _blocked(req)
+
+
+
+def test_managed_w5_legacy_boundaries(tmp_path, monkeypatch):
+    """保留旧版直写、只核自身摘要、默认版本限制的反证。"""
+    env = _make_handoff_env(tmp_path)
+    manifest = env["manifest_path"]
+    kw = dict(expected_source_path=env["backtest_file"], policy=env["policy"],
+              strict_gate=True, repo_root=REPO, allow_no_git_repo=False)
+    payload = env["manifest_payload"].copy()
+    env["equiv_report"].write_bytes(b'{"other_run":true}')
+    payload["equiv_report_sha256"] = _raw_sha(env["equiv_report"])
+    hm.write_handoff_manifest(manifest, payload)
+    assert hm.validate_handoff_manifest(manifest, **kw).status == "VALID_PASS"
+    payload["spec_ref"] = "spec §5.1 v1.5"
+    hm.write_handoff_manifest(manifest, payload)
+    assert "HANDOFF_SPEC_REF_MISMATCH" in hm.validate_handoff_manifest(manifest, **kw).error_codes
+
+    def interrupt(path, *args, **kwargs):
+        path.write_bytes(b"{")
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(Path, "write_text", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        hm.write_handoff_manifest(manifest, payload)
+    assert manifest.read_bytes() == b"{"
+
+
+@pytest.mark.parametrize("name", ["..", ".", "x:y", "CON", "prn.json", "name.", "name ", "a/b", "a\\b"])
+def test_managed_w5_unsafe_name(name):
+    with pytest.raises(ValueError):
+        hm._w5_name(name)
+
+
+@pytest.mark.parametrize("name", ["isjunction", "tag", "attributes"])
+def test_managed_w5_reparse_ancestor(tmp_path, monkeypatch, name):
+    import types
+    req = _offline(tmp_path)
+    ancestor = tmp_path
+    if name == "isjunction":
+        monkeypatch.setattr(os.path, "isjunction", lambda p: p == ancestor, raising=False)
+    else:
+        original = Path.lstat
+
+        def altered(path):
+            st = original(path)
+            if path != ancestor:
+                return st
+            values = {k: getattr(st, k) for k in dir(st) if k.startswith("st_")}
+            values["st_reparse_tag" if name == "tag" else "st_file_attributes"] = 1024
+            return types.SimpleNamespace(**values)
+
+        monkeypatch.setattr(Path, "lstat", altered)
+    with pytest.raises(ValueError):
+        orchestration.run_managed_w5(**req)
+
+
+def test_managed_w5_existing_target_race(tmp_path, monkeypatch):
+    req = _offline(tmp_path)
+    original = hm._publish_w5
+
+    def race(stage, final):
+        final.mkdir()
+        (final / "keep").write_bytes(b"other")
+        original(stage, final)
+
+    monkeypatch.setattr(hm, "_publish_w5", race)
+    _blocked(req)
+    assert (req["managed_root"] / "demo/run01/keep").read_bytes() == b"other"
+
+
+
+@pytest.mark.parametrize("case", ["metric", "residual", "daily", "proof_hash", "reverse", "cancelled_after"])
+def test_managed_w5_bound_evidence(tmp_path, case):
+    """同时换报告和本地摘要也不能越过独立证据与逐项复算。"""
+    req = _offline(tmp_path)
+    inp = req["inputs"]
+    proof, ar, eq = (inp / n for n in ("evidence.json", "alignment.json", "equiv.json"))
+    p, a, b = map(_get_json, (proof, ar, eq))
+    if case == "metric":
+        p["metrics"][0]["ptrade"] = b["metrics"][0]["ptrade"] = "0.20000000000000000000000000000001"
+    elif case == "residual":
+        p["samples"][0]["ptrade"] = "0.20000000000000000000000000000001"
+    elif case == "daily":
+        p["daily"][0]["ptrade"]["nav"] = b["daily"][0]["ptrade"]["nav"] = "1.001"
+    elif case == "proof_hash":
+        p["basis"]["fees"] = "changed"
+    elif case == "reverse":
+        a["completed_at"] = "2025-02-01T12:00:00+08:00"
+    else:
+        req["cancelled"] = lambda: bool(list(req["managed_root"].rglob("complete.json")))
+        result = orchestration.run_managed_w5(**req)
+        assert result["cancelled_after_commit"] and result["handoff"] == "VALID_PASS"
+        assert hm.verify_w5_receipt(**req)
+        return
+    _put_json(proof, p)
+    a["evidence_sha256"] = b["evidence_sha256"] = _raw_sha(proof)
+    _put_json(ar, a)
+    _put_json(eq, b)
+    _refresh(req)
+    _blocked(req)
+
+
+@pytest.mark.parametrize("part", ["index.json", "complete.json", "handoff.json", "original.py"])
+def test_managed_w5_committed_tamper(tmp_path, part):
+    req = _offline(tmp_path)
+    orchestration.run_managed_w5(**req)
+    package = req["managed_root"] / "demo/run01"
+    (package / part).write_bytes(b"{}")
+    with pytest.raises(ValueError):
+        hm.verify_w5_receipt(**req)
+
+@pytest.mark.parametrize("cut", ["build_handoff_manifest", "write_handoff_manifest",
+                                 "validate_handoff_manifest", "_publish_w5", "final_read", "_commit_w5"])
+def test_managed_w5_interrupted_step(tmp_path, monkeypatch, cut):
+    req = _offline(tmp_path)
+    name = "validate_handoff_manifest" if cut == "final_read" else cut
+    real = getattr(hm, name)
+
+    def interrupt(*args, **kwargs):
+        if cut == "final_read" and args[0].parent.name != "run01":
+            return real(*args, **kwargs)
+        raise OSError("interrupted " + cut)
+
+    monkeypatch.setattr(hm, name, interrupt)
+    _blocked(req)

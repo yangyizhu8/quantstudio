@@ -649,6 +649,24 @@ def orchestrate_source(
     return run_card
 
 
+# [SDD-SYNC: v1.5 SPEC-W5-HANDOFF-001] 只接受显式提交的离线 dual 导入凭据。
+def finalize_w5_handoff(*, inputs: Path, credential: Path, credential_sha256: str,
+                        managed_root: Path, policy, approved_version: str, cancelled) -> dict[str, Any]:
+    """调用方从可信登记取得凭据摘要，转换与两份报告均完成后方可调用。"""
+    from quantstudio.ptrade_deploy.handoff_manifest import publish_managed_w5
+
+    return publish_managed_w5(
+        inputs=inputs, credential=credential, credential_sha256=credential_sha256,
+        managed_root=managed_root, policy=policy, approved_version=approved_version,
+        cancelled=cancelled,
+    )
+
+
+def run_managed_w5(**completed_import) -> dict[str, Any]:
+    """显式受管编排，缺件或校验失败直接阻断，降级由调用方单独呈裁。"""
+    return finalize_w5_handoff(**completed_import)
+
+
 def _assemble_source_report(
     source_path: Path, strategy_id: str, created_at: str,
     result, status: str,
