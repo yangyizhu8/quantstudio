@@ -63,7 +63,30 @@ def bucket_orders(orders):
     return b
 
 
+# [SDD-SYNC: v1.4 SPEC-W5-GAP-M1-01]
+def w5_report(path: Path):
+    """独立离线入口 --w5 样本.json，输出诊断 JSON，不触发 S1 路由或引擎。"""
+    import hashlib
+    import sys
+    from decimal import Decimal
+
+    if __package__ in (None, ""):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from quantstudio.strategy_compiler.validators.compare_roundtrip import diagnose_w5
+
+    raw = path.read_bytes()
+    case = json.loads(raw.decode("utf-8-sig"), parse_float=Decimal)
+    result = diagnose_w5(case)
+    result["input_sha256"] = hashlib.sha256(raw).hexdigest()
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
 def main():
+    import sys
+    if sys.argv[1:2] == ["--w5"]:
+        parser = argparse.ArgumentParser(description="W5 离线诊断，仅供分析")
+        parser.add_argument("--w5", required=True, type=Path)
+        return w5_report(parser.parse_args().w5)
     ap = argparse.ArgumentParser(description="S1 双端对齐差异报告生成器")
     ap.add_argument("--local", required=True, help="本地产物目录")
     ap.add_argument("--platform", required=True, help="S2 平台 JSON")
