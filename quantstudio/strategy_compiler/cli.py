@@ -171,13 +171,47 @@ def cmd_import(args: argparse.Namespace) -> int:
     return 0 if run_card["status"] == "PASS" else 1
 
 
+def _ack_answer(prompt):
+    try:
+        return input(prompt) == "YES"
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
 def cmd_deploy(args: argparse.Namespace) -> int:
     """`deploy <deploy.yaml>` — PTrade 回测策略 → 模拟盘/实盘部署转换（qs-deploy M4 薄壳）。
 
     薄壳职责仅参数收集与结果展示；转换全部在 quantstudio.ptrade_deploy 内核
     （run_deploy 绝不抛异常，失败结构化返回——exit 1；本层仅对用户输入错 exit 2）。
     """
-    config_path = Path(args.config)
+    import json
+    from quantstudio.ptrade_deploy import managed_consumer as managed
+    task = getattr(args, "managed_task", None)
+    ack = getattr(args, "ack_degraded", False)
+    confirm = getattr(args, "confirm_managed", False)
+    if task is None and (ack or confirm) or task is not None and args.config != "@registered":
+        return 2
+    if task is not None:
+        v = managed.inspect_task(task, "cli")
+        if isinstance(v, dict):
+            print(json.dumps(v, ensure_ascii=False), file=sys.stderr, flush=True)
+            if v["code"] == managed.BLOCKED and ack and sys.stdin.isatty():
+                if _ack_answer("仅知悉本次差异，禁止部署。输入 YES 确认："):
+                    event = v["detail"]["event_id"]
+                    while True:
+                        v = managed.inspect_task(task, "cli", event)
+                        print(json.dumps(v, ensure_ascii=False), file=sys.stderr, flush=True)
+                        if v["detail"].get("ack_state") != "recorded":
+                            break
+                        if not _ack_answer("已知悉。回车结束，输入 YES 复核原记录："):
+                            break
+            return v["exit_code"]
+        if not confirm:
+            print("请显式确认覆盖、归档且不自动回滚", file=sys.stderr)
+            return 2
+        config_path = v.config
+    else:
+        config_path = Path(args.config)
     if not config_path.exists():
         print(f"ERROR: deploy.yaml not found: {config_path}", file=sys.stderr)
         return 2
@@ -187,7 +221,11 @@ def cmd_deploy(args: argparse.Namespace) -> int:
 
     from quantstudio.ptrade_deploy import run_deploy
     from quantstudio.ptrade_deploy.runner import default_policy
-    d = run_deploy(str(config_path), policy=default_policy()).to_dict()
+    options = managed.deploy_options(v) if task is not None else {"policy": default_policy()}
+    d = run_deploy(str(config_path), **options).to_dict()
+    if d.get("params", {}).get("code") in (managed.INVALID, managed.BLOCKED):
+        print(json.dumps(d["params"], ensure_ascii=False), file=sys.stderr)
+        return d["params"]["exit_code"]
 
     for stage, payload in d["stages"].items():
         status = payload.get("status") if isinstance(payload, dict) else payload
@@ -253,6 +291,10 @@ def build_parser() -> argparse.ArgumentParser:
         "deploy",
         help="PTrade 回测策略 → 模拟盘/实盘部署转换（qs-deploy；deploy.yaml 驱动 P0-P6 内核）")
     p_dep.add_argument("config", help="Path to deploy.yaml (qs-deploy 部署配置)")
+    p_dep.add_argument("--managed-task")
+    group = p_dep.add_mutually_exclusive_group()
+    group.add_argument("--confirm-managed", action="store_true")
+    group.add_argument("--ack-degraded", action="store_true")
     p_dep.set_defaults(func=cmd_deploy)
     return parser
 

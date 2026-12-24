@@ -493,7 +493,7 @@ def _history(mode, explicit, commit, blob, domain):
 
 def _reachable(tree, starts):
     """只遍历实际调用及连接的回调，忽略死分支与返回后的语句。"""
-    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     aliases = {a.asname or a.name: a.name for n in tree.body
                if isinstance(n, ast.ImportFrom) for a in n.names}
     queue, done, calls = list(starts), set(), set()
@@ -660,6 +660,92 @@ def _w3_check(reader, domain):
 
 
 
+_W2_FRONTEND = r"""
+const ts = require('typescript'), vue = require('@vue/compiler-sfc')
+const [client, page, follow] = JSON.parse(require('fs').readFileSync(0,'utf8'))
+const {descriptor,errors}=vue.parse(page)
+if(errors.length) throw Error('Vue')
+function parse(s) {
+  const f=ts.createSourceFile('w2.ts',s,ts.ScriptTarget.Latest,true)
+  if(f.parseDiagnostics.length) throw Error('TS')
+  return f
+}
+function has(n,fn) {
+  if (ts.isIfStatement(n)&&n.expression.kind===ts.SyntaxKind.FalseKeyword) return false
+  return !!fn(n)||!!ts.forEachChild(n,c=>has(c,fn))
+}
+const script=parse(descriptor.scriptSetup.content)
+const fun=(s,name)=>s.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name).body
+const manage=fun(script,'manage')
+const call=(n,k)=>ts.isCallExpression(n)&&n.expression.getText()===k
+const compiled=vue.compileTemplate({source:descriptor.template.content,id:'w2',filename:'deploy.vue'})
+if (compiled.errors.length) throw Error('template')
+const view=parse(compiled.code)
+const diagnostic=fun(parse(follow),'deriveDiagnostic')
+console.log(JSON.stringify({
+  request:has(parse(client),n=>ts.isPropertyAssignment(n)&&n.name.getText()==='managedPtrade'
+    &&has(n.initializer,x=>call(x,'danger')&&x.arguments[0]?.text==='/api/deploys/ptrade')),
+  manage:has(manage,n=>call(n,'api.managedPtrade'))&&has(manage,n=>call(n,'deriveDiagnostic')),
+  confirm:has(fun(script,'confirmRun'),n=>call(n,'manage')&&n.arguments[0]?.text==='deploy')
+    &&['ackOverwrite.value','ackArchive.value','ackNoRollback.value'].every(k=>has(manage,n=>n.getText()===k)),
+  display:['inspect','ack_degraded'].every(k=>has(view,n=>ts.isCallExpression(n)&&n.expression.getText().endsWith('.manage')&&n.arguments[0]?.text===k))
+    &&has(view,n=>n.getText().endsWith('diagnostic.ack')),
+  diagnostic:has(diagnostic,n=>n.getText()==='e?.detail?.error?.detail')
+    &&has(diagnostic,n=>n.text==='HANDOFF_DEGRADED_BLOCKED')&&has(diagnostic,n=>n.text==='NOT_RUN')
+}))
+"""
+
+
+def _managed_checks(reader, inv):
+    """受管子契约独立计数。静态检查不代替行为和实机。"""
+    domain = next(d for d in inv["domains"] if d["domain_id"] == "w2_ptrade_deploy")
+    reg = domain["managed_contract"]
+    checks = {"registration": reg == {
+        "spec_id": "SPEC-W2-CONSUME-001",
+        "cli": ["@registered", "--managed-task", "--confirm-managed", "--ack-degraded"],
+        "web": ["inspect", "ack_degraded", "deploy"],
+        "confirm": ["overwrite", "archive", "no_auto_rollback"],
+        "blocked": ["HANDOFF_DEGRADED_BLOCKED", 409, 3, "NOT_RUN"],
+        "ack_state": ["absent", "recorded", "write_failed"],
+        "view": "webapp/src/pages/deployFollow.ts#deriveDiagnostic",
+        "tests": ["tests/test_m3_w2_consumer.py", "tests/test_m3_w2_real_e2e.py"]}}
+    for name, path, entry, calls, fragments in (
+        ("cli", "strategy_compiler/cli", "cmd_deploy", ["inspect_task", "isatty", "run_deploy"],
+         ["'@registered'", "return v['exit_code']", "v['detail']['event_id']"]),
+        ("gui", "gui/tabs/deploy_tab", "_setup_ui", ["inspect_task", "_require_l2", "_start", "_confirm"],
+         ["self.ack_btn.setEnabled(False)", "QMessageBox.StandardButton.No", "self.managed_result = result"]),
+        ("worker", "gui/tabs/deploy_tab", "run", ["run_deploy_kernel", "deploy_options"], []),
+        ("api", "web/api/ptrade_deploy", "create", ["inspect_task", "http_status", "create"],
+         ["'ack_degraded'", "body['confirm_managed'] is not True", "value is True", "extra=result['detail']"]),
+        ("parent", "web/services/ptrade_deploy_svc", "create", ["recheck", "guard_history", "spawn"],
+         ["'--snapshot-sha'", "'--managed-task'"]),
+        ("child", "web/jobs/ptrade_deploy_child", "main", ["verify", "recheck", "_run_deploy"],
+         ["job['job_id'] != args.job_id", "verified.config"]),
+        ("runner", "ptrade_deploy/runner", "run_deploy", ["guard_history", "inspect_task", "recheck", "deliver"],
+         ["require_handoff_manifest = True", "if verified:", "else:\n            _cfg_hm_raw"]),
+        ("consumer", "ptrade_deploy/managed_consumer", "inspect_task", ["verify", "_audit", "_commit", "validate_handoff_manifest"],
+         ["'write_failed'", "'recorded'", "'absent'", "strict_gate=True", "expected_spec_version='v1.5'"]),
+    ):
+        tree = ast.parse(reader.read_text("quantstudio/" + path + ".py"))
+        code = ast.unparse(tree)
+        reachable, _ = _reachable(tree, [entry])
+        checks[name] = set(calls) <= reachable and all(x in code for x in fragments)
+        if name == "cli":
+            checks["flags"] = all(repr(k) in code for k in reg["cli"]) and "add_mutually_exclusive_group" in code
+        if name == "consumer":
+            checks["readonly"] = not ({"verify_w5_receipt", "_managed_w5", "_freeze_w5", "publish_managed_w5"} & reachable)
+    tree = ast.parse(reader.read_text("quantstudio/core/job_contract.py"))
+    codes = ast.literal_eval(_extract_assign_node(tree, "ERROR_MAP"))
+    checks["errors"] = (codes["HANDOFF_DEGRADED_BLOCKED"] == (409, 3, "降级仅可知悉")
+                        and codes["ARTIFACT_INTEGRITY_FAILED"][:2] == (409, 9))
+    result = subprocess.run(["node", "-e", _W2_FRONTEND], cwd=reader.repo / "webapp", timeout=20,
+        input=json.dumps([reader.read_text("webapp/src/" + p)
+                          for p in ("api/client.ts", "pages/DeployPage.vue", "pages/deployFollow.ts")]),
+        text=True, encoding="utf8", capture_output=True, check=True)
+    checks.update(json.loads(result.stdout))
+    return checks
+
+
 def run_check(
     repo: Path,
     inventory_path: Path,
@@ -788,9 +874,26 @@ def run_check(
     expected = 144 if historical else 147
     if total_discovered != expected:
         w3_errors.append(f"inventory size: expected {expected}, got {total_discovered}")
+    # C2 的 HEAD 视图只含合流时的 147 个入口，严禁让工作树或外置登记借此跳过受管核验。
+    c2_head = (source_mode == "head" and not explicit_inventory
+               and commit == "f9deba3caff36bf80b6c08db21e4bd0dec582d65"
+               and blob == "25335c80a159d39e02813b0a2f187605d163ee34"
+               and not reader.exists_file("quantstudio/ptrade_deploy/managed_consumer.py"))
+    managed_checks = {}
+    if not historical and not c2_head:
+        try:
+            managed_checks = _managed_checks(reader, inv)
+        except (OSError, ValueError, SyntaxError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+            managed_checks = {"managed_source_or_parser": False}
+    missing = [key for key, ok in managed_checks.items() if not ok]
     all_errors = diff_errors + registry_errors + gate_errors + hygiene_errors + w3_errors
+    all_errors.extend("W2 managed: " + key for key in missing)
     return {
         "source_mode": source_mode,
+        "managed_status": ("not_in_head_baseline" if historical or c2_head else
+                           "failed" if missing else "static_passed"),
+        "managed_coverage": {"total": len(managed_checks), "missing": missing,
+                             "covered": len(managed_checks) - len(missing)},
         "commit": commit,
         "w3_readonly_check_status": ("not_in_head_baseline" if historical else
                                      "failed" if w3_errors else "static_passed"),

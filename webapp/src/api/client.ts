@@ -1,6 +1,12 @@
 /** 本机 API 客户端：token 来自 localStorage（或截图注入的 __QS_TOKEN__）。 */
 const TOKEN_KEY = 'qs_token'
 
+export type ManagedRequest =
+  | { managed_task: string; action: 'inspect' }
+  | { managed_task: string; action: 'ack_degraded'; event_id: string }
+  | { managed_task: string; action: 'deploy'; confirm_managed: true
+      ack: { overwrite: true; archive: true; no_auto_rollback: true } }
+
 export class ApiError extends Error {
   code: string
   status: number
@@ -321,6 +327,9 @@ export const api = {
       '/api/deploys/qmt', { method: 'POST', body: JSON.stringify(params) }),
   ptradeDeployProducts: () => request<{ products: PtradeDeployProduct[] }>(
     '/api/deploys/ptrade/products'),
+  managedPtrade: (params: ManagedRequest) =>
+    danger<{ status: 'VALID_PASS' } | { job_id: string }>(
+      '/api/deploys/ptrade', { method: 'POST', body: JSON.stringify(params) }),
   createPtradeDeploy: (params: { product_path: string; profile: string
     keep_versions: number | null; ack: { overwrite: boolean; archive: boolean
       no_auto_rollback: boolean } }) => danger<{ job_id: string; kind: string; state: string }>(

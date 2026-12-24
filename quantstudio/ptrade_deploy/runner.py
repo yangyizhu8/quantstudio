@@ -219,6 +219,7 @@ def run_deploy(
     compat: bool = False,
     handoff_manifest: Optional[str] = None,
     require_handoff_manifest: bool = False,
+    managed_task: Optional[str] = None,
 ) -> DeployReport:
     """执行 P0→P6 七段流水线（OI-16 M3 第三刀断奶版：``policy`` 为必填 PathPolicy）。
 
@@ -248,10 +249,34 @@ def run_deploy(
     if compat:
         notes.append("compat=true（迁移期文档性别名：不放宽任何安全闸；五项禁放宽项全部生效）")
     cfg_path = Path(config_path)
+    from . import managed_consumer as managed
+    verified = None
+
+    def rejected(error=None):
+        err = error or managed.failure()
+        return DeployReport(notes=[err["code"]], params=dict(params, **err))
+
+    if managed_task is not None:
+        # [SDD-SYNC: v1.6 SPEC-W2-CONSUME-001] 受管件不经过历史发现流程。
+        verified = managed.inspect_task(managed_task, "cli")
+        if isinstance(verified, dict):
+            return rejected(verified)
+        if (compat or handoff_manifest is not None or cfg_path != verified.config
+                or not strict or policy.allow_symlinks or policy.source_roots != verified.policy().source_roots
+                or policy.output_roots != verified.policy().output_roots):
+            return rejected()
+        require_handoff_manifest = True
+        params["require_handoff_manifest"] = require_handoff_manifest
 
     # ---------- 预载（I/O，非流水线段） ----------
     try:
-        raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        if verified:
+            cfg_bytes = managed._read_w5(cfg_path)[1]
+            if managed._digest(cfg_bytes) != verified.task["config_sha256"]:
+                return rejected()
+            raw = yaml.safe_load(cfg_bytes.decode())
+        else:
+            raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     except Exception as exc:
         stages["P2_config"] = StageResult(
             "P2_config", "FAIL", reason=f"deploy.yaml 加载失败: {exc}")
@@ -268,8 +293,18 @@ def run_deploy(
 
     source_path = _resolve_source(raw, cfg_path)
     try:
-        source_text = source_path.read_text(encoding="utf-8")
+        if verified:
+            identity, data = managed._read_w5(source_path)
+            if ("handoff_manifest" in raw or source_path != verified.source
+                    or identity != verified.identities[source_path]
+                    or managed._digest(data) != verified.task["source_sha256"]):
+                return rejected()
+        else:
+            data = managed.guard_history(source_path, policy)
+        source_text = data.decode() if data is not None else source_path.read_text(encoding="utf-8")
     except Exception as exc:
+        if managed.mounted():
+            return rejected()
         stages["P2_config"] = StageResult(
             "P2_config", "FAIL", reason=f"源策略读取失败: {source_path} ({exc})")
         _mark_skipped(stages, "P2_config")
@@ -301,55 +336,59 @@ def run_deploy(
                 details={"import_freshness": _fresh})
             return _stop("P0_preflight", stages["P0_preflight"].reason)
         # M2-S1 / RFP-M2-002：W5 -> W2 17 字段交接 manifest 校验
-        _cfg_hm_raw = raw.get("handoff_manifest", "")
-        _cfg_hm = _cfg_hm_raw.strip() if isinstance(_cfg_hm_raw, str) else ""
-        _hm_path, _hm_source = handoff_mod.resolve_manifest_path(
-            cfg_path, _cfg_hm, handoff_manifest, source_path
-        )
-        if _hm_path is None:
-            if require_handoff_manifest:
-                stages["P0_preflight"] = StageResult(
-                    "P0_preflight",
-                    "FAIL",
-                    reason="[HANDOFF_MISSING] 强制交接契约模式缺少 handoff_manifest",
-                    details={"handoff_manifest_status": "FAIL", "handoff_manifest_source": "absent"},
-                )
-                params["handoff_manifest_status"] = "FAIL"
-                return _stop("P0_preflight", stages["P0_preflight"].reason)
-            _hm_status = "ABSENT_COMPAT"
-            _hm_details: Dict[str, object] = {"discovery": "absent"}
-            notes.append(
-                "P0 handoff_manifest 缺席（ABSENT_COMPAT 兼容放行；生产接线须提供 17 字段交接 manifest）"
-            )
+        if verified:
+            _hm_status = verified.detail["status"]
+            _hm_details = dict(verified.detail, discovery="registered")
         else:
-            _hm_res = handoff_mod.validate_handoff_manifest(
-                _hm_path,
-                expected_source_path=source_path,
-                policy=policy,
-                strict_gate=strict,
-                repo_root=_REPO_ROOT,
+            _cfg_hm_raw = raw.get("handoff_manifest", "")
+            _cfg_hm = _cfg_hm_raw.strip() if isinstance(_cfg_hm_raw, str) else ""
+            _hm_path, _hm_source = handoff_mod.resolve_manifest_path(
+                cfg_path, _cfg_hm, handoff_manifest, source_path
             )
-            if not _hm_res.passed:
-                stages["P0_preflight"] = StageResult(
-                    "P0_preflight",
-                    "FAIL",
-                    reason="；".join(_hm_res.errors),
-                    details={
-                        "handoff_manifest_status": "FAIL",
-                        "handoff_manifest_source": _hm_source,
-                        "handoff_manifest": {
-                            "manifest_path": _hm_res.manifest_path,
-                            "error_codes": _hm_res.error_codes,
-                            "errors": _hm_res.errors,
-                        },
-                    },
+            if _hm_path is None:
+                if require_handoff_manifest:
+                    stages["P0_preflight"] = StageResult(
+                        "P0_preflight",
+                        "FAIL",
+                        reason="[HANDOFF_MISSING] 强制交接契约模式缺少 handoff_manifest",
+                        details={"handoff_manifest_status": "FAIL", "handoff_manifest_source": "absent"},
+                    )
+                    params["handoff_manifest_status"] = "FAIL"
+                    return _stop("P0_preflight", stages["P0_preflight"].reason)
+                _hm_status = "ABSENT_COMPAT"
+                _hm_details: Dict[str, object] = {"discovery": "absent"}
+                notes.append(
+                    "P0 handoff_manifest 缺席（ABSENT_COMPAT 兼容放行；生产接线须提供 17 字段交接 manifest）"
                 )
-                params["handoff_manifest_status"] = "FAIL"
-                return _stop("P0_preflight", stages["P0_preflight"].reason)
-            _hm_status = _hm_res.status
-            _hm_details = dict(_hm_res.details)
-            _hm_details["discovery"] = _hm_source
-            notes.extend(f"P0 handoff_manifest 警告: {w}" for w in _hm_res.warnings)
+            else:
+                _hm_res = handoff_mod.validate_handoff_manifest(
+                    _hm_path,
+                    expected_source_path=source_path,
+                    policy=policy,
+                    strict_gate=strict,
+                    repo_root=_REPO_ROOT,
+                )
+                if not _hm_res.passed:
+                    stages["P0_preflight"] = StageResult(
+                        "P0_preflight",
+                        "FAIL",
+                        reason="；".join(_hm_res.errors),
+                        details={
+                            "handoff_manifest_status": "FAIL",
+                            "handoff_manifest_source": _hm_source,
+                            "handoff_manifest": {
+                                "manifest_path": _hm_res.manifest_path,
+                                "error_codes": _hm_res.error_codes,
+                                "errors": _hm_res.errors,
+                            },
+                        },
+                    )
+                    params["handoff_manifest_status"] = "FAIL"
+                    return _stop("P0_preflight", stages["P0_preflight"].reason)
+                _hm_status = _hm_res.status
+                _hm_details = dict(_hm_res.details)
+                _hm_details["discovery"] = _hm_source
+                notes.extend(f"P0 handoff_manifest 警告: {w}" for w in _hm_res.warnings)
         params["handoff_manifest_status"] = _hm_status
         pre = preflight_mod.run_preflight(source_text, contract)
         stages["P0_preflight"] = StageResult(
@@ -470,7 +509,22 @@ def run_deploy(
 
     # ---------- P6 交付 ----------
     try:
-        dv = deliver_mod.deliver(tr.product_text, tr.edits, ev, gr, cfg, profile)
+        if verified:
+            publishing = False
+            try:
+                with verified.delivery_lock():
+                    verified.recheck()
+                    check = managed.job_check.get()
+                    if check is not None:
+                        check()
+                    publishing = True
+                    dv = deliver_mod.deliver(tr.product_text, tr.edits, ev, gr, cfg, profile)
+            except Exception:
+                if publishing:
+                    params.update(deployment="unconfirmed", manual_check="required")
+                return rejected()
+        else:
+            dv = deliver_mod.deliver(tr.product_text, tr.edits, ev, gr, cfg, profile)
         stages["P6_deliver"] = StageResult(
             "P6_deliver", "PASS",
             details={"out_dir": dv.out_dir,

@@ -62,6 +62,7 @@ ERROR_MAP: dict[str, tuple[int, int, str]] = {
     "PATH_ARBITRARY_TARGET": (403, 3, "任意目标拒绝"),
     "IMPORT_STALE": (409, 3, "导入产物不新鲜"),
     "IMPORT_JOURNAL_PRESENT": (409, 7, "存在导入 journal"),
+    "HANDOFF_DEGRADED_BLOCKED": (409, 3, "降级仅可知悉"),
     "ARTIFACT_INTEGRITY_FAILED": (409, 9, "产物完整性失败"),
     "ROLLBACK_FAILED": (500, 10, "回退失败"),
     "TIMEOUT": (408, 8, "超时"),

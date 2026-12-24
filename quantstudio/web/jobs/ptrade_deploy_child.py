@@ -44,20 +44,47 @@ def main(argv=None) -> int:
     p.add_argument("--attempt", type=int, default=0)
     p.add_argument("--compat", action="store_true",
                    help="迁移期文档性别名：仅登记 params.compat=true，不放宽任何安全闸")
+    p.add_argument("--managed-task")
+    p.add_argument("--snapshot-sha")
     args = p.parse_args(argv)
     job_dir = Path(args.job_dir).resolve()
     manifest_path = Path(args.manifest).resolve()
     product = Path(args.product).resolve()
     # P3-3：内核按 safe_dir_name 规范化目录名；子进程必须用**同一套**规则，
     # 否则备份/复核会指向一个内核从未写过的目录（原始名可能超长或含非法字符）。
-    out_dir = DEMO_ROOT / safe_dir_name(args.name, fallback="strategy")
+    from quantstudio.ptrade_deploy import managed_consumer as managed
+    from quantstudio.ptrade_deploy.runner import default_policy
+    import os
+    verified = None
+    output_root = DEMO_ROOT
+    try:
+        if args.managed_task is not None:
+            verified = managed.verify(args.managed_task)
+            job = json.loads((job_dir / "job.json").read_bytes())
+            if (args.compat or verified.source != product or verified.config is None
+                    or args.snapshot_sha != os.environ["QS_W2_SNAPSHOT_SHA256"]
+                    or job["job_id"] != args.job_id or job_dir.name != args.job_id
+                    or manifest_path != job_dir / "manifest.json"
+                    or job["params"]["snapshot_sha"] != args.snapshot_sha
+                    or job["params"]["managed_task"] != args.managed_task
+                    or job["source"]["sha256"] != verified.task["source_sha256"]
+                    or job["intent"] != "none" or job["state"] != "running"
+                    or (args.name, args.profile, args.keep_versions) !=
+                    (verified.task["approved_target"], verified.task["profile"], verified.task["keep_versions"])):
+                return 9
+            output_root = verified.root / "delivery"
+        elif managed.mounted():
+            managed.guard_history(product, default_policy())
+    except Exception:
+        return 9
+    out_dir = output_root / safe_dir_name(args.name, fallback="strategy")
     started = time.strftime("%Y-%m-%dT%H:%M:%S")
     doc = make_job_manifest(job_id=args.job_id, kind="ptrade_deploy", state="running",
                             created_at=started,
                             params={"product_path": str(product), "name": args.name,
                                     "profile": args.profile,
                                     "keep_versions": args.keep_versions,
-                                    "output_root": str(DEMO_ROOT)},
+                                    "output_root": str(output_root)},
                             source={"path": str(product), "sha256": _sha(product)})
     doc["attempt"] = args.attempt
     store = ManifestStore(manifest_path)
@@ -71,17 +98,33 @@ def main(argv=None) -> int:
             for f in sorted(p for p in out_dir.iterdir() if p.is_file()):
                 shutil.copy2(f, backup / f.name)
                 pre.append({"name": f.name, "sha256": _sha(f)})
-        config_path = job_dir / "deploy.yaml"
-        config_path.write_text(
-            build_quick_config(args.name, str(product), profile=args.profile,
-                               output_root=str(DEMO_ROOT), dir_name=args.name,
-                               keep_versions=args.keep_versions),
-            encoding="utf-8")
-        # M3 第一刀：CLI / PyQt / Web 三端壳层统一显式传入 default_policy() 走严格输入闸门。
-        # compat 只登记审计字段，继续经过相同闸门。
-        from quantstudio.ptrade_deploy.runner import default_policy
-        report = _run_deploy(str(config_path), compat=bool(args.compat),
-                             policy=default_policy())
+        if verified:
+            verified.recheck()
+            def check_job():
+                disk = json.loads((job_dir / "job.json").read_bytes())
+                if (disk["job_id"] != args.job_id or disk["intent"] != "none"
+                        or disk["state"] != "running" or disk["attempt"] != args.attempt
+                        or disk["params"]["snapshot_sha"] != args.snapshot_sha
+                        or disk["params"]["managed_task"] != args.managed_task):
+                    raise ValueError("部署作业已变更")
+
+            binding = managed.job_check.set(check_job)
+            try:
+                report = _run_deploy(str(verified.config), **managed.deploy_options(verified))
+            finally:
+                managed.job_check.reset(binding)
+        else:
+            config_path = job_dir / "deploy.yaml"
+            config_path.write_text(
+                build_quick_config(args.name, str(product), profile=args.profile,
+                                   output_root=str(output_root), dir_name=args.name,
+                                   keep_versions=args.keep_versions),
+                encoding="utf-8")
+            # M3 第一刀：CLI / PyQt / Web 三端壳层统一显式传入 default_policy() 走严格输入闸门。
+            # compat 只登记审计字段，继续经过相同闸门。
+            from quantstudio.ptrade_deploy.runner import default_policy
+            report = _run_deploy(str(config_path), compat=bool(args.compat),
+                                 policy=default_policy())
         report_path = job_dir / "deploy-report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2),
                                encoding="utf-8")
@@ -154,7 +197,7 @@ def main(argv=None) -> int:
                         "error": {"code": "DEPLOY_FAILED",
                                   "message": json.dumps(report.get("stages", {}), ensure_ascii=False)}})
         doc["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        final = store.finalize_job(doc, base=job_dir, roots=(DEMO_ROOT, job_dir),
+        final = store.finalize_job(doc, base=job_dir, roots=(output_root, job_dir),
                                         enforce=True,
                                         job_path=manifest_path.parent / "job.json")
         return 0 if final.get("state") == "done" else 3

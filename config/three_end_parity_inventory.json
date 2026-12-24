@@ -129,11 +129,22 @@
     },
     {
       "domain_id": "w2_ptrade_deploy",
+      "managed_contract": {
+        "spec_id": "SPEC-W2-CONSUME-001",
+        "cli": ["@registered", "--managed-task", "--confirm-managed", "--ack-degraded"],
+        "web": ["inspect", "ack_degraded", "deploy"],
+        "confirm": ["overwrite", "archive", "no_auto_rollback"],
+        "blocked": ["HANDOFF_DEGRADED_BLOCKED", 409, 3, "NOT_RUN"],
+        "ack_state": ["absent", "recorded", "write_failed"],
+        "view": "webapp/src/pages/deployFollow.ts#deriveDiagnostic",
+        "tests": ["tests/test_m3_w2_consumer.py", "tests/test_m3_w2_real_e2e.py"]
+      },
       "title": "W2 PTrade 模拟盘/实盘部署、交接安全门与人工检查解除",
       "tier": "A",
       "kernel_anchors": [
         "quantstudio/ptrade_deploy/runner.py",
         "quantstudio/ptrade_deploy/handoff_manifest.py",
+        "quantstudio/ptrade_deploy/managed_consumer.py",
         "quantstudio/ptrade_deploy/manual_resolve.py"
       ],
       "cli_scripts": [
@@ -630,6 +641,7 @@
       "FAILED"
     ],
     "core.job_contract.ERROR_MAP_KEYS": [
+      "HANDOFF_DEGRADED_BLOCKED",
       "ARTIFACT_INTEGRITY_FAILED",
       "CONFLICT",
       "DAEMON_RUNNING",

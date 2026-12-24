@@ -200,12 +200,25 @@ class PTradeDeployManager:
         return out
 
     def create(self, *, product_path: str, profile: str = "daily_eod_1450",
-               keep_versions: int | None = None) -> dict:
+               keep_versions: int | None = None, verified=None) -> dict:
         from quantstudio.ptrade_deploy.config import PROFILES
         from quantstudio.ptrade_deploy.deliver import safe_dir_name
         if self.production_readonly:
             raise PTradeDeployError("FORBIDDEN", "生产只读模式禁止创建 PTrade 部署任务", status=403)
-        policy = web_policy(source_roots=(PTRADE_EXPORT,), output_roots=(DEMO_ROOT,))
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        policy = (verified.policy() if verified else
+                  web_policy(source_roots=(PTRADE_EXPORT,), output_roots=(DEMO_ROOT,)))
+        output_root = verified.root / "delivery" if verified else DEMO_ROOT
+        try:
+            if verified:
+                verified.recheck()
+                if (str(verified.source), verified.task["profile"], verified.task["keep_versions"]) != (
+                        product_path, profile, keep_versions):
+                    raise ValueError
+            else:
+                managed.guard_history(product_path, policy)
+        except Exception:
+            raise PTradeDeployError(managed.INVALID, "登记来源异常", status=http_status(managed.INVALID))
         try:
             product = policy.ensure_source(product_path, suffix=".py")
         except PathPolicyError as exc:
@@ -237,7 +250,11 @@ class PTradeDeployManager:
         # P3-3：目标目录必须与内核使用**同一套**规范化规则（safe_dir_name），
         # 否则子进程备份/复核会指向一个内核从未写过的目录。
         name_safe = safe_dir_name(name, fallback="strategy")
-        target_dir = DEMO_ROOT / name_safe
+        if verified:
+            name = name_safe = verified.task["approved_target"]
+            if safe_dir_name(name, fallback="strategy") != name:
+                raise PTradeDeployError(managed.INVALID, "目标非法", status=http_status(managed.INVALID))
+        target_dir = output_root / name_safe
         try:
             target_key = str(target_dir.resolve())
         except OSError:
@@ -252,6 +269,8 @@ class PTradeDeployManager:
                     raise PTradeDeployError("CONFLICT", "目标目录存在未终态部署任务", status=409)
                 if job.get("params", {}).get("source_sha256") == digest:
                     raise PTradeDeployError("CONFLICT", "相同产物存在未终态部署任务", status=409)
+            if verified:
+                verified.recheck()
             job_id = uuid.uuid4().hex[:16]
             job_dir = self._job_dir(job_id)
             job_dir.mkdir(parents=True, exist_ok=False)
@@ -260,6 +279,9 @@ class PTradeDeployManager:
                    "--job-id", job_id, "--product", str(product), "--name", name,
                    "--profile", profile, "--job-dir", str(job_dir),
                    "--manifest", str(manifest)]
+            if verified:
+                cmd += ["--managed-task", verified.task["task_id"], "--snapshot-sha",
+                        os.environ["QS_W2_SNAPSHOT_SHA256"]]
             if keep_versions is not None:
                 cmd += ["--keep-versions", str(keep_versions)]
             env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
@@ -268,17 +290,21 @@ class PTradeDeployManager:
             job = {"job_id": job_id, "kind": "ptrade_deploy", "state": "running",
                    "intent": "none", "attempt": 0, "manual_check": "none",
                    "target": {"dir": str(target_dir), "name_safe": name_safe,
-                              "output_root": str(DEMO_ROOT)},
+                              "output_root": str(output_root)},
                    "target_key": target_key,
                    "source": {"path": str(product), "sha256": digest},
                    "params": {"product_path": str(product), "name": name,
                               "name_safe": name_safe,
                               "source_sha256": digest, "profile": profile,
-                              "keep_versions": keep_versions, "output_root": str(DEMO_ROOT)},
+                              "keep_versions": keep_versions, "output_root": str(output_root)},
                    "pid": None, "create_time": None,
                    "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                    "finished_at": None, "exit_code": None, "error": None}
             with self._acquire_job_lock_or_raise(job_id):
+                if verified:
+                    verified.recheck()
+                    job["params"].update(managed_task=verified.task["task_id"],
+                                         snapshot_sha=os.environ["QS_W2_SNAPSHOT_SHA256"])
                 self._jobs[job_id] = job
                 self._persist(job, _locked=True)
 
@@ -460,6 +486,16 @@ class PTradeDeployManager:
                 if isinstance(err, dict) and err.get("code") == "ARTIFACT_INTEGRITY_FAILED":
                     ok = False
 
+                if (disk.get("params", {}).get("managed_task") and not ok and
+                        (manifest.get("params", {}).get("deployment") == "unconfirmed"
+                         or not manifest or manifest.get("state") == "running"
+                         or manifest.get("stages", {}).get("P6_deliver", {}).get("status") == "PASS")):
+                    disk.update(state="unconfirmed", manual_check="required", exit_code=rc,
+                                error="ARTIFACT_INTEGRITY_FAILED", manual_check_path=self._manual_path(disk))
+                    self._persist(disk, _locked=True)
+                    self._jobs[job_id] = dict(disk)
+                    self._procs.pop(job_id, None)
+                    return
                 prev_state = disk.get("state")
                 new_state = "done" if ok else "err"
                 try:

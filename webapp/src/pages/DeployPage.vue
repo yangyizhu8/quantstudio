@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // P3-4：展示派生与渲染分离——状态/阶段/产物的展示规则由 deployFollow 统一决定，
 // 页面只负责渲染，避免同一规则在模板里再写一遍而漂移。
-import { deriveArtifacts, deriveStageRows, deriveStatusView } from './deployFollow'
+import { deriveDiagnostic, deriveArtifacts, deriveStageRows, deriveStatusView } from './deployFollow'
 
 const ptradeView = computed(() =>
   deriveStatusView((ptradeJob.value || {}) as unknown as Record<string, unknown>))
@@ -80,6 +80,37 @@ async function load() {
   }
 }
 
+const taskId = ref('')
+const managedReady = ref(false)
+const busy = ref(false)
+const diagnostic = ref<ReturnType<typeof deriveDiagnostic>>(null)
+watch(taskId, () => { diagnostic.value = null; managedReady.value = false; showConfirm.value = false })
+async function manage(action: 'inspect' | 'ack_degraded' | 'deploy') {
+  if (busy.value || !taskId.value) return
+  const managed_task = taskId.value
+  const event = diagnostic.value?.event
+  if (action === 'ack_degraded' && (!event || !window.confirm('仅知悉本次差异，禁止部署。确认知悉？'))) return
+  if (action === 'deploy' && (!managedReady.value || !ackOverwrite.value || !ackArchive.value || !ackNoRollback.value)) return
+  busy.value = true
+  errorCode.value = errorMsg.value = ''
+  managedReady.value = false
+  diagnostic.value = null
+  ptradeJob.value = null
+  try {
+    const result = await api.managedPtrade(action === 'deploy'
+      ? { managed_task, action, confirm_managed: true, ack: { overwrite: true, archive: true, no_auto_rollback: true } }
+      : action === 'ack_degraded' ? { managed_task, action, event_id: event! } : { managed_task, action })
+    if ('job_id' in result) {
+      ptradeJob.value = await api.ptradeDeployStatus(result.job_id)
+      schedule()
+    } else managedReady.value = result.status === 'VALID_PASS'
+  } catch (e) {
+    diagnostic.value = deriveDiagnostic(e)
+    errorCode.value = (e as ApiError).code || 'UNKNOWN'
+    errorMsg.value = describe(e)
+  } finally { busy.value = false }
+}
+
 function openConfirm() {
   if (mode.value === 'qmt') {
     if (!selected.value || !selectedProduct.value) {
@@ -90,10 +121,12 @@ function openConfirm() {
     }
     ackLegacy.value = false
   } else {
-    if (!selectedPtrade.value) {
+    if (taskId.value) {
+      if (!managedReady.value) return
+    } else if (!selectedPtrade.value) {
       errorCode.value = 'VALIDATION'; errorMsg.value = '请选择 PTrade 产物'; return
     }
-    if (!selectedPtrade.value.gen_sidecar) {
+    if (!taskId.value && !selectedPtrade.value?.gen_sidecar) {
       errorCode.value = 'LEGACY_ACK_REQUIRED'; errorMsg.value = '无 GEN sidecar，默认拒绝'; return
     }
     ackArchive.value = false
@@ -119,6 +152,7 @@ async function confirmRun() {
       })
       job.value = await api.qmtDeployStatus(r.job_id)
     } else {
+      if (taskId.value) return await manage('deploy')
       const p = selectedPtrade.value
       if (!p || !ackArchive.value) return
       const r = await api.createPtradeDeploy({
@@ -199,7 +233,15 @@ onBeforeUnmount(() => { if (timer !== undefined) window.clearTimeout(timer) })
     <template v-else>
       <div class="qs-card">
         <div class="qs-card-title">PTrade 部署（quickmode · 固定 Demo_account_Real_account）</div>
-        <p class="qs-meta">来源仅 output/ptrade_export 扫描结果；不接受 YAML/source/输出根。</p>
+        <label>受管任务号 <input data-testid="managed-task" v-model="taskId" :disabled="busy" maxlength="64" /></label>
+        <button class="qs-btn" :disabled="busy || !taskId" @click="manage('inspect')">核验受管任务</button>
+        <p v-if="managedReady">VALID_PASS · 使用登记配置</p>
+        <div v-if="diagnostic" role="alert" data-testid="diagnostic">
+          HANDOFF_DEGRADED_BLOCKED · VALID_DEGRADED · 限本次双报告诊断，禁止部署。
+          {{ diagnostic.days }} 天，{{ diagnostic.differences }} 项差异 · {{ diagnostic.ack }}
+          <button class="qs-btn" :disabled="busy" @click="manage('ack_degraded')">仅知悉差异</button>
+        </div>
+        <p class="qs-meta">历史来源仅 output/ptrade_export 扫描结果；不接受 YAML/source/输出根。</p>
       </div>
       <div class="qs-toolbar">
         <label class="qs-inline">产物：
@@ -223,7 +265,7 @@ onBeforeUnmount(() => { if (timer !== undefined) window.clearTimeout(timer) })
             <option :value="5">5</option>
           </select>
         </label>
-        <button class="qs-btn qs-btn--primary" type="button" @click="openConfirm">部署</button>
+        <button class="qs-btn qs-btn--primary" type="button" :disabled="busy || (!!taskId && !managedReady)" @click="openConfirm">部署</button>
         <button class="qs-btn" type="button" :disabled="!ptradeJob || ptradeJob.state !== 'running'" @click="cancel">取消</button>
       </div>
     </template>

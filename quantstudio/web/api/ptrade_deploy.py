@@ -45,6 +45,37 @@ async def create(request: Request):
         return errors.json_error(errors.VALIDATION, 422, "请求体必须是 JSON")
     if not isinstance(body, dict):
         return errors.json_error(errors.VALIDATION, 422, "请求体必须是对象")
+    if "managed_task" in body:
+        from quantstudio.core.job_contract import http_status
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        action = body.get("action")
+        required = {"inspect": set(), "ack_degraded": {"event_id"}, "deploy": {"ack", "confirm_managed"}}
+        if (not isinstance(action, str) or action not in required
+                or set(body) != {"managed_task", "action"} | required[action]
+                or not isinstance(body["managed_task"], str)
+                or (action == "ack_degraded" and not isinstance(body["event_id"], str))):
+            return errors.json_error(errors.VALIDATION, 422, "受管请求字段非法")
+        if action == "deploy":
+            ack = body["ack"]
+            if (body["confirm_managed"] is not True or not isinstance(ack, dict)
+                    or set(ack) != {"overwrite", "archive", "no_auto_rollback"}
+                    or not all(value is True for value in ack.values())):
+                return errors.json_error(errors.L2_REQUIRED, 422, "必须明确确认三项风险")
+        result = managed.inspect_task(body["managed_task"], "web", body.get("event_id"))
+        if isinstance(result, dict):
+            return errors.json_error(result["code"], http_status(result["code"]),
+                                     result["message"], extra=result["detail"])
+        if action == "inspect":
+            return result.detail
+        try:
+            job = request.app.state.ptrade_deploy_manager.create(
+                product_path=str(result.source), profile=result.task["profile"],
+                keep_versions=result.task["keep_versions"], verified=result)
+            return {key: job[key] for key in ("job_id", "kind", "state")}
+        except PTradeDeployError as exc:
+            return errors.json_error(exc.code, exc.status, exc.message, extra=exc.detail)
+        except Exception:
+            return errors.json_error(managed.INVALID, http_status(managed.INVALID), "受管复核失败")
     # P3-5 L2：结构可检查性优先——ack 若存在必须是对象
     ack = body.get("ack")
     if ack is not None and not isinstance(ack, dict):

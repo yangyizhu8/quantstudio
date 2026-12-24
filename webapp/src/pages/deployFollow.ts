@@ -224,3 +224,15 @@ const COMPILE_ONLY_SAMPLE: PtradeDeployJob = {
 export function __compileOnlySample(): PtradeDeployJob {
   return COMPILE_ONLY_SAMPLE
 }
+
+// 受管诊断没有作业，不复用作业终态或产物派生。
+export function deriveDiagnostic(error: unknown) {
+  const e = error as { status?: number; detail?: { error?: { code?: string; detail?: Record<string, unknown> } } }
+  const d = e?.detail?.error?.detail
+  if (e?.status !== 409 || e?.detail?.error?.code !== 'HANDOFF_DEGRADED_BLOCKED'
+      || d?.status !== 'VALID_DEGRADED' || d.deployment !== 'NOT_RUN'
+      || typeof d.event_id !== 'string' || !/^[0-9a-f]{32}$/.test(d.event_id)) return null
+  const ack = ['absent', 'recorded', 'write_failed'].find(x => x === d.ack_state) || 'unknown'
+  return { event: d.event_id, ack, days: Number.isInteger(d.days) ? d.days : '未知',
+    differences: Number.isInteger(d.differences) ? d.differences : '未知' }
+}

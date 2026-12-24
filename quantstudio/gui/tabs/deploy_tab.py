@@ -39,7 +39,7 @@ L2_DEPLOY_MESSAGE = (
     "重转按 keep_versions 归档旧版至 _archive/；覆盖前备份；不自动回滚")
 
 
-def run_deploy_kernel(config_path: str) -> dict:
+def run_deploy_kernel(config_path: str, managed_task=None) -> dict:
     """唯一内核调用点（审计检查点：壳内零转换逻辑）。
 
     CLI（quantstudio.strategy_compiler.cli.cmd_deploy）与本 tab 的 DeployWorker
@@ -49,6 +49,12 @@ def run_deploy_kernel(config_path: str) -> dict:
     """
     from quantstudio.ptrade_deploy import run_deploy
     from quantstudio.ptrade_deploy.runner import default_policy
+    if managed_task is not None:
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        v = managed.inspect_task(managed_task, "pyqt")
+        if isinstance(v, dict):
+            return dict(v, status="FAIL", notes=[v["code"]])
+        return run_deploy(config_path, **managed.deploy_options(v)).to_dict()
     return run_deploy(config_path, policy=default_policy()).to_dict()
 
 
@@ -61,11 +67,13 @@ class DeployWorker(QThread):
     def __init__(self, config_path: str, parent=None):
         super().__init__(parent)
         self.config_path = config_path
+        self.managed_task = None
 
     def run(self):
         try:
             self.progress.emit(10, "P0-P6 流水线运行中...")
-            d = run_deploy_kernel(self.config_path)
+            d = (run_deploy_kernel(self.config_path, self.managed_task) if self.managed_task
+                 else run_deploy_kernel(self.config_path))
             self.progress.emit(100, f"完成（{d['status']}）")
             self.finished_ok.emit(d)
         except Exception as e:  # 内核契约「绝不抛异常」，此处仅防御性兜底
@@ -99,6 +107,22 @@ class DeployTab(QWidget):
         self.tabs.addTab(self._build_quick_page(), "快捷模式")
         self.tabs.addTab(self._build_advanced_page(), "高级模式（deploy.yaml）")
         layout.addWidget(self.tabs)
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        self.managed_result = None
+        self.managed_event = None
+        if managed.mounted():
+            row = QHBoxLayout()
+            self.task_input = LineEdit()
+            self.task_input.setPlaceholderText("登记任务号")
+            self.inspect_btn = PushButton("核验受管任务")
+            self.inspect_btn.clicked.connect(self._inspect_managed)
+            self.ack_btn = PushButton("仅知悉差异")
+            self.ack_btn.setEnabled(False)
+            self.ack_btn.clicked.connect(self._ack_managed)
+            self.task_input.textChanged.connect(self._clear_managed)
+            for widget in (self.task_input, self.inspect_btn, self.ack_btn):
+                row.addWidget(widget)
+            layout.addLayout(row)
 
         action_row = QHBoxLayout()
         self.status_label = BodyLabel("就绪")
@@ -323,11 +347,42 @@ class DeployTab(QWidget):
         self.status_label.setText(f"配置已生成：{config_path}")
         self._start(str(config_path))
 
-    def _start(self, config_path: str):
+    def _clear_managed(self):
+        self.managed_event = None
+        self.ack_btn.setEnabled(False)
+
+    def _inspect_managed(self):
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        self._clear_managed()
+        task = self.task_input.text()
+        v = managed.inspect_task(task, "pyqt")
+        if isinstance(v, dict):
+            self._show_managed(v)
+        elif self._require_l2():
+            self._start(str(v.config), task)
+
+    def _show_managed(self, result):
+        import json
+        self.managed_result = result
+        self.managed_event = result["detail"].get("event_id")
+        self.ack_btn.setEnabled(bool(self.managed_event))
+        self.status_label.setText(result["code"] + " · " + result["message"])
+        self.report_view.setPlainText(json.dumps(result, ensure_ascii=False, indent=2))
+
+    def _ack_managed(self):
+        from quantstudio.ptrade_deploy import managed_consumer as managed
+        if self.managed_event and self._confirm("仅知悉本次差异，禁止部署。确认知悉？"):
+            self._show_managed(managed.inspect_task(self.task_input.text(), "pyqt", self.managed_event))
+
+    def _start(self, config_path: str, managed_task=None):
         self.quick_btn.setEnabled(False)
         self.run_btn.setEnabled(False)
         self.status_label.setText("运行中...")
         self._worker = DeployWorker(config_path)
+        if hasattr(self, "inspect_btn"):
+            self.inspect_btn.setEnabled(False)
+        if managed_task:
+            self._worker.managed_task = managed_task
         self._worker.progress.connect(self._on_progress)
         self._worker.finished_ok.connect(self._on_finished)
         self._worker.finished_err.connect(self._on_error)
@@ -428,6 +483,8 @@ class DeployTab(QWidget):
         self.status_label.setText(msg)
 
     def _on_finished(self, d: dict):
+        if hasattr(self, "inspect_btn"):
+            self.inspect_btn.setEnabled(True)
         self.quick_btn.setEnabled(True)
         self.run_btn.setEnabled(True)
         self.progress_bar.setValue(100)
@@ -450,6 +507,8 @@ class DeployTab(QWidget):
         self.report_view.setPlainText("\n".join(lines) or "(无报告内容)")
 
     def _on_error(self, msg: str):
+        if hasattr(self, "inspect_btn"):
+            self.inspect_btn.setEnabled(True)
         self.quick_btn.setEnabled(True)
         self.run_btn.setEnabled(True)
         self.status_label.setText(f"失败: {msg}")

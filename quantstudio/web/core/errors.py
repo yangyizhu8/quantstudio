@@ -61,6 +61,9 @@ PRODUCT_STALE = "PRODUCT_STALE"
 ROLLBACK_FAILED = "ROLLBACK_FAILED"
 
 
+HANDOFF_DEGRADED_BLOCKED = "HANDOFF_DEGRADED_BLOCKED"
+
+
 def json_error(code: str, status_code: int, detail: str = "", *,
                message: str | None = None, extra=None) -> JSONResponse:
     """返回统一错误 JSON；``detail`` 不得包含 token/ticket 原文。"""
