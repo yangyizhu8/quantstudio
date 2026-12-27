@@ -52,6 +52,16 @@ MIN_VALID_OUTER_FOLDS = 2
 SKILL_DIR = Path(__file__).resolve().parent.parent
 OVERRIDES_NAME = "param_overrides.json"
 
+# [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M2: single parse/cost source from R5.5.
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from run_robustness_suite import (  # noqa: E402
+    _build_trade_cost,
+    _read_config_row as _read_primary_config_row,
+    _resolve_fold_engine_params,
+)
+
 
 class Block(Exception):
     pass
@@ -192,6 +202,8 @@ def load_primary_artifacts(evidence_path: Path, project_root: Path) -> dict:
                "result_dir": str(run_dir)}
     else:
         raise EvidenceIncomplete(f"unrecognized evidence shape: {evidence_path}")
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: carry evidence backtest_db_path verbatim.
+    art["backtest_db_path"] = ev.get("backtest_db_path")
     for key in ("config", "daily_stats", "trades"):
         p = art[key]
         if not p or not Path(p).exists():
@@ -228,16 +240,60 @@ def slice_dates(trading_dates: list[str], start: str, end: str) -> list[str]:
 
 # ---------------------------------------------------------------- engine runner
 
+def _normalize_evidence_db_path(raw):
+    """[SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: None/blank -> default fallback."""
+    if raw is None:
+        return None
+    if isinstance(raw, str) and raw.strip() == "":
+        return None
+    return raw
+
+
+def _default_db_path_for_log(project_root: Path) -> str:
+    sp = str(project_root)
+    if sp not in sys.path:
+        sys.path.insert(0, sp)
+    from quantstudio._paths import db_path as _db_path
+    return str(Path(_db_path()).resolve())
+
+
+def _output_hashes(result_dir: Path | None) -> dict[str, str] | None:
+    """[SDD-SYNC: v2.1 SPEC-W4-BASE-001] M1: all three artifacts must exist."""
+    if result_dir is None:
+        return None
+    d = Path(result_dir)
+    files = {
+        "config": d / "config.csv",
+        "daily_stats": d / "daily_stats.csv",
+        "trades": d / "trades.csv",
+    }
+    if not all(p.is_file() for p in files.values()):
+        return None
+    return {key: sha256_file(p) for key, p in files.items()}
+
+
 def run_engine_once(strategy_file: Path, project_root: Path, start: str, end: str,
-                    capital: float, match_mode: str) -> Path | None:
-    """One engine run via the shared entry; returns the new result dir or None."""
+                    capital: float, resolved_params: dict, cost,
+                    db_path=None) -> Path | None:
+    """[SDD-SYNC: v2.1 SPEC-W4-BASE-001] M1/M2/M3: one engine run via shared
+    entry; reads resolved R5.5 semantics/cost; returns the real result dir or
+    None (a failed trial is recorded, never raised)."""
     sys.path.insert(0, str(project_root))
     try:
         from quantstudio.backtest.run_ptrade_strategy import run_backtest
+        call_kwargs = dict(
+            capital=capital,
+            match_price_mode=resolved_params["match_price_mode"],
+            engine_profile=resolved_params["engine_profile"],
+            etf_t0=resolved_params["etf_t0"],
+            cost=cost,
+            rebalance_mode=resolved_params["rebalance_mode"],
+            progress_callback=None,
+        )
+        if db_path is not None:
+            call_kwargs["db_path"] = db_path
         result, output_dir, _engine = run_backtest(
-            str(strategy_file), start, end, db_path=None, capital=capital,
-            match_price_mode=match_mode, engine_profile="daily-bar-v1", etf_t0=False,
-            cost=None, rebalance_mode="legacy", progress_callback=None)
+            str(strategy_file), start, end, **call_kwargs)
         return Path(output_dir)
     except Exception as exc:  # noqa: BLE001 - a failed trial is a recorded outcome
         print(f"[R5.4] engine run failed: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -314,9 +370,29 @@ def run_study(design_path: Path, evidence_path: Path, workspace: Path,
 
     art = load_primary_artifacts(evidence_path, project_root)
     cfg_csv = Path(art["config"])
-    cfg = pd.read_csv(cfg_csv, dtype=str).iloc[0]
+    _sp = str(project_root)
+    if _sp not in sys.path:
+        sys.path.insert(0, _sp)
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M2: reuse R5.5 config row + semantics/cost.
+    cfg = _read_primary_config_row(cfg_csv)
     capital = float(cfg["init_capital"])
-    match_mode = cfg["match_price_mode"]
+    try:
+        resolved_params = _resolve_fold_engine_params(cfg)
+        trade_cost = _build_trade_cost(resolved_params["cost_kwargs"])
+    except ValueError as exc:
+        print(f"[R5.4] CONFIG_ERROR: {exc}", file=sys.stderr)
+        return 4
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: evidence DB path verbatim or
+    # explicit default-fallback warning (stdout/stderr only; no report key).
+    evidence_db_path = _normalize_evidence_db_path(art.get("backtest_db_path"))
+    if evidence_db_path is None:
+        print(
+            "[R5.4] WARN: evidence missing/empty backtest_db_path; falling back to "
+            f"default DB (db_path_source=DEFAULT; db_path_used={_default_db_path_for_log(project_root)})",
+            file=sys.stderr,
+        )
+    else:
+        print(f"[R5.4] db_path_source=evidence db_path_used={evidence_db_path}")
     strategy_file = Path(workspace) / "strategy.py"
     if not strategy_file.exists():
         raise UsageErrorIfAny(f"strategy.py not found in workspace: {workspace}")
@@ -341,22 +417,21 @@ def run_study(design_path: Path, evidence_path: Path, workspace: Path,
         trial_records = []
         for (lo_idx, hi_idx) in inner_bounds:
             lo, hi = train_dates[lo_idx], train_dates[hi_idx]
-            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-            run_dir = project_root / "output" / "backtest_results" / f"{stamp}_r54_inner"
-            cfg_copy = pd.read_csv(cfg_csv, dtype=str)
-            cfg_copy.loc[0, "start_time"] = train_dates[0]
-            cfg_copy.loc[0, "end_time"] = hi
-            run_dir.mkdir(parents=True, exist_ok=True)
-            cfg_copy.to_csv(run_dir / "config.csv", index=False)
-            ok = run_engine_once(strategy_file, project_root, train_dates[0], hi,
-                                 capital, match_mode) is not None
-            obj = objective_from_run(run_dir, bench, (lo, hi)) if ok else float("nan")
+            # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M1: use real output_dir only.
+            real_dir = run_engine_once(
+                strategy_file, project_root, train_dates[0], hi,
+                capital, resolved_params, trade_cost, db_path=evidence_db_path)
+            hashes = _output_hashes(real_dir)
+            obj = (objective_from_run(real_dir, bench, (lo, hi))
+                   if hashes is not None else float("nan"))
             objectives.append(obj)
-            trial_records.append({
+            trial_rec = {
                 "params": params, "objective": obj,
-                "state": "COMPLETE" if ok and obj == obj else "FAILED",
-                "config_sha256": sha256_file(run_dir / "config.csv"),
-                "overrides_sha256": ov_sha})
+                "state": "COMPLETE" if hashes is not None and obj == obj else "FAILED",
+                "overrides_sha256": ov_sha}
+            if hashes is not None:
+                trial_rec["config_sha256"] = hashes["config"]
+            trial_records.append(trial_rec)
         obj = float(np.nanmean([o for o in objectives if o == o])) \
             if any(o == o for o in objectives) else float("nan")
         return obj, trial_records
@@ -468,23 +543,26 @@ def run_study(design_path: Path, evidence_path: Path, workspace: Path,
         # outer OOS evaluation of the chosen params on fold k
         if best_params:
             write_overrides(strategy_file, best_params, space)
-            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-            oos_dir = project_root / "output" / "backtest_results" / f"{stamp}_r54_oos"
-            cfg_copy = pd.read_csv(cfg_csv, dtype=str)
-            cfg_copy.loc[0, "start_time"] = fold["start"]
-            cfg_copy.loc[0, "end_time"] = fold["end"]
-            oos_dir.mkdir(parents=True, exist_ok=True)
-            cfg_copy.to_csv(oos_dir / "config.csv", index=False)
-            ok = run_engine_once(strategy_file, project_root, fold["start"],
-                                 fold["end"], capital, match_mode) is not None
+            # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M1: real output_dir; missing
+            # artifacts record this fold FAILED (None), no FileNotFoundError.
+            real_oos_dir = run_engine_once(
+                strategy_file, project_root, fold["start"], fold["end"],
+                capital, resolved_params, trade_cost, db_path=evidence_db_path)
             oos_executed += 1
-            outer_records[-1]["oos_result_dir"] = str(oos_dir) if ok else None
-            outer_records[-1]["oos_excess_mean"] = (
-                objective_from_run(oos_dir, bench, None) if ok else None)
-            outer_records[-1]["oos_artifacts"] = {
-                "config_csv_sha256": sha256_file(oos_dir / "config.csv"),
-                "daily_stats_csv_sha256": sha256_file(oos_dir / "daily_stats.csv"),
-                "trades_csv_sha256": sha256_file(oos_dir / "trades.csv")}
+            oos_hashes = _output_hashes(real_oos_dir)
+            oos_obj = (objective_from_run(real_oos_dir, bench, None)
+                       if oos_hashes is not None else float("nan"))
+            if oos_hashes is not None and oos_obj == oos_obj:
+                outer_records[-1]["oos_result_dir"] = str(real_oos_dir)
+                outer_records[-1]["oos_excess_mean"] = oos_obj
+                outer_records[-1]["oos_artifacts"] = {
+                    "config_csv_sha256": oos_hashes["config"],
+                    "daily_stats_csv_sha256": oos_hashes["daily_stats"],
+                    "trades_csv_sha256": oos_hashes["trades"],
+                }
+            else:
+                outer_records[-1]["oos_result_dir"] = None
+                outer_records[-1]["oos_excess_mean"] = None
 
     # ---------------- aggregation (M1: SKIP folds excluded from the denominator) ----
     oos_folds = [r for r in outer_records if r["role"] == "oos" and r.get("inner_best_params")]

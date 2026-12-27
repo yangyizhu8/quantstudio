@@ -57,6 +57,8 @@ def run_smoke_backtest(
     profile_id: str = "daily-bar-v1",
     *,
     timeout: int = _DEFAULT_TIMEOUT,
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M6: conditional --db-path propagation.
+    db_path: str | Path | None = None,
 ) -> tuple[str, dict[str, Any], list[str]]:
     """Run (or gate) the smoke backtest per R6.
 
@@ -67,6 +69,8 @@ def run_smoke_backtest(
         start, end: backtest window (YYYY-MM-DD). Default to the smoke window.
         profile_id: engine profile passed as ``--profile`` to the engine CLI.
         timeout: subprocess timeout in seconds.
+        db_path: optional explicit DuckDB path; appended as ``--db-path <path>``
+            only when non-None (keyword-only, default None preserves old calls).
 
     Returns:
         (status, smoke_result, warnings) where:
@@ -119,6 +123,8 @@ def run_smoke_backtest(
         sys.executable, "-m", "quantstudio.backtest.run_ptrade_strategy",
         str(qs_path), start, end, "--profile", profile_id,
     ]
+    if db_path is not None:
+        command_list += ["--db-path", str(db_path)]
     # Attention point ②: force UTF-8 so Windows GBK console cannot corrupt stdout.
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"

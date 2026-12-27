@@ -120,6 +120,8 @@ def load_evidence_artifacts(evidence_path: Path, project_root: Path | None = Non
         }
     else:
         raise UsageError(f"unrecognized evidence shape: {evidence_path}")
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: carry evidence backtest_db_path verbatim.
+    art["backtest_db_path"] = ev.get("backtest_db_path")
     # resolve relative artifact paths against the project root (evidence parent chain)
     for key in ("config", "daily_stats", "trades"):
         p = art[key].get("path")
@@ -152,7 +154,25 @@ def preverify(art: dict) -> dict:
                 f"(tamper or stale evidence)")
         verified[key] = {"path": str(Path(path).resolve()), "sha256": actual}
     verified["result_dir"] = art.get("result_dir")
+    verified["backtest_db_path"] = art.get("backtest_db_path")
     return verified
+
+
+def _normalize_evidence_db_path(raw):
+    """[SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: None/blank -> default fallback."""
+    if raw is None:
+        return None
+    if isinstance(raw, str) and raw.strip() == "":
+        return None
+    return raw
+
+
+def _default_db_path_for_log(project_root: Path) -> str:
+    sp = str(project_root)
+    if sp not in sys.path:
+        sys.path.insert(0, sp)
+    from quantstudio._paths import db_path as _db_path
+    return str(Path(_db_path()).resolve())
 
 
 # ------------------------------------------------------------------- fold math
@@ -369,15 +389,35 @@ def mc_block_bootstrap_pvalue(excess: np.ndarray, seed_hex: str) -> dict:
     }
 
 
+def _read_csv_or_empty(csv_path: Path) -> pd.DataFrame:
+    """[SDD-SYNC: v2.2 SPEC-W4-EMPTY-CSV-001] Empty-file tolerant CSV read.
+
+    Only real empty exports (0 B, UTF-8 BOM only, or optional BOM plus ASCII
+    whitespace/blank lines such as the 5 B ``EF BB BF 0D 0A`` engine export) are
+    translated to an empty DataFrame when pandas raises EmptyDataError. Missing
+    files/IO errors, bad encodings, malformed CSVs and missing columns propagate.
+    """
+    try:
+        return pd.read_csv(csv_path, encoding="utf-8-sig")
+    except pd.errors.EmptyDataError:
+        raw = Path(csv_path).read_bytes()
+        body = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+        if body.strip(b" \t\r\n\x0b\x0c") == b"":
+            return pd.DataFrame()
+        raise
+
+
 def round_trips_from_csv(rt_csv: Path) -> int:
-    rt = pd.read_csv(rt_csv)
+    # [SDD-SYNC: v2.2 SPEC-W4-EMPTY-CSV-001] empty round_trips -> int(0) NO_TRADE.
+    rt = _read_csv_or_empty(rt_csv)
     return int(len(rt))
 
 
 def g4_winrate_from_trades(trades_csv: Path) -> dict:
     """Independent FIFO pairer (cross-check vs engine round_trips.csv).
     Net-of-fee: buy cost = amount + commission; sell net = amount - commission - tax."""
-    tr = pd.read_csv(trades_csv)
+    # [SDD-SYNC: v2.2 SPEC-W4-EMPTY-CSV-001] empty trades CSV -> {"wins":0,"total":0}.
+    tr = _read_csv_or_empty(trades_csv)
     lots: dict[str, list[list[float]]] = {}  # code -> [[qty, cost], ...] FIFO
     wins = total = 0
     for _, row in tr.iterrows():
@@ -421,6 +461,18 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
     cfg_csv = Path(verified["config"]["path"])
     ds_csv = Path(verified["daily_stats"]["path"])
     tr_csv = Path(verified["trades"]["path"])
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: explicit evidence DB path wins;
+    # missing/blank falls back to default with an explicit WARN; illegal values
+    # are passed through verbatim so the engine fails closed (no default fallback).
+    evidence_db_path = _normalize_evidence_db_path(verified.get("backtest_db_path"))
+    if evidence_db_path is None:
+        print(
+            "[R5.5] WARN: evidence missing/empty backtest_db_path; falling back to "
+            f"default DB (db_path_source=DEFAULT; db_path_used={_default_db_path_for_log(project_root)})",
+            file=sys.stderr,
+        )
+    else:
+        print(f"[R5.5] db_path_source=evidence db_path_used={evidence_db_path}")
     ds = pd.read_csv(ds_csv)
     dates = [str(d) for d in ds["date"].tolist()]
     nav = ds["total_asset"].to_numpy(dtype=float)
@@ -459,8 +511,11 @@ def run_suite(evidence_path: Path, workspace: Path, project_root: Path,
             fold_cfg = derive_fold_config(cfg_csv, fold, fold_dir)
             # R5.5 修复②：真实 output_dir 由 run_backtest 返回（fold_dir 仅落 fold config）
             try:
+                _engine_kwargs = {"workspace": workspace}
+                if evidence_db_path is not None:
+                    _engine_kwargs["db_path"] = evidence_db_path
                 fold_result, real_out = _run_engine(fold_cfg, fold_dir, project_root,
-                                                    workspace=workspace)
+                                                    **_engine_kwargs)
             except ValueError as exc:
                 print(f"[R5.5] CONFIG_ERROR: {exc}", file=sys.stderr)
                 return 4
@@ -655,7 +710,8 @@ def _fold_hashes(cfg: Path, ds: Path, tr: Path, rt: Path, fold_dir: Path) -> dic
 
 
 def _winrate_from_round_trips(rt_csv: Path):
-    rt = pd.read_csv(rt_csv)
+    # [SDD-SYNC: v2.2 SPEC-W4-EMPTY-CSV-001] empty round_trips -> None.
+    rt = _read_csv_or_empty(rt_csv)
     if len(rt) == 0:
         return None
     wins = int((rt["pnl"] > 0).sum())
@@ -663,7 +719,7 @@ def _winrate_from_round_trips(rt_csv: Path):
 
 
 def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
-                workspace: Path | None = None):
+                workspace: Path | None = None, db_path=None):
     """Drive the shared engine entry (same path as GUI BacktestWorker).
 
     R5.5 fold 链双修复（2026-08-28/30，docs/r55-fold-chain-fix-design.md）：
@@ -688,13 +744,19 @@ def _run_engine(fold_cfg: Path, fold_dir: Path, project_root: Path,
                     sf = cand
                     break
         from quantstudio.backtest.run_ptrade_strategy import run_backtest
-        result, output_dir, engine = run_backtest(
-            str(sf), cfg["start_time"], cfg["end_time"],
-            db_path=None, capital=float(cfg["init_capital"]),
+        # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M3: only add db_path kwarg when
+        # explicit (None keeps old fake-call compatibility and engine default).
+        call_kwargs = dict(
+            capital=float(cfg["init_capital"]),
             match_price_mode=params["match_price_mode"],
             engine_profile=params["engine_profile"],
             etf_t0=params["etf_t0"], cost=cost,
-            rebalance_mode=params["rebalance_mode"], progress_callback=None)
+            rebalance_mode=params["rebalance_mode"], progress_callback=None,
+        )
+        if db_path is not None:
+            call_kwargs["db_path"] = db_path
+        result, output_dir, engine = run_backtest(
+            str(sf), cfg["start_time"], cfg["end_time"], **call_kwargs)
         return True, Path(output_dir)
     except Exception as exc:  # noqa: BLE001 - fold failure is a recorded outcome
         print(f"[R5.5] fold engine run failed: {type(exc).__name__}: {exc}",

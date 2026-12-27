@@ -228,5 +228,12 @@ def export_ptrade_like_metrics(result, engine, output_dir: Path):
     roundtrip_path = output_dir / 'round_trips.csv'
     json_path.write_text(json.dumps({'summary': metrics.summary, 'round_trips': metrics.round_trips}, ensure_ascii=False, indent=2), encoding='utf-8')
     pd.DataFrame([metrics.summary]).to_csv(csv_path, index=False, encoding='utf-8-sig')
-    pd.DataFrame(metrics.round_trips).to_csv(roundtrip_path, index=False, encoding='utf-8-sig')
+    # [SDD-SYNC: v2.2 SPEC-W4-EMPTY-CSV-001] empty round_trips still exports the
+    # fixed 5-column header (0 rows); non-empty records keep the legacy byte layout.
+    if metrics.round_trips:
+        round_trips_df = pd.DataFrame(metrics.round_trips)
+    else:
+        round_trips_df = pd.DataFrame(
+            columns=['buy_date', 'sell_date', 'code', 'pnl', 'hold_days'])
+    round_trips_df.to_csv(roundtrip_path, index=False, encoding='utf-8-sig')
     return json_path

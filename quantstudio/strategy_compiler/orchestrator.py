@@ -588,6 +588,9 @@ def orchestrate_source(
     stage = _STAGE_STATIC_VALIDATED
 
     # 5) capability + round-trip 冒烟（dual 专属；qmt 不适用——照 M2a 口径）
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M6: capability/smoke share one
+    # normalized profile and the explicit db_path (default only when None).
+    profile_for_gate = engine_profile or "daily-bar-v1"
     smoke_result: dict[str, Any] | None = None
     execution_status_for_card = "BLOCKED"
     if target == "qmt":
@@ -600,7 +603,8 @@ def orchestrate_source(
         )
     elif port_ok and run_smoke:
         try:
-            capability_report = _inspect_capabilities(strategy_id, "ptrade-default")
+            capability_report = _inspect_capabilities(
+                strategy_id, profile_for_gate, db_path=db_path)
         except Exception as e:
             capability_report = {"overall_execution_status": "BLOCKED",
                                  "blockers": [f"capability inspection failed: {e}"]}
@@ -612,7 +616,8 @@ def orchestrate_source(
         artifacts.append({"name": "capability_report.json", "path": str(cap_path),
                           "sha256": _sha256_file(cap_path)})
         smoke_status, smoke_result, w_smoke = run_smoke_backtest(
-            pt_path, capability_report, start=start, end=end, profile_id="daily-bar-v1")
+            pt_path, capability_report, start=start, end=end,
+            profile_id=profile_for_gate, db_path=db_path)
         warnings_all.extend(w_smoke)
         stage = _STAGE_SMOKE_EXECUTED
     elif not port_ok:
@@ -775,11 +780,14 @@ def _assemble_source_report_qmt(
     return report
 
 
-def _inspect_capabilities(strategy_id: str, profile_id: str) -> dict[str, Any]:
+def _inspect_capabilities(strategy_id: str, profile_id: str,
+                          db_path: str | Path | None = None) -> dict[str, Any]:
     """Run inspect_capabilities (Skill script) in-process to get capability_report.
 
     The inspector lives under skills/.../scripts/ (not in the quantstudio
     package). We import it by path to keep it the single capability source.
+    [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M6: explicit db path wins; None keeps
+    the existing quantstudio._paths.db_path() fallback.
     """
     import importlib.util
     # The inspector lives under skills/.../scripts/ (not in the quantstudio
@@ -794,8 +802,9 @@ def _inspect_capabilities(strategy_id: str, profile_id: str) -> dict[str, Any]:
     assert spec.loader is not None
     spec.loader.exec_module(mod)  # type: ignore[union-attr]
 
-    from quantstudio._paths import db_path
-    return mod.inspect(db_path(), profile_id, strategy_id)
+    from quantstudio._paths import db_path as _default_db_path
+    resolved_db = Path(db_path) if db_path is not None else _default_db_path()
+    return mod.inspect(resolved_db, profile_id, strategy_id)
 
 
 def _build_run_card(

@@ -74,14 +74,31 @@ def _load_injected_names() -> set[str]:
     return names
 
 
+def _semantics_config_path(config_path: str | Path | None = None) -> Path:
+    """[SDD-SYNC: v2.1 SPEC-W4-BASE-001] M5: anchor default config at repo root."""
+    if config_path:
+        return Path(config_path)
+    return Path(__file__).resolve().parents[3] / "config" / "strategy_fidelity_gates.json"
+
+
 def _load_semantics(config_path: str | Path | None = None) -> dict[str, Any]:
-    """Load the semantics block from strategy_fidelity_gates.json."""
-    path = Path(config_path) if config_path else Path("config/strategy_fidelity_gates.json")
+    """Load the semantics block from strategy_fidelity_gates.json.
+
+    [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M5: missing/invalid/non-object config or
+    non-object ``semantics`` raises ValueError; validate_local_strategy turns
+    that into a BLOCK violation (fail-closed, no silent ``{}``).
+    """
+    path = _semantics_config_path(config_path)
     try:
         cfg = json.loads(path.read_text(encoding="utf-8-sig"))
-        return cfg.get("semantics", {})
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {}
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot read semantics config {path}: {exc}") from exc
+    if not isinstance(cfg, dict):
+        raise ValueError(f"semantics config must be a JSON object: {path}")
+    semantics = cfg.get("semantics")
+    if not isinstance(semantics, dict):
+        raise ValueError(f"semantics config missing/invalid semantics object: {path}")
+    return semantics
 
 
 def validate_local_strategy(
@@ -94,6 +111,9 @@ def validate_local_strategy(
     """Statically validate a rendered local strategy .py.
 
     Returns (ok, violations, warnings). ok=False iff any BLOCK violation.
+    [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M5: keep spec/ir/profile signature for
+    compatibility (not consumed by the semantics config check this batch);
+    a missing/invalid semantics config is a LOCAL-SEMANTICS-CONFIG BLOCK.
     """
     violations: list[Violation] = []
     warnings: list[str] = []
@@ -212,9 +232,19 @@ def validate_local_strategy(
         ))
 
     # 5. Semantics contract (portfolio membership exact_match)
-    semantics = _load_semantics(config_path)
-    if semantics:
-        _check_semantics_contract(tree, semantics, violations)
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M5: fail closed on missing/invalid config.
+    try:
+        semantics = _load_semantics(config_path)
+    except ValueError as exc:
+        violations.append(Violation(
+            rule_id="LOCAL-SEMANTICS-CONFIG",
+            severity="BLOCK",
+            message=str(exc),
+            location=str(_semantics_config_path(config_path)),
+        ))
+    else:
+        if semantics:
+            _check_semantics_contract(tree, semantics, violations)
 
     ok = not any(v.severity == "BLOCK" for v in violations)
     return ok, violations, warnings

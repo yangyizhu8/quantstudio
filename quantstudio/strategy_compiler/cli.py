@@ -140,7 +140,9 @@ def cmd_import(args: argparse.Namespace) -> int:
     if source_path.suffix != ".py":
         print(f"ERROR: strategy file must be .py: {source_path}", file=sys.stderr)
         return 2
-    from .orchestrator import orchestrate_source
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M4: qmt import PARTIAL→0 / 异常映射 2/5。
+    from .contracts import ContractValidationError
+    from .orchestrator import StrategyPipelineError, orchestrate_source
     try:
         run_card = orchestrate_source(
             source_path,
@@ -158,6 +160,15 @@ def cmd_import(args: argparse.Namespace) -> int:
     except GoldenProtectionError as e:
         print(f"ERROR: golden protection — {e}", file=sys.stderr)
         return 3
+    except StrategyPipelineError as e:
+        print(f"ERROR: QMT pipeline failure — {e}", file=sys.stderr)
+        return 5
+    except ContractValidationError as e:
+        print(f"ERROR: spec/source contract validation failed: {e}", file=sys.stderr)
+        return 2
+    except ValueError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
     except FileNotFoundError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
@@ -168,6 +179,8 @@ def cmd_import(args: argparse.Namespace) -> int:
     print(f"  validation={run_card['validation']}")
     if run_card.get("smoke_backtest"):
         print(f"  smoke={run_card['smoke_backtest']['status']}")
+    if getattr(args, "target", "dual") == "qmt":
+        return 0 if run_card["status"] in ("PASS", "PARTIAL") else 1
     return 0 if run_card["status"] == "PASS" else 1
 
 

@@ -480,9 +480,11 @@ def _parse_flag(argv, flag_name, default=None, has_value=True):
 
 
 # 带值的 flag 列表（用于过滤位置参数时跳过这些 flag 的值）
+# [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M7: --db-path is a value flag.
 _VALUE_FLAGS = {'--match-price', '--ptrade-dir', '--output', '--output-report', '--slippage', '--profile', '--etf-t0',
                 '--fidelity', '--eps-basis',
-                '--coexistence-stop-timeout', '--coexistence-boundary-timeout'}
+                '--coexistence-stop-timeout', '--coexistence-boundary-timeout',
+                '--db-path'}
 
 
 def _is_flag_value(argv, token):
@@ -613,7 +615,9 @@ def main():
     start = args[1] if len(args) > 1 else "2026-01-01"
     end = args[2] if len(args) > 2 else "2026-04-29"  # B0 确定的标准对照区间
 
-    db = db_path()
+    # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M6/M7: explicit --db-path (resolved) else default.
+    _db_override = _parse_flag(sys.argv[1:], '--db-path', None)
+    db = Path(_db_override).expanduser().resolve() if _db_override else db_path()
     if not db.exists():
         print(f"❌ DuckDB 不存在: {db}")
         sys.exit(1)
@@ -695,7 +699,8 @@ def main():
         if not ptrade_dir:
             print("❌ --compare 需要 --ptrade-dir 指定 Ptrade 样本目录")
             sys.exit(2)
-        exit_code = _run_compare(result, ptrade_dir, output_report, strategy_path, config)
+        # [SDD-SYNC: v2.1 SPEC-W4-BASE-001] M7: --compare uses engine.config.
+        exit_code = _run_compare(result, ptrade_dir, output_report, strategy_path, engine.config)
         sys.exit(exit_code)
 
 
