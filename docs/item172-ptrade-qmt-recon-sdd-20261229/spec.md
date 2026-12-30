@@ -1,34 +1,34 @@
-# 规范文档（spec.md）—— Item172 PTrade/QMT 转换链与三端对账夹具独立子规范（C3 首批 L2 树外候选）
+# 规范文档（spec.md）—— Item172 PTrade/QMT 转换链与三端对账夹具独立子规范（v1.0.2 L2 PATCH，CONDITIONAL PASS，e5974 批准，隔离分支已落位）
 
 | 项 | 内容 |
 |---|---|
-| 文档定位 | 既有 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v2.2`（ACTIVE）的下属独立子规范（C1 已转正，本次 PATCH 待批）；仅细化对账/夹具/缺口与证据，不另立并行权威；冲突时一律以父 `spec v2.2` 与 `26-SDD` 为准 |
-| 子规范版本 | `v1.0.1`（L2 PATCH 树外候选，未落位、未实施、未验收）。基线 `1212ff9e`。父 `v2.2` §0.2 已按 `e5159` 登记 `v1.0.0` 转正。以下 C1 基线、提案、待批标记及 §10 索引保留历史原意，C3 首批选型以本次增量为准。 |
-| 上级规范 | 父 `spec.md` `v2.2`（SHA-256 `D98BCEC14444083AAF715B87BE11B71D4CBBD7AABCE71F7BF2589800DD00AAD7`，`787` 行）；父 `总方案.md` `v2.1`（SHA-256 `47304B44A5329B53D75D08FDDBC046AA61969F7005075B7521563F0A0EA44580`，`141` 行）；父 `未完成与独立登记清单.md`（SHA-256 `6D959C2329DE17E7871CD8B0AE9BEA4D5C804CD66C15BCDCB8C169DC94081985`，`239` 行）；v2 蓝图 `02_sdd_blueprint_and_roles.md`（SHA-256 `7D3D2DA85CAAB7ADC9440D7FF204A4DDB02CDD8257D570781A72686D6B1C235E`，`268` 行） |
-| 本轮基线（实测） | 隔离树 `D:\orca\QuantStudio\item172-c1-sdd-v100`；分支 `yangyizhu8/item172-c1-sdd-v100`；HEAD=`origin/main`=`eco/main`=`c04344fb37e58f095fa18439a0afb94ade955ac1`；隔离树 `status --porcelain=v1 -uall` 0 行（SHA-256 `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`）；v2 选择器实测 `551` 路径 / `228,061` 行（树外 `selector_ledger_c04344fb.md`）；主树 `main` 保持 HOLD `76e9b6d7447f42fe8cfbdbad537e44c8442eeb34`，脏态与哈希任务前后双采落树外 `REPORT.md`；未联网、未运行项目代码/测试/服务/客户端/数据库 |
-| 归属与执行 | 总控 Item172（`e5055` 已批 C1-SDD 仅 L3 草案）；执行：Web 三端执行岗隔离树 `item172-c1-sdd-v100`（task `task_fc5a5dd052b6`）；树外唯一证据 `D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\` |
+| 文档定位 | 既有 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v2.2`（ACTIVE）的下属独立子规范（C1 已转正；`v1.0.2`（L2 PATCH）经独立质检审计员（GLM-5.4）审核裁定 `CONDITIONAL PASS`（报告 SHA-256 `ffea6cb26515a37bce86846d40e7d36b83dbdfe5e81b556236414a1f39e0b9c3`，条件 K-1/K-2/K-3 与勘误 E1–E5 落入 C4a 实施核验），主人 Item 172 事件 `e5974` 批准二合一推进，本提交在隔离分支 `yangyizhu8/item172-c4-test-align` 落位（未合主树/未推送）；C4a 隔离实施中）；仅细化对账/夹具/缺口与证据，不另立并行权威；冲突时一律以父 `spec v2.2` 与 `26-SDD` 为准 |
+| 子规范版本 | `v1.0.2`（L2 PATCH；经独立质检审计员（GLM-5.4）审核裁定 `CONDITIONAL PASS`（报告 SHA-256 `ffea6cb26515a37bce86846d40e7d36b83dbdfe5e81b556236414a1f39e0b9c3`，条件 K-1/K-2/K-3 与勘误 E1–E5 落入 C4a 实施核验），主人 Item 172 事件 `e5974` 批准二合一推进，本提交在隔离分支 `yangyizhu8/item172-c4-test-align` 落位（未合主树/未推送），C4a 隔离实施中（未提交））。基线 `a2d2d737`（分支 `yangyizhu8/item172-c3-conv-fix`）。父 `v2.2` §0.2 已按 `e5159` 登记 `v1.0.0` 转正并按 `e5480` 落位 `v1.0.1`。版本号制式自 `v1.0.2` 起统一三段式（见 §0.1，勘误 E-6）；历史台账行保留原标签不改写。以下 C1 基线、提案、待批标记及 §10 索引保留历史原意，C3 实施回填与 C4 登记以本次增量为准。 |
+| 上级规范 | 父 `spec.md` `v2.2`（SHA-256 `1AB3E464C36EF9FBA8BC8642E67CBB87767A94EE9EF331FCD8F668C21BF038D7`，`788` 行）；父 `总方案.md` `v2.1`（SHA-256 `47304B44A5329B53D75D08FDDBC046AA61969F7005075B7521563F0A0EA44580`，`141` 行）；父 `未完成与独立登记清单.md`（SHA-256 `6D959C2329DE17E7871CD8B0AE9BEA4D5C804CD66C15BCDCB8C169DC94081985`，`239` 行）；v2 蓝图 `02_sdd_blueprint_and_roles.md`（SHA-256 `7D3D2DA85CAAB7ADC9440D7FF204A4DDB02CDD8257D570781A72686D6B1C235E`，`268` 行） |
+| 本轮基线（实测） | 本地分支 `yangyizhu8/item172-c3-conv-fix` = `a2d2d7376a1a36a7e4a12f78c77629024899cc3b`（树 `f24e760587a90c6ccd68df065805f30092157bc5`，唯一父 `81bc58bc77682e1efed359efccb2cae47656a37a`）；子规范基线 blob `v1.0.1` = `88,846 B` / `407` 行 / 纯 LF / 无 BOM / SHA-256 `7dbb9e74e8e5365d6b5a171740a04b3946794a0603fb79c22d65ea519078030e`；主树 `main` 保持 HOLD `76e9b6d7447f42fe8cfbdbad537e44c8442eeb34`，`git -c core.quotepath=false --no-optional-locks status --porcelain=v1 -uall` 原始 `9,211,254 B` / `79,101` 行 / SHA-256 `13be6c424ca4ba86b6c3946249da0dd341ca581e4fd5ba6e5c48c52d44f82f5b`（勘误 E-7 统一命令）；本轮在隔离分支 `yangyizhu8/item172-c4-test-align` 以单父提交落位 C4-0 并隔离实施 C4a（5 新文件，停在提交前）；树外证据目录 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`；未合主树/未推送、未改父规范/策略/Rust/交易仓/MEMORY.md/AGENTS |
+| 归属与执行 | 总控 Item172（`e5906` 双批 C4/W5 分层测试路线；`e5974` 批准二合一推进；`e5055` 已批 C1-SDD 仅 L3 草案）；执行：Web 三端执行岗；本轮树外证据目录 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`（备料包 `D:\orca-evidence\quantstudio\item172-e5906-c4-0-and-c4a-design-20261230\` 只读） |
 | 创建日期 | `2026-12-29`（北京时间） |
 
 ## §0 变更控制（SDD 变更台账）
 
 ### 0.1 强制记录字段
-
 每次变更必须在 §0.2 追加一行；以下 7 个字段全部必填，缺一视为未记录（与父 `spec v2.2` §0.1 同口径）：
 
-1. **版本号**：`vMAJOR.MINOR`；`MAJOR` 为范围/工作流边界/门禁规则/验收判据语义变化，`MINOR` 为措辞修订/证据补充/登记行增删。
+1. **版本号**：自 `v1.0.2` 起统一三段式 `vMAJOR.MINOR.PATCH`（勘误 E-6）：`MAJOR` 为范围/工作流边界/门禁规则/验收判据语义变化（L3，如 `v2.0.0`）；`MINOR` 为向后兼容新增能力/流程/工具或写集扩展且不改既有语义（L2，如 `v1.1.0`）；`PATCH` 为措辞修订/证据补充/登记行增删/非语义勘误（L2，如 `v1.0.2`）。历史台账行 `v1.0.0`/`v1.0.1` 保留原标签不回改；本节原两段式 `vMAJOR.MINOR` 定义自 `v1.0.2` 起废止。
 2. **变更原因**：必须指向明确触发源（批准原文/审核退修编号/实测证据路径与行号），禁止空泛原因。
 3. **影响范围**：列出受影响章节、里程碑与工作流。
 4. **审核结论**：仅限 `PASS` / `PASS-WITH-CONDITIONS（列条件）` / `REJECTED（列理由）` / `PENDING`；`PENDING` 或 `REJECTED` 不得进入实施。
 5. **实施结果与验证证据**：给出可核实的路径、字节数/行数/SHA-256；涉及提交须附 commit SHA。
 6. **变更日期**：`YYYY-MM-DD`（北京时间）。
 7. **变更人**：执行变更并送审的会话标识。
-
 ### 0.2 变更台账
 
 | 版本号 | 变更原因 | 影响范围 | 审核结论 | 实施结果与验证证据 | 变更日期 | 变更人 |
 |---|---|---|---|---|---|---|
 | `v1.0.0` | 总控 Item172 `e5055` 批准 C1-SDD 仅 L3 草案；承接 v2 蓝图 `02_sdd_blueprint_and_roles.md`（SHA-256 `7D3D2DA85CAAB7ADC9440D7FF204A4DDB02CDD8257D570781A72686D6B1C235E`）与父 `spec v2.2` §0/§1/§4/§5/§6/§7；在隔离树 `c04344fb` 重跑 v2 选择器并全量实测路径行号底账 | 子规范 §0–§10；四个 `SPEC-CONV-*` 草案提案；工作流 `W1`/`W2`/`W4`/`W5`/`W-Web`（`W3` 仅只读边界）；阶段 `C1-SDD` 与后续 `C2-P0` 等；不改父规范、17 字段、四态与既有阈值 | `PENDING（L3 草案；待独立审核与持有人/总控 L3 终批；C1 与四个 SPEC-CONV 均为 L3；本轮不实施、不宣称生效）` | 三文档落盘隔离树 `docs/item172-ptrade-qmt-recon-sdd-20261229/`（仅草案）；树外证据 `D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\`；父 `spec v2.2` §0.2 挂接行仅拟议 diff 并经树外原件字节副本验证，未写正本；未改代码/测试/记忆/主仓，未 git add/commit/push/merge | `2026-12-29` | 总控 Item172 / Web 三端执行岗（草案 task_fc5a5dd052b6） |
 | `v1.0.1` | L2 PATCH，按 Item 172 `e5456` 批准的 e5456-D1/e5456-D2/e5456-D3/e5456-D4 细化既有契约，确定 D-30、W5 行为分母与双轨解释器边界 | §5.4、§5.5、§5.10、§6、§8，`SPEC-CONV-RECON-001` / `SPEC-CONV-EDGE-001` / `SPEC-CONV-FIXTURE-001` / `SPEC-CONV-DRIFT-001`。父 v2.2 仍为唯一权威，17 字段、四态、`SPEC-W5-TOL-001` 阈值及默认参数不变。工作流 W1/W4/W5/W-Web；阶段 C3-CONV-FIX（M3 下属） | `PASS（规划 r2 独审 PASS 75C86D0A；本增量独审 PASS_WITH_ERRATA E15E75CD + 30 秒复检 356FFB8D；持有人 e5480 批准落位）` | 落位、串行写锁核定后另单实施，实施提交 SHA、实测与验收证据待回填 | 2026-12-30 | Web 三端执行岗 |
+| `v1.0.1（实施回填）` | C3-CONV-FIX 首期十七文件实施回填（不升版，仅补证；触发源：持有人 Item 172 `e5841` 卡片 A 与独立质检审计员 r2 纯 Diff 复审 PASS `51D9BA21`） | §0.2、§8（C3 状态回填）、§10（C3 证据索引）；工作流 `W1`/`W4`/`W5`/`W-Web`；阶段 `C3-CONV-FIX` | `PASS（独立质检审计员 r2 纯 Diff 复审 PASS 51D9BA2161FE469C179270268B89E5FEB3ACDABBA8AD958BD454B4D5C1BAF651；r2 过审清单 64E4A995B7E098B74675215AC96A4315F6CA33F99CC2203963372994C53A7C5F；持有人 e5841 卡片 A 批准本地原子提交）` | 本地分支 `yangyizhu8/item172-c3-conv-fix` 单父提交 `a2d2d7376a1a36a7e4a12f78c77629024899cc3b`（唯一父 `81bc58bc77682e1efed359efccb2cae47656a37a`，树 `f24e760587a90c6ccd68df065805f30092157bc5`，17 文件 `M`，+1930/−255，零 A/D/R/C）；C2-P0 71 passed、受影响回归 352 passed、三端清单 147/147 `uncovered_count=0`（以 r2 过审包为准）；证据 `D:\orca-evidence\quantstudio\item172-e5480-c3-conv-fix-impl-r2-20261230\`、`D:\orca-evidence\quantstudio\item172-e5841-c3-cardA-20261230\`；未改父规范/策略/Rust/交易仓；未合主树/未推送 | `2026-12-30` | Web 三端执行岗（C3 r2 / 卡片 A） |
+| `v1.0.2` | L2 PATCH（已落位隔离分支 `yangyizhu8/item172-c4-test-align`，未合主树/未推送；C4a 隔离实施中）：持有人 Item 172 `e5906` 双批 C4/W5 分层测试路线（D2/D3 均选推荐项 1）+ 独立审核《C4 三标杆分层测试规划》`CONDITIONAL PASS`（报告 SHA-256 `49C5F523E8BD6CE3FBFD0F9893579A7A455D2D8C593A0D17CC7D877A9049BC88`）条件 C-1/C-2/C-3 与勘误 E-4/E-5/E-6/E-7 全量吸收；统一 §0.1 版本号为三段式；登记 `C4-TEST-ALIGN`（C4-0/C4a/C4b）范围、精确写集与报告契约；登记 `T2=C5-REAL-PROBE` 落地关系；C3 实施实证见上一行；主人 Item 172 事件 `e5974` 批准二合一推进（C4-0 落位 + C4a 隔离实施）。定级说明：本版仅登记范围、写集、报告契约与证据回填，不新增或改变任何验收语义/阈值，工具实施另批另行审批，故按 §0.1 归为 PATCH（`v1.0.2`）而非 MINOR。 | §0.1、§0.2、§5.11（新增）、§8、§9、§10；子规范 `v1.0.2`；工作流 `W1`/`W4`/`W5`/`W-Web`（`W3` 仅只读边界）；里程碑 `M3` 下属 C4；不改 `SPEC-W5-TOL-001`/`SPEC-W5-RES-001` 阈值与 `e2267` 三标杆集、§5.1 17 字段、四态枚举、`require_handoff_manifest` 默认 | `CONDITIONAL PASS（独立质检审计员 GLM-5.4 审核裁定 CONDITIONAL PASS，报告 SHA-256 ffea6cb26515a37bce86846d40e7d36b83dbdfe5e81b556236414a1f39e0b9c3；条件 K-1 冻结字段补齐、K-2 tech_etf 真实双端前缀抽取与 top_n 绑定、K-3 metric_rules 与 ptrade_metrics 口径对齐均落入 C4a 实施核验；勘误 E1 PATCH 理由本行闭合、E2 聚合优先级、E3 G8-02/G8-04 固定日期 n=4、E4 清单 U-CONV-23 事实更新、E5 本地 CSV utf-8-sig BOM 容忍均落入 C4a 实施；主人 Item 172 事件 e5974 批准二合一推进）` | 隔离树单父提交落位于分支 `yangyizhu8/item172-c4-test-align`（基线/唯一父 `a2d2d7376a1a36a7e4a12f78c77629024899cc3b`，精确 2 文件：本 `spec.md` 与 `未完成与独立登记清单.md`）；C4a 隔离实施中（5 新文件，停在提交前）；树外证据目录 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`；未合主树/未推送、未改父规范/策略/Rust/交易仓/MEMORY.md/AGENTS；备料证据 `D:\orca-evidence\quantstudio\item172-e5906-c4-0-and-c4a-design-20261230\`（只读） | `2026-12-30` | Web 三端执行岗（树外备料） |
 
 ### 0.3 父规范 §0.2 单行挂接登记（仅拟议，不落盘）
 
@@ -310,6 +310,25 @@
 | `AC-CONV-DRIFT-03` | R1–R15 凭据扫描全零命中（只报计数、不输出命中值）；三文档纯 LF/UTF8 无 BOM/尾空白 0/无 EOF 多空行、结构 H1/围栏/表格列数一致；所有 diff/replay 用 `git -c core.autocrlf=false`、`apply --check --whitespace=error-all` rc0 且逐字节一致；MANIFEST 全量复算 0 不符；父正本/r1 包零写零漂移 | §7.4 可核；`doc_structure_result.txt`、`credential_scan_result.txt`、`complete_diff_replay_check.txt`、`r1_complete_diff_replay_check.txt`、`MANIFEST-SHA256.txt` 逐项复算；受保护基线既有文件不动（O-1） | W-CONV-07；C1/r2 |
 | `AC-CONV-DRIFT-04` | 写集/串行/四零/占用/父正本保护：仅隔离树原三文档可写（非主树）；父正本与 r1 包零写零漂移；主树 HOLD `76e9b6d7` 前后一致；Item9 `W1`/`W5`/`W2`/`W4` 唯一写者串行；Item53/95 Phase2 前总控定写集顺序；SOP 仅 QMT 内置约束、水位仅本地 DuckDB 复权只读；四零/占用声明齐备 | §2.3/§3.1/§3.2 与树外基线/after 证据可核；`r2_baseline_before.*`、`r2_*_after.*`、`four_core_status.*`、`occupancy_current.*`；父正本三件与 r1 包全文件哈希前后一致；越界即停 | W-CONV-08；C1/r2 |
 
+### 5.11 C4-TEST-ALIGN 测试对齐批登记（`v1.0.2` L2 PATCH；不新增/不放宽阈值）
+
+> 本小节只登记范围、写集、报告契约与既有证据边界；`SPEC-W5-TOL-001` 数值阈值、`SPEC-W5-RES-001` 三标杆集、§5.1 17 字段、四态枚举与默认均原样不变。三标杆 `e2267`（CANSLIM、周频小市值（三层止损）、tech_etf MVO）为既定前提，非待裁（勘误 E-5）。
+
+1. **授权与阶段关系**：持有人 Item 172 `e5906`（2026-12-30）批准 D2/D3（均选推荐项 1）：先 `C4-0` 规范登记 + 建 `C4a`/`C4b` 离线工具 → 实跑 T1 暴露真实缺口后按需小修转换器复跑 → 再进 T2 真平台回测对账（仅平台回测/模拟测试环境，零实盘资金、不发实单、不改账户/开关）。
+   - **C-3 · T2 与 C5-REAL-PROBE 关系**：T2 即 §8 既有 `C5-REAL-PROBE`（`e2267` 3 策略真机复算）的可执行落地，`T2 ⊂ C5-REAL-PROBE`；C5 保留为真机里程碑伞，不另立并行里程碑。T2 仍须按 §8 `C5-REAL-PROBE` 取得明确平台窗口、授权与独立审核，未批不连客户端/平台。
+   - **T1/T2 关系**：T1 为离线三标杆端到端实战与主人可读验收包（不连平台/网络/生产库）；T2 为真平台回测对账（仅平台回测/模拟测试）。T1 暴露的转换器框架缺陷（如 CANSLIM 17 处 f-string 触发 F-1/F-2/F-3 双轨门）走 `C3-FOLLOWUP` 另案小修后复跑，不塞入 C4 写集。
+2. **C-1 · `tech_etf` 排名/权重日志抽取（R1 更正）**：CANSLIM（`log.info(f'FUN ...')` 仅计数）与周频三层（`QS_FUNNEL_AUDIT`/`QS_REBALANCE_AUDIT` 仅计数、`QS_STOP_AUDIT` 仅退出清单）在现行基线不打印完整选股清单；`tech_etf` 源码 L347–349 打印全池完整评分排名（`code=score, ...`，前 `top_n` 即 `selected`）、L412–413 打印逐标的「目标权重 %.3f 市值 %.0f」，且本地经 `ptrade_api.py:75` `LogWrapper` → stderr、平台 `Log.txt` 亦可取得。`C4a` 的 `scripts/w5_platform_reconcile.py` 必须内置 `tech_etf` 评分排名与目标权重日志抽取器（双端同解析器），使 `tech_etf` 的 W5 逻辑/选股维度可在 T2 正式判定；日志缺失、重复/乱序或权重行不完整时按 `UNKNOWN` 阻断，不得反推/补零。该抽取器只读日志，不改引擎/转换器/策略。
+3. **C-2 · CANSLIM 与周频三层止损结构性缺证**：现行基线无任何生产代码导出 `logic_trace`/`decisions.csv`（`result_exporter.py:13-16` 仅导出 `config.csv`/`trades.csv`/`daily_stats.csv`/`benchmark.csv`，另含 `ptrade_metrics*`/`round_trips.csv`；全树 grep 仅 `compare_roundtrip.py` 消费 `logic_trace`/`decisions.csv`），且两只策略日志不打印选股集合；在 C4 现行写集与策略源码冻结红线下，这两只的 T2 正式 W5「逻辑与每日选股」维度**必然**触发 `UNKNOWN` 阻断（非「可能」）；T2 对它们仍照常输出可运行性、静态、成交/曲线/指标维度与工程诊断，但不得改判 `PASS`。若需正式通过，须经主人另批补证包（本地 `decisions` 导出 + 转换器注入选股日志，涉引擎/转换器核心改动，属另案 L2、独立写锁与独审），本批不自行改规范放宽缺证规则。
+4. **C4-TEST-ALIGN 精确写集（均须另批隔离树实施；本批只登记）**：
+   - `C4-0`（文档批，本候选）：`docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md`、`未完成与独立登记清单.md`；`总方案.md` 不动（L2 PATCH 不改范围/里程碑总表）。
+   - `C4a`（对账与正式判定核心，5 文件白名单，详见树外 `C4a_DESIGN.md`）：新增 `quantstudio/strategy_compiler/validators/w5_acceptance.py`、`scripts/w5_platform_reconcile.py`、`config/item172_test_suite.json`、`tests/item172_c2_p0/test_w5_acceptance_formal.py`、`tests/item172_c2_p0/test_w5_platform_reconcile.py`；零修改转换器/引擎/既有校验器/策略/Rust。
+   - `C4b`（T1 编排 + 7 段中文 HTML 报告 + E-3 命名清理）：新增 `scripts/item172_conversion_acceptance.py`、`scripts/item172_acceptance_report.py`、`tests/item172_c2_p0/test_item172_t1_acceptance.py`；仅函数改名（零行为改动）`tests/test_qmt_instrument_snapshot.py::test_broken_read_failure_directory_path`、`tests/item172_c2_p0/test_three_end_parity_and_drift_meta.py::test_three_end_w5_behavior_parity_gap_xfail`。
+   - 禁写红线：策略源码 `quantstudio/backtest/strategies/**`、`ptrade/**`；全部 `.rs`/Path B 产物；转换器核心 `source_import*.py`/`render*.py`/`validate_ptrade_portability.py`/`scan_lookahead.py`/`orchestrator.py`（T1 暴露框架缺陷走 `C3-FOLLOWUP` 另案）；`scripts/align_diff_report.py`/`compare_roundtrip.py`/`ptrade_log_parse.py` 只读复用不改；`C4-SYNC-CONSUME`/主树同步/交易仓隔离 HOLD 另批。
+5. **T1/T2 报告契约**（沿用规划 `01_test_stages_and_acceptance_plan.md` 与 `02_scope_and_spec_delta_assessment.md`；勘误 E-4 已修正：`scripts/align_diff_report.py` 旧 `residual_pct<0.005` 位于 `:204-206`，`TOL_NAV=0.005` 位于 `:26-27`，与 `quantstudio/strategy_compiler/validators/compare_roundtrip.py:107/118` 均仅诊断）：
+   - T1：3 标杆×双目标 6 格；PTrade 静态+3.5/3.11 双轨+source 前视+影子容差 0；QMT 仅静态（Py3.6/GBK/无文件 IO/API 白名单/8 WARN+T+1）并显式标注「QMT 真平台未运行（待 T2）」；输出 7 段中文自包含 HTML 报告 + `acceptance.json` + `tables/` + `evidence/MANIFEST-SHA256.txt`；不得写「正式 W5 通过」。
+   - T2：固定窗口 `2026-07-01~2026-07-31`、初资 `100,000`、基准 `000300.SS`、前复权、佣金 `0.00035`/最低 `5` 元、卖印花 `0.0005`（2023-08-28 后本地实际）、过户 `0.00001`、滑点显式 `0.0`；输出正式 W5 四态判定 + 工程诊断单；退出码 `0=PASS`、`1=FAIL`、`2=UNKNOWN/BLOCKED`、`3=输入/环境错误`，任一非 0 保留原证据不得重跑刷绿。
+   - QMT 无既有数值容差，不新设阈值；仅运行/静态/诊断，不得宣称 QMT 数值对齐通过。新增任何阈值/新 verdict 语义/放宽缺证规则须按三段制走 `v2.0.0`（MAJOR，L3）并同步父规范/总方案。
+
 ## §6 三端同源与 parity
 
 1. **同一内核、三端薄壳**：CLI（`qs-compile` 等）、PyQt（`quantstudio/gui/`）、Web（`quantstudio/web/`、`webapp/`）调用同一内核；禁止两套实现导致行为分叉；W4 仅 CLI 豁免；智能体模块不属于三端范围。
@@ -373,9 +392,13 @@
 | C1-SDD（本轮） | L3 草案；总控 `e5055` 已批仅草案 | 本目录三文档；四 `SPEC-CONV-*` 提案；父 §0.2 挂接行仅拟议；树外证据/选择器底账/检查 | 仅隔离树三文档+树外证据 | 独立审核/持有人 L3 终批；不改父正本/代码；未批不宣称标准生效 |
 | C2-P0（P0 最小闭环） | L2-Lite；依赖 C1 L3 终批；PTrade 优先 | PTrade 3.5/3.11 静态夹具、滑点差异、逐笔字段/UNKNOWN-FAIL、source 前视反例；QMT 首期仅 3.6.8/GBK/ContextInfo/无文件 IO/八 WARN/T+1/D-30 mock 静态夹具；P0 合成冒烟强制标注 | 隔离 worktree 的 `tests/**`、`scripts/` 只读对账适配/文档/`config`（精确白名单另报）；**零生产源码改动**；若需改生产→C3 | 修前红/修后绿（离线）；不触真机/生产；不把 P0 当正式验收；独立审核 |
 | C3-CONV-FIX | L2/L3 框架修复；依赖 C1 终批+另批写集/锁/串行 | 已批项：`validate_ptrade_portability` 3.5/3.11 `feature_version`、source 前视门禁、D-30 内嵌常量（§5.5）、ST/新股/一字/停牌/费用/空 CSV/残余 R1/R2 等（按另批） | 隔离树精确白名单（按父 `spec` §§3.3/4.4 与另批提案）；策略/Rust/未批/26-SDD 禁写 | 独审、S54/E_iso/测试/策略零改哨兵；不调阈值；不宣称真机；Item 9 W1/W5/W2/W4 串行 |
+| C4-TEST-ALIGN（C4-0/C4a/C4b） | L2 PATCH 登记（C4-0）+ C4a/C4b 工具新增；持有人 Item 172 `e5906` 已批路线（D2/D3 推荐项 1）；依赖 C3 实施 `a2d2d737`；C4-0 落位与 C4a/C4b 隔离实施分别另批；T1 运行与 T2 平台窗口再另批 | C4-0：子规范 `v1.0.2` 与清单增量；C4a：对账与正式 `SPEC-W5-TOL-001` 评估器 + `tech_etf` 日志抽取 + 平台别名 fail-closed 适配器 + 可证伪单测（5 文件白名单见 §5.11）；C4b：T1 编排、7 段中文 HTML 报告、E-3 两测试函数改名（零行为） | 新增文件按 §5.11；隔离 worktree 另批；策略/Rust/转换器核心/引擎/既有诊断脚本零改 | 独审 + 二合一批准卡放行 C4-0 落位与 C4a 实施；C4a/C4b 离线回归 `rc=0`、凭据 0 命中；不改阈值/17 字段/四态/默认；T2 正式判定缺证即 `UNKNOWN` 阻断 |
 | C4-SYNC-CONSUME | L2/L3 跨仓/主树同步+受管消费（另批） | 本地主树合法同步最新 tip（当前新树已在 `c04344fb` 对象；父主树仍 HOLD `76e9b6d7`）；v1.6 受管/三端入口与测试回归；17 字段双锚 | 另批批准路径；交易仓零交叉；主仓同步按铁律 14 另批 | 持有人批准+独审+双远端/交易仓门；本岗不做 |
 | C5-REAL-PROBE | 真机只读窗口；另批 | QMT 2.1.36.0/PTrade 最小只读核验（版本/ContextInfo/行情窗口/状态/费用/撮合/日志）与 e2267 3 策略 T1 真机复算；QMT 舱二容差/标杆后置另裁 | 仅批准客户端/真机/只读切片；不写生产、不发单、不改开关 | 总控/持有人明确窗口+授权+独审；未知/失败照实记；未批不连客户端 |
 
+- **C3-CONV-FIX 状态（`v1.0.2` 回填）**：首批 17 文件已按 `a2d2d737` 实施并过审提交（见 §0.2 `v1.0.1（实施回填）` 行）；T1 首跑若暴露转换器缺陷（如 CANSLIM f-string 触发 F-1/F-2/F-3 双轨门），走 `C3-FOLLOWUP` 另案小修后复跑，不塞入 C4。
+- **T2 = C5-REAL-PROBE 落地（C-3）**：`T2` 真平台回测对账是 `C5-REAL-PROBE` 中 `e2267` 3 策略真机复算的可执行落地（`T2 ⊂ C5-REAL-PROBE`）；C5 保留为里程碑伞，窗口/授权/独立审核要求不变；不另立并行里程碑。
+- **排期位（`v1.0.2`）**：`C4-TEST-ALIGN` 位于 P1（`C3-CONV-FIX` 之后）；`C4-SYNC-CONSUME` 仍独立 HOLD 另批；`C5-REAL-PROBE`/T2 位于 P2。
 - **P0/P1/P2 相对工期与前置**：P0=C2-P0（C1 终批后相对 2–3 个工作日草案量，不承诺日历）；P1=C3-CONV-FIX 与 C4-SYNC-CONSUME（按批 2–4 个工作日草案量，须写锁/串行/独审）；P2=C5-REAL-PROBE 与长期维护（真机窗口/授权另行排期，舱二后置）。均相对工期、具体日历由总控另定。
 - 阶段 1A 正式 W5 三标杆实施/验收另批（PTrade 优先）与 C2-P0 强制标注隔离；C1/C2 不得宣称正式 W5 通过。
 
@@ -384,7 +407,7 @@
 1. **问题键与两轮退审**：以「事项ID+验收项/SPEC-ID+根因键」累计正式独审实质 REJECT，上限 2 轮；`Pre-Audit` 机检拦回/`PASS_WITH_ERRATA` 勘误/限流/外部等待不计；同键同包 `NO-DELTA` 不免终验、不自动放行。
 2. **退化熔断**：以「事项ID+验收项」按阻断项身份同基线比对；已通过项退化或旧阻断项复发（修 B 坏 A）即熔断；连续 2 轮相邻阻断数净降<=0 亦熔断；由总控呈报，主人裁定最高；不新增自动回滚/改码/生产权限。
 3. **停点**：基线漂移、写集越界、R1–R15 命中、敏感值/凭据异常、父正本被写、同问题连续 3 次失败、独审阻断不降、未批先改码、策略/Rust/生产触碰任一项即停报并保留现场；不后台重跑、不重采刷绿。
-4. **三行状态灯（当前）**：① 收敛态 🟡（L3 草案待终批；基线 `c04344fb`）；② 距 Done：待独立审核 + L3 终批 + 父挂接行批准后写入（当前阻断净变化 0）；③ 唯一硬阻塞：尚未取得 L3 终批/独立审核与父正本写授权（等待条件=总控/持有人裁定；不得自行写入）。
+4. **三行状态灯（`v1.0.2`，2026-12-30）**：① 收敛态 🟢（C4-0 经独立质检审计员（GLM-5.4）`CONDITIONAL PASS`（报告 SHA-256 `ffea6cb2…0b9c3`）并获主人 `e5974` 批准，已在隔离分支 `yangyizhu8/item172-c4-test-align` 单父提交落位；C4a 5 文件隔离实施中）；② 距 Done：C4a 离线回归与 Pre-Audit → C4a 实施独审（核验 K-1/K-2/K-3 与 E1–E5 闭合）→ C4b → T1 实跑 → T2（阻断净变化 0）；③ 当前边界：未合主树、未推送、未合入父规范；C4a 停在提交前待独立审核。
 
 ## §10 追溯索引（需求 → 规范 → 永久 ID → 阶段 → 证据）
 
@@ -403,5 +426,8 @@
 | GAP-CONV-12/13 基线漂移/写集 | 任务基线与本轮选择器实测 | 本 `v1.0.0` §4.4、§2.3、§5.10 | `SPEC-CONV-DRIFT-001`；`AC-CONV-DRIFT-02/04` | C1 登记；前后快照/底账树外；无提交 |
 | W-CONV-03/AC 永久定义与边界前视闭环 | 蓝图 §3.1；父 `spec v2.2` §4.1/§4.2/§4.4/§4.5 | 本 `v1.0.0` §5.8/§5.9/§5.10 | `SPEC-CONV-EDGE-001`；`SPEC-CONV-FIXTURE-001`；`AC-CONV-EDGE-01/05`；`AC-CONV-FIXTURE-01` | C1 定义表+七类边界/source 前视小节；GAP-CONV-01/02/03/04/05/06/07/08/09/14 逐项映射；C2-P0 夹具另批；证据树外 r2 检查与底账 |
 | 父 §0.2 单行挂接 | 蓝图 §2/§3.1；父 `spec v2.2` §0.2 | 本 `v1.0.0` §0.3 | 本 `v1.0.0` 挂接 | 仅拟议 diff+树外字节副本验证；未写正本；终批后同写者顺序写 |
+| C4-TEST-ALIGN / T2=C5 / C3 实施回填 | 父 `spec v2.2` §4.5 `SPEC-W5-TOL-001`/`SPEC-W5-RES-001`；持有人 Item 172 `e5906`；独审 `49c5f523` | 本 `v1.0.2` §0.1/§0.2/§5.11/§8/§9 | `AC-CONV-RECON-02`；C4-TEST-ALIGN 登记 | C3 `a2d2d737` 实施回填；C4-0 经独审 `CONDITIONAL PASS`（`ffea6cb2…0b9c3`）与主人 `e5974` 批准在隔离分支 `yangyizhu8/item172-c4-test-align` 落位（未合主树/未推送）；C4a 隔离实施中（未提交）；C4b 待另批实施；证据 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`（备料 `D:\orca-evidence\quantstudio\item172-e5906-c4-0-and-c4a-design-20261230\` 只读） |
 
 **证据目录（树外，平铺，不设子目录）**：`D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\`；含选择器底账/摘要/差异、锚点实测、父原件字节副本与拟议单行补丁、完整可重放 diff、离线结构/行号/R1–R15/Pre-Audit 日志、四核现状、前后快照、`REPORT.md`、`MANIFEST-SHA256.txt`。
+
+**`v1.0.2` 证据目录（树外，平铺，不设子目录）**：备料包 `D:\orca-evidence\quantstudio\item172-e5906-c4-0-and-c4a-design-20261230\`（`spec_c4_0_candidate.md`、`spec_v101_to_c4_0.diff`、`uncompleted_list_c4_0_candidate.md`、`uncompleted_list_delta.diff`、`C4a_DESIGN.md`、`REPORT.md`、`MANIFEST-SHA256.txt` 与机检回执，只读）；本轮 C4-0 落位与 C4a 隔离实施证据目录 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`（回执、离线测试日志、凭据扫描、HOLD 零漂移证明、Pre-Audit、`REPORT.md`、`MANIFEST-SHA256.txt`）。
