@@ -1,0 +1,170 @@
+{
+  "schema_version": "item172_test_suite_v1",
+  "suite_id": "item172_c4a_test_suite_v1",
+  "baseline_commit": "a2d2d7376a1a36a7e4a12f78c77629024899cc3b",
+  "spec_version": "v1.0.2",
+  "window": {"start": "2026-07-01", "end": "2026-07-31"},
+  "capital": "100000",
+  "benchmark": "000300.SS",
+  "adjustment": "pre",
+  "engine_profile": "daily-bar-v1",
+  "match_price_mode": "close",
+  "slippage": "0.0",
+  "currency": "CNY",
+  "decision_precision": 3,
+  "costs": {
+    "commission_rate": "0.00035",
+    "min_commission": "5.0",
+    "stamp_tax_rate_default": "0.001",
+    "stamp_tax_rate_sell_after_20230828": "0.0005",
+    "transfer_fee_rate": "0.00001",
+    "slippage_rate": "0.0"
+  },
+  "metric_rules": {
+    "id": "qs_w5_metric_rules_v1",
+    "annual_trading_days": 250,
+    "risk_free_rate": "0.03",
+    "std_ddof": 0,
+    "volatility_divisor": "calendar_business_day_span",
+    "win_rate_pairing": "per_sell_trade",
+    "recompute_both_ends": true,
+    "reuse_self_reported_metrics": false
+  },
+  "strategies": [
+    {
+      "id": "canslim",
+      "name": "CANSLIM突破成长选股策略",
+      "source_path": "quantstudio/backtest/strategies/CANSLIM突破成长选股策略.py",
+      "bytes": 21181,
+      "sha256": "53262acd2db3d47e3b37e9036c5b1a32e47f9dc347c6a9d674923f2df11891bf",
+      "selection_evidence": "structural_unknown"
+    },
+    {
+      "id": "weekly_smallcap",
+      "name": "周频小市值成长动量（三层止损）",
+      "source_path": "quantstudio/backtest/strategies/周频小市值成长动量（三层止损）.py",
+      "bytes": 22089,
+      "sha256": "3e3bbdedc1a9bf6c0d239f52a5a61ede7529ce06fd696b05be990ea4ebe00b08",
+      "selection_evidence": "structural_unknown"
+    },
+    {
+      "id": "tech_etf",
+      "name": "tech_etf_mvo_rotation_quantstudio",
+      "source_path": "quantstudio/backtest/strategies/tech_etf_mvo_rotation_quantstudio.py",
+      "bytes": 15889,
+      "sha256": "df481d055b18ac7aa8fef24fe9342fe2a83e57312cfef3114ccc9c0e9c8e0053",
+      "selection_evidence": "tech_etf_log"
+    }
+  ],
+  "tech_etf_log_extractor": {
+    "top_n": 3,
+    "weight_decimals": 3,
+    "score_decimals": 3,
+    "source_lines": "L347-349,L412-413",
+    "strategy_id": "tech_etf_mvo_rotation",
+    "local_prefix": "HH:MM:SS LEVEL quantstudio.backtest.ptrade_api: ",
+    "platform_prefix": "YYYY-MM-DD HH:MM:SS - INFO - "
+  },
+  "w5_thresholds": {
+    "selection_symmetric_diff": 0,
+    "selection_order_errors": 0,
+    "weight_exact_at_decision_precision": true,
+    "curve_max_abs_pp": "0.01",
+    "curve_rms_pp": "0.005",
+    "metric_pct_abs_pp": "0.01",
+    "sharpe_abs": "0.01",
+    "trades_diff": 0
+  },
+  "qmt_numeric_tolerance": null,
+  "exit_codes": {"PASS": 0, "FAIL": 1, "UNKNOWN": 2, "INPUT_ERROR": 3},
+  "report_contract": {
+    "t1_html_sections": 7,
+    "t2_quality_sections": 7,
+    "encoding": "utf-8",
+    "line_endings": "lf",
+    "bom": false
+  },
+  "required_frozen_fields": [
+    "window",
+    "benchmark",
+    "initial_capital",
+    "currency",
+    "adjustment",
+    "fees",
+    "slippage",
+    "match_mode",
+    "data_snapshot_sha256",
+    "local_version",
+    "platform_version",
+    "library",
+    "flows_adjusted",
+    "decision_precision",
+    "adjustment_anchor",
+    "timezone",
+    "calendar_sha256",
+    "code_mapping_sha256",
+    "data_snapshot",
+    "qmt_environment",
+    "strategy_source_sha256",
+    "converted_artifact_sha256",
+    "artifact_sha256",
+    "top_n"
+  ],
+  "adjustment_anchor_required_fields": [
+    "mode",
+    "anchor_date",
+    "factor_snapshot_sha256",
+    "per_code_anchor_verified"
+  ],
+  "data_snapshot_required_fields": [
+    "backup_id",
+    "wal_closed",
+    "per_table_sha256"
+  ],
+  "qmt_environment": {
+    "version": "2.1.36.0",
+    "python": "3.6.8",
+    "numpy": "1.19.1",
+    "pandas": "0.22.0",
+    "pytz": "UNAVAILABLE",
+    "timer_in_backtest": "NOT_TRIGGERED",
+    "full_market_snapshot": "NOT_PROVIDED",
+    "file_io": "FORBIDDEN",
+    "encoding": "gbk",
+    "unknowns": [
+      "np.linalg.inv/ewm/rolling 行为未证实",
+      "ContextInfo 跨 bar 持久化未证实",
+      "run_daily 坍缩行为未证实",
+      "面板参数与导出格式未核定",
+      "get_market_data_ex 末根未核定",
+      "passorder T+1 行为未核定",
+      "复权锚未核定"
+    ]
+  },
+  "platform_adapters": {
+    "allowed_files": {
+      "log": ["Log.txt"],
+      "trades_csv": ["trades.csv", "成交明细.csv", "委托成交明细.csv"],
+      "daily_csv": ["daily.csv", "净值曲线.csv", "每日净值.csv"],
+      "summary_json": ["summary.json"]
+    },
+    "trades_columns": {
+      "time": ["time", "datetime", "成交时间"],
+      "code": ["code", "证券代码", "股票代码"],
+      "side": ["side", "direction", "买卖方向", "操作"],
+      "price": ["price", "成交价", "成交价格"],
+      "qty": ["qty", "volume", "成交数量", "数量"],
+      "amount": ["amount", "成交金额"],
+      "fee": ["fee", "费用", "手续费", "佣金"],
+      "pnl": ["pnl", "盈亏", "已实现盈亏"],
+      "status": ["status", "状态"]
+    },
+    "trades_required": ["time", "code", "side", "price", "qty"],
+    "daily_columns": {
+      "date": ["date", "日期"],
+      "equity": ["equity", "total_asset", "组合净值", "总资产"],
+      "benchmark": ["benchmark", "基准", "基准点位"]
+    },
+    "daily_required": ["date", "equity"]
+  }
+}
