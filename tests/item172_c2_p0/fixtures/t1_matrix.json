@@ -1,0 +1,46 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "t1_scenario": {
+    "scenario_id": "same_day_buy_then_sell_rejected",
+    "bought_today": 100,
+    "available_sell_qty": 0,
+    "same_day_sell_requested": 100,
+    "expected_result": "T1_ENFORCED_SELL_REJECTED",
+    "expected_fill_status": "SKIPPED",
+    "expected_sellable_next_day": 100
+  },
+  "historical_anchors": [
+    {
+      "path": "docs/evidence/qmch-fee-probe-conclusion-20261022.md",
+      "line": 54,
+      "contains": "QMCH-03 T+1"
+    },
+    {
+      "path": "docs/evidence/qmch-fee-probe-conclusion-20261022.md",
+      "line": 66,
+      "contains": "T1_ENFORCED_SELL_REJECTED"
+    },
+    {
+      "path": "docs/evidence/qmch-fee-probe-conclusion-20261022.md",
+      "line": 70,
+      "contains": "撤回声明"
+    },
+    {
+      "path": "knowledge/registry.md",
+      "line": 148,
+      "contains": "已锚定（2026-10-22 端测：T+1 生效"
+    },
+    {
+      "path": "knowledge/registry.md",
+      "line": 148,
+      "contains": "已作废"
+    },
+    {
+      "path": "tests/qmt_stub.py",
+      "line": 400,
+      "contains": "T+1"
+    }
+  ]
+}

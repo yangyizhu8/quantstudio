@@ -1,0 +1,284 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "valid_handoff": {
+    "artifact_id": "demo_strategy",
+    "ptrade_backtest_path": "fixtures/demo_strategy_ptrade.py",
+    "ptrade_backtest_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "alignment_report_path": "fixtures/alignment_report.json",
+    "alignment_verdict": "PASS",
+    "spec_ref": "spec §5.1 v1.0",
+    "source_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "alignment_basis": "window=2024-01-01..2025-12-31;universe=CSI300;bench=000300.SH",
+    "equiv_report_path": "fixtures/equiv_report.json",
+    "equiv_report_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "contract_table_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "transform_policy": "ptrade-default/daily-bar-v1",
+    "source_strategy_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "db_path_requested": "D:/data/quantstudio.db",
+    "db_path_used": "D:/data/quantstudio.db",
+    "producer_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "created_at": "2026-12-15T10:30:00+08:00"
+  },
+  "cases": [
+    {
+      "case_id": "trade_missing_fill_price",
+      "groups": ["trades"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["trades[0].fill_price"],
+      "expected_codes": ["missing_fill_price"],
+      "trades": [
+        {
+          "time": "2026-01-05T09:31:00+08:00",
+          "code": "510300.SH",
+          "direction": "buy",
+          "price": "4.000",
+          "qty": 1000,
+          "fee": "5.00",
+          "status": "filled",
+          "fill_price": null
+        }
+      ]
+    },
+    {
+      "case_id": "trade_fill_price_present",
+      "groups": ["trades"],
+      "expected_status": "WITHIN",
+      "expected_blocked": false,
+      "expected_missing": [],
+      "expected_codes": [],
+      "trades": [
+        {
+          "time": "2026-01-05T09:31:00+08:00",
+          "code": "510300.SH",
+          "direction": "buy",
+          "price": "4.000",
+          "qty": 1000,
+          "fee": "5.00",
+          "status": "filled",
+          "fill_price": "4.000"
+        }
+      ]
+    },
+    {
+      "case_id": "trade_fill_price_zero_not_coerced",
+      "groups": ["trades"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["trades[0].fill_price"],
+      "expected_codes": ["missing_fill_price"],
+      "trades": [
+        {
+          "time": "2026-01-05T09:31:00+08:00",
+          "code": "510300.SH",
+          "direction": "buy",
+          "price": "4.000",
+          "qty": 1000,
+          "fee": "5.00",
+          "status": "filled",
+          "fill_price": 0
+        }
+      ]
+    },
+    {
+      "case_id": "selection_missing_code",
+      "groups": ["selection"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["selection[0].decisions[0].code"],
+      "expected_codes": [],
+      "selection": [
+        {
+          "date": "2026-01-05",
+          "decisions": [
+            {"code": "", "weight": "1"}
+          ]
+        }
+      ],
+      "counterpart_selection": [
+        {
+          "date": "2026-01-05",
+          "decisions": [
+            {"code": "510300.SH", "weight": "1"}
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "selection_code_symmetric_diff",
+      "groups": ["selection"],
+      "expected_status": "FAIL",
+      "expected_blocked": true,
+      "expected_missing": [],
+      "expected_codes": ["selection_symmetric_diff"],
+      "selection": [
+        {
+          "date": "2026-01-05",
+          "decisions": [
+            {"code": "510300.SH", "weight": "1"}
+          ]
+        }
+      ],
+      "counterpart_selection": [
+        {
+          "date": "2026-01-05",
+          "decisions": [
+            {"code": "510500.SH", "weight": "1"}
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "curve_missing_day",
+      "groups": ["curve"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["curve.daily:2026-01-06"],
+      "expected_codes": ["missing_day"],
+      "expected_dates": ["2026-01-05", "2026-01-06"],
+      "curve": {
+        "initial": "1",
+        "flows_adjusted": true,
+        "daily": [
+          {"date": "2026-01-05", "equity": "1.000"}
+        ]
+      }
+    },
+    {
+      "case_id": "curve_duplicate_key",
+      "groups": ["curve"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["curve.daily:2026-01-06"],
+      "expected_codes": ["duplicate_key"],
+      "expected_dates": ["2026-01-05", "2026-01-06"],
+      "curve": {
+        "initial": "1",
+        "flows_adjusted": true,
+        "daily": [
+          {"date": "2026-01-05", "equity": "1.000"},
+          {"date": "2026-01-05", "equity": "1.010"}
+        ]
+      }
+    },
+    {
+      "case_id": "curve_nonfinite_value",
+      "groups": ["curve"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["curve.daily[1].equity"],
+      "expected_codes": ["non_finite"],
+      "expected_dates": ["2026-01-05", "2026-01-06"],
+      "curve": {
+        "initial": "1",
+        "flows_adjusted": true,
+        "daily": [
+          {"date": "2026-01-05", "equity": "1.000"},
+          {"date": "2026-01-06", "equity": "NaN"}
+        ]
+      }
+    },
+    {
+      "case_id": "curve_nonpositive_initial",
+      "groups": ["curve"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["curve.initial"],
+      "expected_codes": ["non_positive_initial"],
+      "expected_dates": ["2026-01-05"],
+      "curve": {
+        "initial": "0",
+        "flows_adjusted": true,
+        "daily": [
+          {"date": "2026-01-05", "equity": "1.000"}
+        ]
+      }
+    },
+    {
+      "case_id": "metrics_missing_precision",
+      "groups": ["metrics"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["metrics.sharpe"],
+      "expected_codes": ["missing_precision"],
+      "metrics": {
+        "total_return_pp": "1.00",
+        "excess_return_pp": "0.50",
+        "max_drawdown_pp": "0.10",
+        "annual_return_pp": "1.00",
+        "annual_volatility_pp": "10.00",
+        "sharpe": 1.0,
+        "win_rate_pp": "50.00",
+        "trades": "2"
+      }
+    },
+    {
+      "case_id": "metrics_threshold_exceeded",
+      "groups": ["metrics"],
+      "expected_status": "FAIL",
+      "expected_blocked": true,
+      "expected_missing": [],
+      "expected_codes": ["metric_threshold_exceeded"],
+      "metrics": {
+        "total_return_pp": "1.00",
+        "excess_return_pp": "0.50",
+        "max_drawdown_pp": "0.10",
+        "annual_return_pp": "1.00",
+        "annual_volatility_pp": "10.00",
+        "sharpe": "1.00",
+        "win_rate_pp": "50.00",
+        "trades": "2"
+      },
+      "metric_deltas": {
+        "total_return_pp": "0.02"
+      }
+    },
+    {
+      "case_id": "handoff_missing_field",
+      "groups": ["handoff"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": ["handoff.contract_table_sha256"],
+      "expected_codes": [],
+      "handoff_remove": ["contract_table_sha256"]
+    },
+    {
+      "case_id": "handoff_verdict_pass",
+      "groups": ["handoff"],
+      "expected_status": "WITHIN",
+      "expected_blocked": false,
+      "expected_missing": [],
+      "expected_codes": [],
+      "handoff_verdict": "PASS"
+    },
+    {
+      "case_id": "handoff_verdict_degraded",
+      "groups": ["handoff"],
+      "expected_status": "DEGRADED",
+      "expected_blocked": true,
+      "expected_missing": [],
+      "expected_codes": ["verdict_degraded_not_pass"],
+      "handoff_verdict": "DEGRADED"
+    },
+    {
+      "case_id": "handoff_verdict_fail",
+      "groups": ["handoff"],
+      "expected_status": "FAIL",
+      "expected_blocked": true,
+      "expected_missing": [],
+      "expected_codes": ["verdict_blocked"],
+      "handoff_verdict": "FAIL"
+    },
+    {
+      "case_id": "handoff_verdict_unknown",
+      "groups": ["handoff"],
+      "expected_status": "UNKNOWN",
+      "expected_blocked": true,
+      "expected_missing": [],
+      "expected_codes": ["verdict_blocked"],
+      "handoff_verdict": "UNKNOWN"
+    }
+  ]
+}

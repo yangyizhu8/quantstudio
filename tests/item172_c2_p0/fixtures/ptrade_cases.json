@@ -1,0 +1,78 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "syntax_cases": [
+    {
+      "case_id": "fstring_py35_incompatible",
+      "code": "x = f'{1}'\n",
+      "py35_ok": false,
+      "py311_ok": true
+    },
+    {
+      "case_id": "walrus_py35_incompatible",
+      "code": "if (n := 1):\n    pass\n",
+      "py35_ok": false,
+      "py311_ok": true
+    },
+    {
+      "case_id": "match_py35_incompatible",
+      "code": "match x:\n    case 1:\n        pass\n",
+      "py35_ok": false,
+      "py311_ok": true
+    },
+    {
+      "case_id": "plain_py35_and_py311_ok",
+      "code": "x = 1\n",
+      "py35_ok": true,
+      "py311_ok": true
+    }
+  ],
+  "doc_anchors": [
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 88,
+      "contains": "3.11"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 88,
+      "contains": "3.5"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1324,
+      "contains": "默认滑点比例为0.1"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1324,
+      "contains": "委托价格±委托价格*slippage(float)/2"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1760,
+      "contains": "仅python3.5版本支持"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1804,
+      "contains": "python3.11版本支持"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1804,
+      "contains": "python3.5版本支持"
+    },
+    {
+      "path": "knowledge/platform/ptrade/01-API文档主页/001-page.md",
+      "line": 1834,
+      "contains": "python3.11版本支持"
+    },
+    {
+      "path": "docs/strategy_toolbox.md",
+      "line": 89,
+      "contains": "set_slippage(slippage=0.1)"
+    }
+  ]
+}

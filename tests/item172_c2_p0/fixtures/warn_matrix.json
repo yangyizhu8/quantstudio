@@ -1,0 +1,56 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "rules": [
+    {
+      "rule_id": "QMT-POS-FIELD-UNIMPL",
+      "hit": "v = pos.today_long_amount\n",
+      "nohit": "v = pos.amount\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-FEE-COMMISSION-TRI",
+      "hit": "set_commission(commission_ratio=0.00035)\n",
+      "nohit": "x = 1\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-FEE-STAMP-BUY",
+      "hit": "set_commission(commission_ratio=0.00035, stamp_tax=0.001)\n",
+      "nohit": "set_commission(commission_ratio=0.00035)\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-FEE-TRANSFER-ALIAS",
+      "hit": "x = transfer_fee_rate\n",
+      "nohit": "x = rate\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-DAT-NULL-TRIPLE",
+      "hit": "if pos.delivery_date is None:\n    pass\n",
+      "nohit": "if not pos.delivery_date:\n    pass\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-CODE-FORM-MASK",
+      "hit": "code = '510300.SS'\n",
+      "nohit": "code = '510300.SH'\n",
+      "backtest_range": null
+    },
+    {
+      "rule_id": "QMT-FEE-STAMP-PERIOD",
+      "hit": "x = 1\n",
+      "nohit": "x = 1\n",
+      "backtest_range": ["2023-01-01", "2023-12-31"],
+      "nohit_range": ["2024-01-01", "2024-12-31"]
+    },
+    {
+      "rule_id": "QMT-LIMIT-BOARD-FIDELITY",
+      "hit": "x = check_limit('510300.SH')\norder('510300.SH', 100)\n",
+      "nohit": "x = check_limit('510300.SH')\n",
+      "backtest_range": null
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "base": {
+    "dates": ["2026-01-05", "2026-01-06"],
+    "local": {
+      "initial": "1",
+      "flows_adjusted": true,
+      "input_binding_verified": true,
+      "metric_rules": "v1",
+      "benchmark": "000300.SH",
+      "logic_trace": ["a", "b"],
+      "metrics": {
+        "total_return_pp": "1.00",
+        "max_drawdown_pp": "0.10",
+        "excess_return_pp": "0.50",
+        "annual_return_pp": "1.00",
+        "annual_volatility_pp": "10.00",
+        "win_rate_pp": "50.00",
+        "sharpe": "1.00",
+        "trades": "2",
+        "closed_pairs": "2"
+      },
+      "daily": [
+        {"date": "2026-01-05", "equity": "1.000", "decisions": [[["510300.SH", "1"]]]},
+        {"date": "2026-01-06", "equity": "1.010", "decisions": [[["510300.SH", "1"]]]}
+      ]
+    },
+    "platform": {
+      "initial": "1",
+      "flows_adjusted": true,
+      "input_binding_verified": true,
+      "metric_rules": "v1",
+      "benchmark": "000300.SH",
+      "logic_trace": ["a", "b"],
+      "metrics": {
+        "total_return_pp": "1.00",
+        "max_drawdown_pp": "0.10",
+        "excess_return_pp": "0.50",
+        "annual_return_pp": "1.00",
+        "annual_volatility_pp": "10.00",
+        "win_rate_pp": "50.00",
+        "sharpe": "1.00",
+        "trades": "2",
+        "closed_pairs": "2"
+      },
+      "daily": [
+        {"date": "2026-01-05", "equity": "1.000", "decisions": [[["510300.SH", "1"]]]},
+        {"date": "2026-01-06", "equity": "1.010", "decisions": [[["510300.SH", "1"]]]}
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "base_match",
+      "mutations": [],
+      "expected_selection": "WITHIN",
+      "expected_curve": "WITHIN",
+      "expected_logic": "WITHIN",
+      "expected_curve_last": "0"
+    },
+    {
+      "case_id": "selection_code_diff",
+      "mutations": [
+        {"op": "set", "side": "platform", "path": ["daily", 0, "decisions"], "value": [[["510500.SH", "1"]]]}
+      ],
+      "expected_selection": "EXCEEDS",
+      "expected_different_dates": ["2026-01-05"]
+    },
+    {
+      "case_id": "selection_order_swap",
+      "mutations": [
+        {"op": "set", "side": "local", "path": ["daily", 0, "decisions"], "value": [[["510500.SH", "1"], ["510300.SH", "1"]]]},
+        {"op": "set", "side": "platform", "path": ["daily", 0, "decisions"], "value": [[["510300.SH", "1"], ["510500.SH", "1"]]]}
+      ],
+      "expected_selection": "EXCEEDS",
+      "expected_order_dates": ["2026-01-05"]
+    },
+    {
+      "case_id": "selection_weight_diff",
+      "mutations": [
+        {"op": "set", "side": "platform", "path": ["daily", 0, "decisions"], "value": [[["510300.SH", "0.9"]]]}
+      ],
+      "expected_selection": "EXCEEDS",
+      "expected_weight_dates": ["2026-01-05"]
+    },
+    {
+      "case_id": "selection_missing_decisions",
+      "mutations": [
+        {"op": "pop", "side": "local", "path": ["daily", 0, "decisions"]}
+      ],
+      "expected_selection": "UNKNOWN"
+    },
+    {
+      "case_id": "curve_missing_day",
+      "mutations": [
+        {"op": "pop", "side": "local", "path": ["daily", 1]}
+      ],
+      "expected_selection": "UNKNOWN",
+      "expected_curve": "UNKNOWN"
+    },
+    {
+      "case_id": "curve_duplicate_day",
+      "mutations": [
+        {"op": "copy_index", "side": "local", "path": ["daily"], "from": 0, "to": 1}
+      ],
+      "expected_selection": "UNKNOWN",
+      "expected_curve": "UNKNOWN"
+    },
+    {
+      "case_id": "curve_missing_initial",
+      "mutations": [
+        {"op": "pop", "side": "local", "path": ["initial"]}
+      ],
+      "expected_selection": "WITHIN",
+      "expected_curve": "UNKNOWN"
+    },
+    {
+      "case_id": "curve_nonfinite_equity",
+      "mutations": [
+        {"op": "set", "side": "local", "path": ["daily", 1, "equity"], "value": "NaN"}
+      ],
+      "expected_selection": "WITHIN",
+      "expected_curve": "UNKNOWN"
+    },
+    {
+      "case_id": "curve_offset_1pp",
+      "mutations": [
+        {"op": "set", "side": "platform", "path": ["daily", 1, "equity"], "value": "1.020"}
+      ],
+      "expected_selection": "WITHIN",
+      "expected_curve": "EXCEEDS",
+      "expected_curve_last": "1"
+    },
+    {
+      "case_id": "logic_trace_diff",
+      "mutations": [
+        {"op": "set", "side": "platform", "path": ["logic_trace", 0], "value": "x"}
+      ],
+      "expected_selection": "WITHIN",
+      "expected_logic": "EXCEEDS",
+      "expected_logic_different_dates": ["2026-01-05"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "source_code": "# coding: utf-8\ndef initialize(context):\n    g.done = False\n\ndef before_trading_start(context, data):\n    g.done = True\n    x = data['510300.SH'].close\n    return x\n\ndef handle_data(context, data):\n    if g.done:\n        order_target_value('510300.SH', 10000)\n",
+  "expected_scan_rule": "DATALOAD-PIT-PREVIOUS-DATE",
+  "expected_current_status": "PARTIAL",
+  "expected_current_timing": "NOT_RUN",
+  "expected_source_shim_needle": "include=True"
+}

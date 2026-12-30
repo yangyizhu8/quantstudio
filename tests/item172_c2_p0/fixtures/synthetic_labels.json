@@ -1,0 +1,6 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "allowed_engineering_claim": "工程冒烟通过"
+}

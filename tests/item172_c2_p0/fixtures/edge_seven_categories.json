@@ -1,0 +1,81 @@
+{
+  "label": "P0_SYNTHETIC_SMOKE",
+  "caveat": "仅作工程冒烟，绝不替代正式 W5 三标杆验收",
+  "formal_w5_pass": false,
+  "categories": [
+    {
+      "category_id": "1",
+      "name": "复权/除权",
+      "spec_keywords": ["复权", "dividend_type", "get_divid_factors"],
+      "anchors": [
+        {"path": "docs/qmt/inner-api/07-行情函数.md", "line": 122, "contains": "dividend_type"},
+        {"path": "docs/qmt/inner-api/07-行情函数.md", "line": 3181, "contains": "get_divid_factors"},
+        {"path": "quantstudio/strategy_compiler/templates/qmt_daily.py.j2", "line": 110, "contains": "dividend_type='front'"}
+      ],
+      "p0_verification": "static_doc_and_template_anchor"
+    },
+    {
+      "category_id": "2",
+      "name": "集合竞价与 bar 内撮合",
+      "spec_keywords": ["集合竞价", "quickTrade", "09:25"],
+      "anchors": [
+        {"path": "docs/qmt/inner-api/08-交易函数.md", "line": 88, "contains": "quickTrade"},
+        {"path": "tests/qmt_stub.py", "line": 402, "contains": "无费用/滑点/撮合延迟建模"}
+      ],
+      "p0_verification": "static_doc_and_stub_disclosure"
+    },
+    {
+      "category_id": "3",
+      "name": "涨跌停",
+      "spec_keywords": ["涨跌停", "QMT-LIMIT-BOARD-FIDELITY"],
+      "anchors": [
+        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 96, "contains": "QMT-LIMIT-BOARD-FIDELITY"},
+        {"path": "quantstudio/strategy_compiler/portability_rules.py", "line": 668, "contains": "QMT-LIMIT-BOARD-FIDELITY"}
+      ],
+      "p0_verification": "static_warn_matrix_and_doc"
+    },
+    {
+      "category_id": "4",
+      "name": "停牌/一字",
+      "spec_keywords": ["停牌", "InstrumentStatus", "一字"],
+      "anchors": [
+        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1556, "contains": "InstrumentStatus"},
+        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1581, "contains": "InstrumentStatus"},
+        {"path": "tests/qmt_stub.py", "line": 608, "contains": "跨 bar 持久化同一 ContextInfo 对象"}
+      ],
+      "p0_verification": "static_halt_extract_and_stub_disclosure"
+    },
+    {
+      "category_id": "5",
+      "name": "新股",
+      "spec_keywords": ["新股", "上市日"],
+      "anchors": [
+        {"path": "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md", "line": 271, "contains": "新股"},
+        {"path": "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md", "line": 271, "contains": "上市日缺失"}
+      ],
+      "p0_verification": "unknown_if_listed_date_missing_oracle"
+    },
+    {
+      "category_id": "6",
+      "name": "费用/成本",
+      "spec_keywords": ["费用", "滑点", "印花", "过户费"],
+      "anchors": [
+        {"path": "knowledge/platform/ptrade/01-API文档主页/001-page.md", "line": 1324, "contains": "默认滑点比例为0.1"},
+        {"path": "quantstudio/backtest/backtest_engine.py", "line": 885, "contains": "_stamp_tax_rate"},
+        {"path": "quantstudio/backtest/libs/shared_cost_model.py", "line": 43, "contains": "stamp_tax"}
+      ],
+      "p0_verification": "static_doc_and_pure_model_probe"
+    },
+    {
+      "category_id": "7",
+      "name": "无前视窗口",
+      "spec_keywords": ["无前视", "include", "get_index_day_bar", "scan_lookahead"],
+      "anchors": [
+        {"path": "quantstudio/strategy_compiler/orchestrator.py", "line": 276, "contains": "scan_lookahead"},
+        {"path": "quantstudio/strategy_compiler/source_import.py", "line": 5637, "contains": "include=True"},
+        {"path": "quantstudio/backtest/ptrade_api.py", "line": 1493, "contains": "include=False"}
+      ],
+      "p0_verification": "source_lookahead_counterexample_and_oracle"
+    }
+  ]
+}
