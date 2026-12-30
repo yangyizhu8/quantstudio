@@ -1,9 +1,9 @@
-# 规范文档（spec.md）—— Item172 PTrade/QMT 转换链与三端对账夹具独立子规范（L3 草案）
+# 规范文档（spec.md）—— Item172 PTrade/QMT 转换链与三端对账夹具独立子规范（C3 首批 L2 树外候选）
 
 | 项 | 内容 |
 |---|---|
-| 文档定位 | 既有 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v2.2`（ACTIVE）的下属独立子规范（草案提案）；仅细化对账/夹具/缺口与证据，不另立并行权威；冲突时一律以父 `spec v2.2` 与 `26-SDD` 为准 |
-| 子规范版本 | `v1.0.0`（L3 草案；C1-SDD；未获 L3 终批、未独立审核、未实施、未验收；不得宣称为已批标准） |
+| 文档定位 | 既有 `D:\miniQMT策略实盘\docs\qs-convert-chain-three-end-unified-20261212\spec.md` `v2.2`（ACTIVE）的下属独立子规范（C1 已转正，本次 PATCH 待批）；仅细化对账/夹具/缺口与证据，不另立并行权威；冲突时一律以父 `spec v2.2` 与 `26-SDD` 为准 |
+| 子规范版本 | `v1.0.1`（L2 PATCH 树外候选，未落位、未实施、未验收）。基线 `1212ff9e`。父 `v2.2` §0.2 已按 `e5159` 登记 `v1.0.0` 转正。以下 C1 基线、提案、待批标记及 §10 索引保留历史原意，C3 首批选型以本次增量为准。 |
 | 上级规范 | 父 `spec.md` `v2.2`（SHA-256 `D98BCEC14444083AAF715B87BE11B71D4CBBD7AABCE71F7BF2589800DD00AAD7`，`787` 行）；父 `总方案.md` `v2.1`（SHA-256 `47304B44A5329B53D75D08FDDBC046AA61969F7005075B7521563F0A0EA44580`，`141` 行）；父 `未完成与独立登记清单.md`（SHA-256 `6D959C2329DE17E7871CD8B0AE9BEA4D5C804CD66C15BCDCB8C169DC94081985`，`239` 行）；v2 蓝图 `02_sdd_blueprint_and_roles.md`（SHA-256 `7D3D2DA85CAAB7ADC9440D7FF204A4DDB02CDD8257D570781A72686D6B1C235E`，`268` 行） |
 | 本轮基线（实测） | 隔离树 `D:\orca\QuantStudio\item172-c1-sdd-v100`；分支 `yangyizhu8/item172-c1-sdd-v100`；HEAD=`origin/main`=`eco/main`=`c04344fb37e58f095fa18439a0afb94ade955ac1`；隔离树 `status --porcelain=v1 -uall` 0 行（SHA-256 `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`）；v2 选择器实测 `551` 路径 / `228,061` 行（树外 `selector_ledger_c04344fb.md`）；主树 `main` 保持 HOLD `76e9b6d7447f42fe8cfbdbad537e44c8442eeb34`，脏态与哈希任务前后双采落树外 `REPORT.md`；未联网、未运行项目代码/测试/服务/客户端/数据库 |
 | 归属与执行 | 总控 Item172（`e5055` 已批 C1-SDD 仅 L3 草案）；执行：Web 三端执行岗隔离树 `item172-c1-sdd-v100`（task `task_fc5a5dd052b6`）；树外唯一证据 `D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\` |
@@ -28,6 +28,7 @@
 | 版本号 | 变更原因 | 影响范围 | 审核结论 | 实施结果与验证证据 | 变更日期 | 变更人 |
 |---|---|---|---|---|---|---|
 | `v1.0.0` | 总控 Item172 `e5055` 批准 C1-SDD 仅 L3 草案；承接 v2 蓝图 `02_sdd_blueprint_and_roles.md`（SHA-256 `7D3D2DA85CAAB7ADC9440D7FF204A4DDB02CDD8257D570781A72686D6B1C235E`）与父 `spec v2.2` §0/§1/§4/§5/§6/§7；在隔离树 `c04344fb` 重跑 v2 选择器并全量实测路径行号底账 | 子规范 §0–§10；四个 `SPEC-CONV-*` 草案提案；工作流 `W1`/`W2`/`W4`/`W5`/`W-Web`（`W3` 仅只读边界）；阶段 `C1-SDD` 与后续 `C2-P0` 等；不改父规范、17 字段、四态与既有阈值 | `PENDING（L3 草案；待独立审核与持有人/总控 L3 终批；C1 与四个 SPEC-CONV 均为 L3；本轮不实施、不宣称生效）` | 三文档落盘隔离树 `docs/item172-ptrade-qmt-recon-sdd-20261229/`（仅草案）；树外证据 `D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\`；父 `spec v2.2` §0.2 挂接行仅拟议 diff 并经树外原件字节副本验证，未写正本；未改代码/测试/记忆/主仓，未 git add/commit/push/merge | `2026-12-29` | 总控 Item172 / Web 三端执行岗（草案 task_fc5a5dd052b6） |
+| `v1.0.1` | L2 PATCH，按 Item 172 `e5456` 批准的 e5456-D1/e5456-D2/e5456-D3/e5456-D4 细化既有契约，确定 D-30、W5 行为分母与双轨解释器边界 | §5.4、§5.5、§5.10、§6、§8，`SPEC-CONV-RECON-001` / `SPEC-CONV-EDGE-001` / `SPEC-CONV-FIXTURE-001` / `SPEC-CONV-DRIFT-001`。父 v2.2 仍为唯一权威，17 字段、四态、`SPEC-W5-TOL-001` 阈值及默认参数不变。工作流 W1/W4/W5/W-Web；阶段 C3-CONV-FIX（M3 下属） | `PASS（规划 r2 独审 PASS 75C86D0A；本增量独审 PASS_WITH_ERRATA E15E75CD + 30 秒复检 356FFB8D；持有人 e5480 批准落位）` | 落位、串行写锁核定后另单实施，实施提交 SHA、实测与验收证据待回填 | 2026-12-30 | Web 三端执行岗 |
 
 ### 0.3 父规范 §0.2 单行挂接登记（仅拟议，不落盘）
 
@@ -213,6 +214,12 @@
 | `set_slippage` 默认 0.1 vs 本地 0 | 文档 `knowledge/platform/ptrade/01-API文档主页/001-page.md:1324`（默认 0.1，成交价=委托价±委托价*slippage/2）；`docs/strategy_toolbox.md:89`；本地 `quantstudio/backtest/ptrade_api.py:805`（默认 0.0）、`:813`；`quantstudio/backtest/backtest_engine.py:227/233/242`（`TradeCost` 0.0） | 登记为显式差异项；C2-P0 用文档对照/参数夹具断言「显式设置才生效、默认差异已披露」；C5 真机只读复核平台实际；不擅自改本地默认、不以默认差异判全盘通过/失败 |
 | PTrade 平台缺逐笔成交价 | 父 `spec v2.2` §4.2 AC3；`scripts/align_diff_report.py:57-63` 日聚合 | 逐笔价缺失记 UNKNOWN 并阻断正式 W5；不把现金/净值反推当逐笔证据 |
 
+**e5456-D4 · C3 首批 `validate_ptrade_portability`（AC-CONV-EDGE-04）**。保留 `ast.parse(feature_version=...)` 的 3.5 与 3.11 双轨主门。宿主版本与目标语法版本分开判定。
+
+- **F-1**　不依赖宿主对 f-string 的拒绝行为。对成功解析的 3.11 轨用 `ast.walk` 遍历，遇任一 `ast.JoinedStr` 或 `ast.FormattedValue`（含无插值和嵌套格式串）即判 3.5 不兼容，记 `PORTABILITY-SYNTAX/BLOCK`、行列与失败轨，保持原三元组。两轨均接受也必须拦截，禁止用文本搜索替代。
+- **F-2**　校验输入前先验 QuantStudio 校验器宿主（生产同限）`>=3.11`，低于 3.11 全量 BLOCK。能力探针要求 3.5 轨对合法赋值表达式 `(x := 1)` 和含 case 的完整 match 语句分别抛出 `SyntaxError`，3.11 轨接受同一 match。参数不支持、结果不符或意外异常均报告能力失败并全量阻断（fail-closed），不得退回宿主解析放行，不以 f-string 探测能力。
+- **F-3**　隔离验证固定 `E_iso = CPython 3.11.9`。据本次派单所附本机实测，`.venv-qs-test`、`Python311` 均为 3.11.9，`venv_miniQMT` 为 3.12.10，生产版本未核。仅原始 3.5 轨 f-string 解析断言按版本分支，≤3.11 断言拒绝，`>=3.12` 记录实际解析结果并核 3.11 轨节点，由 F-1 拦截。所有版本保留夹具的 3.5 不兼容、3.11 接受及校验器 BLOCK 预期，另测双轨均接受及逐项反转探针预期时仍阻断。
+
 ### 5.5 QMT 首期静态范围（Python 3.6.8/GBK 等）、D-30 立条与后置项
 
 | 项 | 实测/文档依据（新树，主树件另标） | 本子规范要求 |
@@ -220,7 +227,7 @@
 | Python 3.6.8 内置 | `docs/qmt/inner-api/13-相关说明.md:8`（3.6.8 - 64 位）；`docs/ISSUES.md:676-680` 历史环境风险（新树行号以底账/锚点实测为准，引用仅登记） | 首期静态夹具检查 3.6 语法/运行限制；不宣称 2.1.36.0 运行期已核 |
 | GBK/首行 | `quantstudio/strategy_compiler/templates/qmt_daily.py.j2:1`；`quantstudio/strategy_compiler/source_import_qmt.py:3455-3458`；`quantstudio/strategy_compiler/orchestrator.py:120-145`（写盘 fail-closed，新树实测） | 静态夹具验证首行 `#coding:gbk` 与 GBK 可编码；写盘失败 fail-closed；不产生 CRLF/BOM |
 | ContextInfo 回滚/重置 | `docs/qmt/inner-api/02-使用须知.md:24`；`docs/qmt/inner-api/06-系统函数.md:8`；`tests/qmt_stub.py:605-608`（桩跨 bar 持久化差异自陈） | 静态夹具标记 source `g=C` 风险；JSON/行为断言按「真机未知」记录；不宣称桩绿=真机 |
-| 无外部文件 IO / D-30 | `quantstudio/strategy_compiler/source_import_qmt.py:2761` 硬编码绝对路径快照；`:2749-2826` 加载读文件；主树未跟踪历史件 `docs/evidence/qmt-g0-precards-20261127/readonly-facts-2.1.36.0-v1.md:19/26/28/112`（外部路径加载不可/文件存取禁止） | **D-30 必须改嵌入式常量或显式禁用**（二选一，仅立规范；实现须 C3 获批）；QMT 内置禁外部路径/文件存取引入数据 |
+| 无外部文件 IO / D-30 | `quantstudio/strategy_compiler/source_import_qmt.py:2761` 硬编码绝对路径快照；`:2749-2826` 加载读文件；主树未跟踪历史件 `docs/evidence/qmt-g0-precards-20261127/readonly-facts-2.1.36.0-v1.md:19/26/28/112`（外部路径加载不可/文件存取禁止） | **D-1 · D-30 选用内嵌字节常量**。仅在 `MODULE_HEADER` 定义，默认 `None`（无载荷，沿用 absent 零输出），空路径哨兵不得作文件名，终止发现和自动读取旧本机绝对路径快照。保留原校验、摘要、缓存、首次披露及四处回退，非法类型判 broken，不增注入参数。同步删除 `source_import_qmt.py:2636` 死导入 `import os`，反转旧断言，验证生成头无 `import os`、无 `open(` 且运行期文件调用为零；QMT 内置禁外部路径/文件存取引入数据 |
 | `get_market_data_ex` 文档锚点 | `docs/qmt/inner-api/07-行情函数.md:81/96-102/120-121/1581`；`docs/qmt/inner-api/07-行情函数.md:3181/3190/3225`（`get_divid_factors`）；`docs/qmt/inner-api/08-交易函数.md:88`（`quickTrade`）；`quantstudio/strategy_compiler/templates/qmt_daily.py.j2:102/109`；`quantstudio/strategy_compiler/source_import_qmt.py:1086/1109/1158`、`:617`（M5 待实测） | 静态夹具按文档锚点核对参数/端点/count/quickTrade 语义；端点含否/末根/窗口保持真机未知；C5 真机只读打印核对 |
 | 历史 QMCH-03 v5 T+1 | `docs/evidence/qmch-fee-probe-conclusion-20261022.md:54-68`；`knowledge/registry.md:148`；`docs/ISSUES.md:271`（历史背景） | **T+1 与本地一致、无漂移；待裁占位移除**；C2-P0 纳入 T+1 行为测试矩阵（静态/夹具，不冒真机） |
 | 八条静态 WARN | `quantstudio/strategy_compiler/source_import_qmt.py:81-98`；`quantstudio/strategy_compiler/portability_rules.py:646-671`；`tests/test_qmt_behavior_warns.py:25-27/55-193` | 八条 WARN 未覆盖行为层，全部纳入 C2-P0 测试矩阵；测试只证静态触发/声明，不证行为等价 |
@@ -290,7 +297,7 @@
 | `AC-CONV-RECON-04` | 17 字段、四态、默认与双锚冻结不变：`quantstudio/ptrade_deploy/handoff_manifest.py:53-71` 17 必填顺序、`:33-34` 四态、`:30` 公共默认 v1.0；`quantstudio/ptrade_deploy/runner.py:221` `require_handoff_manifest=False`、`:268` 受管强制 True；`quantstudio/ptrade_deploy/managed_consumer.py:27/147/368/396` 四锚实际归属；`quantstudio/ptrade_deploy/handoff_manifest.py:1013/1076/1187`；`PASS` 仅 T1 全维通过且无 UNKNOWN/FAIL，`DEGRADED` 不视为通过，`FAIL`/`UNKNOWN` 阻断；不增删/重排 17 字段、不暗增第 18 字段、不改默认 | §5.6 与实测锚点逐项可核；四锚实际行内容与 `managed_consumer_anchors_verified.txt` 一致；不改报告 schema/默认；只读引用未验收 | W-CONV-01/W-CONV-03；C1；未来 C4 另批 |
 | `AC-CONV-EDGE-01` | §5.8 七类边界语义（复权、竞价、涨跌停、停牌、一字、新股、费用、无前视）逐项覆盖全部列举语义，引用既有规则与实测锚点，不新造或放宽阈值 | §5.8 七行逐项存在且每项有语义/既有规则/C2-P0 验收要求；C2-P0 夹具逐项映射 | W-CONV-03；C1/C2-P0 |
 | `AC-CONV-EDGE-02` | QMT 首期只做内置约束静态夹具（Python 3.6.8/GBK/ContextInfo/无外部文件 IO）与 `get_market_data_ex`/`get_divid_factors` 文档锚点；不接真机、不新立舱二容差/标杆、不宣称真机已核 | §5.5 与 §5.8 可核；文档锚点 `docs/qmt/inner-api/13-相关说明.md:8`、`docs/qmt/inner-api/07-行情函数.md:81/96-102/120-121/1581/3181/3190/3225`、`docs/qmt/inner-api/08-交易函数.md:88`、`docs/qmt/inner-api/02-使用须知.md:24`、`docs/qmt/inner-api/06-系统函数.md:8`；C2-P0 静态夹具与 mock 结果 | W-CONV-03；C1/C2-P0/C5 |
-| `AC-CONV-EDGE-03` | D-30 `quantstudio/strategy_compiler/source_import_qmt.py:2761` 硬编码绝对路径快照必须改嵌入式常量或显式禁用（二选一，仅立规范；C3 获批后实施）；不得在 QMT 运行期读外部绝对路径 | §5.5 D-30 条款可核；C1 不改码；C2-P0 mock/静态反例；C3 另批实施与独审证据 | W-CONV-03；C1/C3 |
+| `AC-CONV-EDGE-03` | D-30 `quantstudio/strategy_compiler/source_import_qmt.py:2761` 硬编码绝对路径快照按 §5.5 e5456-D1 改为内嵌常量，默认无载荷；不得在 QMT 运行期读外部绝对路径 | §5.5 D-30 条款可核；C1 不改码；C2-P0 mock/静态反例；C3 另批实施与独审证据 | W-CONV-03；C1/C3 |
 | `AC-CONV-EDGE-04` | PTrade 3.5/3.11 双轨：C3 获批后 `quantstudio/strategy_compiler/validators/validate_ptrade_portability.py:435` 增 3.5/3.11 `ast.parse(feature_version=...)` 与 f-string 等静态规则；`set_slippage` 文档默认 0.1 vs 本地 0.0 显式披露、不擅改默认；文档锚点 `knowledge/platform/ptrade/01-API文档主页/001-page.md:88/1324/1760/1804/1834` | §5.4 逐项可核；C1 登记/测试计划；C2-P0 静态/文档/参数夹具；C3 才改码；C5 真机只读读数；不新造阈值/不改默认 | W-CONV-02；C1/C2-P0/C3/C5 |
 | `AC-CONV-EDGE-05` | source 路径无前视与 `get_index_day_bar` `include=True` 白名单边界：`orchestrate_source` 未接 `scan_lookahead`（`quantstudio/strategy_compiler/orchestrator.py:276/413-654`）；`quantstudio/strategy_compiler/source_import.py:5637` `include=True` 仅明示例外；只有文档化生命周期/profile 放行，其他 `include=True`/`data[code]`/`before_trading_start` 绕过须阻断或 UNKNOWN；不得泛化放行 | §5.9 逐条可核；C2-P0 source 前视反例/白名单测试独立预期；C3 才改码；证据树外留红/绿与哈希 | GAP-CONV-09/W-CONV-03；C1/C2-P0/C3 |
 | `AC-CONV-EDGE-06` | 历史 QMCH-03 v5 T+1 与本地一致、无漂移，待裁占位已移除；八条静态 WARN 与 T+1 行为覆盖未闭环，全部纳入 C2-P0 测试矩阵；不宣称真机复测 | §5.5 与 §4.2 GAP-CONV-06 可核；`docs/evidence/qmch-fee-probe-conclusion-20261022.md:54-68`、`knowledge/registry.md:148`、`quantstudio/strategy_compiler/source_import_qmt.py:81-98`、`quantstudio/strategy_compiler/portability_rules.py:646-671`、`tests/test_qmt_behavior_warns.py:25-27/55-193`；C2-P0 测试矩阵 | W-CONV-04；C1/C2-P0 |
@@ -308,6 +315,7 @@
 1. **同一内核、三端薄壳**：CLI（`qs-compile` 等）、PyQt（`quantstudio/gui/`）、Web（`quantstudio/web/`、`webapp/`）调用同一内核；禁止两套实现导致行为分叉；W4 仅 CLI 豁免；智能体模块不属于三端范围。
 2. **入口映射（实测清单）**：`config/three_end_parity_inventory.json:80-129`（`w5_ptrade_convert`：`kernel_anchors` `orchestrator.py`/`source_import.py`，CLI `qs-compile`，PyQt `ptrade_export_tab.py`，Web `api/ptrade_convert.py`/`ptrade_convert_svc.py`/`ptrade_convert_child.py`，`behavior_test_refs=[]`、`known_gaps=["W5_CONVERT_BEHAVIOR_EXEMPT"]`）；`:131` 起 `w2_ptrade_deploy`；`:691-699` 行为 parity 基线四域 4/3/3/4/最少 3。
 3. **豁免与触发**：`config/three_end_parity_inventory.json:515-521` `W5_CONVERT_BEHAVIOR_EXEMPT` 触发条件=解除 `quantstudio/gui/tabs/ptrade_export_tab.py` 的 M 保护合入 main 或启动 M3 W5 收敛提案；阶段 1A 启动即触发补 `>=3` 条 W5 行为 parity（硬验收，缺项阻断）；`W1_CONVERT_BEHAVIOR_EXEMPT`（`config/three_end_parity_inventory.json:506-512`）同口径；豁免≠覆盖。
+   **e5456-D3 · C3 首批**　移除清单 W5 的 `known_gaps` 豁免引用和 `W5_CONVERT_BEHAVIOR_EXEMPT` 登记，保留 W1。同步修订 `scripts/check_three_end_parity_inventory.py` 与反例，行为分母新增 `w5_ptrade_convert=3`（正常双轨、前视阻断、3.5 语法阻断），每例均以同输入同参数跑 CLI、PyQt、Web，按独立预期核原生回执、结果卡、产物及副作用。引用须唯一、真实可收集且计数一致，缺域、缺例、伪引用、重复或恢复豁免均阻断。严格静态检查另须 `uncovered=0`（`uncovered_count=0`）、退出码 0。
 4. **机检与静态边界**：`check_three_end_parity_inventory.py` 差集/分母/行为引用核验；静态 144/147 等历史总数不替代 W5 新分母与行为测试；W5 不修改壳/参数/默认时，验收材料仍须给出三端无变化静态差集与行为测试触发闭环证据。
 5. **负向测试**：每共享域至少 3 例独立预期（成功/拒绝/取消或异常），单端注入错误须被捕获；三端实机/无头差异分列，未获批窗口标未启动。
 
@@ -364,7 +372,7 @@
 |---|---|---|---|---|
 | C1-SDD（本轮） | L3 草案；总控 `e5055` 已批仅草案 | 本目录三文档；四 `SPEC-CONV-*` 提案；父 §0.2 挂接行仅拟议；树外证据/选择器底账/检查 | 仅隔离树三文档+树外证据 | 独立审核/持有人 L3 终批；不改父正本/代码；未批不宣称标准生效 |
 | C2-P0（P0 最小闭环） | L2-Lite；依赖 C1 L3 终批；PTrade 优先 | PTrade 3.5/3.11 静态夹具、滑点差异、逐笔字段/UNKNOWN-FAIL、source 前视反例；QMT 首期仅 3.6.8/GBK/ContextInfo/无文件 IO/八 WARN/T+1/D-30 mock 静态夹具；P0 合成冒烟强制标注 | 隔离 worktree 的 `tests/**`、`scripts/` 只读对账适配/文档/`config`（精确白名单另报）；**零生产源码改动**；若需改生产→C3 | 修前红/修后绿（离线）；不触真机/生产；不把 P0 当正式验收；独立审核 |
-| C3-CONV-FIX | L2/L3 框架修复；依赖 C1 终批+另批写集/锁/串行 | 已批项：`validate_ptrade_portability` 3.5/3.11 `feature_version`、source 前视门禁、D-30 嵌入式或显式禁用、ST/新股/一字/停牌/费用/空 CSV/残余 R1/R2 等（按另批） | 隔离树精确白名单（按父 `spec` §§3.3/4.4 与另批提案）；策略/Rust/未批/26-SDD 禁写 | 独审、S54/E_iso/测试/策略零改哨兵；不调阈值；不宣称真机；Item 9 W1/W5/W2/W4 串行 |
+| C3-CONV-FIX | L2/L3 框架修复；依赖 C1 终批+另批写集/锁/串行 | 已批项：`validate_ptrade_portability` 3.5/3.11 `feature_version`、source 前视门禁、D-30 内嵌常量（§5.5）、ST/新股/一字/停牌/费用/空 CSV/残余 R1/R2 等（按另批） | 隔离树精确白名单（按父 `spec` §§3.3/4.4 与另批提案）；策略/Rust/未批/26-SDD 禁写 | 独审、S54/E_iso/测试/策略零改哨兵；不调阈值；不宣称真机；Item 9 W1/W5/W2/W4 串行 |
 | C4-SYNC-CONSUME | L2/L3 跨仓/主树同步+受管消费（另批） | 本地主树合法同步最新 tip（当前新树已在 `c04344fb` 对象；父主树仍 HOLD `76e9b6d7`）；v1.6 受管/三端入口与测试回归；17 字段双锚 | 另批批准路径；交易仓零交叉；主仓同步按铁律 14 另批 | 持有人批准+独审+双远端/交易仓门；本岗不做 |
 | C5-REAL-PROBE | 真机只读窗口；另批 | QMT 2.1.36.0/PTrade 最小只读核验（版本/ContextInfo/行情窗口/状态/费用/撮合/日志）与 e2267 3 策略 T1 真机复算；QMT 舱二容差/标杆后置另裁 | 仅批准客户端/真机/只读切片；不写生产、不发单、不改开关 | 总控/持有人明确窗口+授权+独审；未知/失败照实记；未批不连客户端 |
 
