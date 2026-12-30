@@ -35,7 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -62,6 +62,46 @@ SLICE_SCHEMA_VERSION = "item172_frozen_slice_v1"
 REPORT_SCHEMA_VERSION = "item172_t1_report_v1"
 DISALLOWED_FORMAL_CLAIMS = ("正式 W5 通过", "阶段 1A 收敛")
 ERRATA3_BASIS = "w5_acceptance.py:294-295"
+
+# W-04 suite parameter hard contract (T1-B hardening; fail-closed).
+EXPECTED_SUITE_COSTS = {
+    "commission_rate": "0.00035", "min_commission": "5.0", "stamp_tax_rate_default": "0.001",
+    "stamp_tax_rate_sell_after_20230828": "0.0005", "transfer_fee_rate": "0.00001",
+    "slippage_rate": "0.0",
+}
+EXPECTED_SUITE_SLIPPAGE = "0.0"
+EXPECTED_SUITE_BENCHMARK = "000300.SS"
+EXPECTED_SUITE_CURRENCY = "CNY"
+EXPECTED_SUITE_DECISION_PRECISION = 3
+
+# W-02 core frozen-slice data precheck (13 tables incl. W-08 dividends).
+CORE_SLICE_TABLES = ("stock_daily", "etf_daily", "index_daily", "stock_basic", "etf_basic",
+                     "stock_daily_valuation", "stock_float_share", "fin_indicator", "stock_namechange",
+                     "stock_delist", "stock_dividend", "etf_dividend", "trade_calendar")
+SLICE_REQUIRED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "stock_daily": "code time open high low close preClose suspendFlag volume amount pctChg close_front open_front high_front low_front".split(),
+    "etf_daily": "code time open high low close preClose volume amount pctChg close_front open_front high_front low_front".split(),
+    "index_daily": "code time open high low close".split(),
+    "stock_basic": "code name list_date delist_date list_status exchange".split(),
+    "etf_basic": "code name list_date delist_date exchange status".split(),
+    "stock_daily_valuation": "code time circ_mv total_mv pe_ttm pb free_share turnover_rate".split(),
+    "stock_float_share": "code end_date ann_date free_share total_share circ_mv total_mv".split(),
+    "fin_indicator": "code ann_date end_date eps bps roe".split(),
+    "stock_namechange": "code change_date name_before name_after status_after".split(),
+    "stock_delist": "code list_date delist_date market".split(),
+    "stock_dividend": "code ex_date cash_div_before_tax cash_div_after_tax cash_div stk_div".split(),
+    "etf_dividend": "code ex_date div_cash div_proc".split(),
+    "trade_calendar": "cal_date is_open exchange".split(),
+}
+SLICE_DUPLICATE_KEY_SPECS = (
+    ("stock_daily", ("code", "time")), ("etf_daily", ("code", "time")),
+    ("index_daily", ("code", "time")), ("stock_daily_valuation", ("code", "time")),
+    ("trade_calendar", ("cal_date", "exchange")), ("stock_dividend", ("code", "ex_date")),
+    ("etf_dividend", ("code", "ex_date")),
+)
+SLICE_WARMUP_DAYS_REQUIRED = 260
+SLICE_ETF_WARMUP_DAYS_REQUIRED = 253
+_REPARSE_POINT_ATTR = 0x400
 
 STRATEGY_ORDER = ("canslim", "weekly_smallcap", "tech_etf")
 TARGET_ORDER = ("ptrade", "qmt")
@@ -281,24 +321,28 @@ def _base_child_env(repo_root: Path, data_root: Path) -> dict[str, str]:
 
 
 def _git_worktree_roots(repo_root: Path) -> list[Path]:
-    roots: list[Path] = []
+    """Resolve repo root + all linked worktrees; fail-closed on any git failure."""
     try:
-        repo_res = Path(repo_root).resolve()
-        roots.append(repo_res)
         proc = subprocess.run(
             ["git", "-C", str(repo_root), "worktree", "list", "--porcelain"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
         )
-        if proc.returncode == 0:
-            for line in proc.stdout.splitlines():
-                if line.startswith("worktree "):
-                    raw = line[len("worktree "):].strip()
-                    if raw:
-                        p = Path(raw).resolve()
-                        if p not in roots:
-                            roots.append(p)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001 (TimeoutExpired/OSError included)
+        raise InputError("GIT_WORKTREE_LIST_FAILED:" + type(exc).__name__) from exc
+    if proc.returncode != 0:
+        raise InputError(f"GIT_WORKTREE_LIST_FAILED:rc={proc.returncode}")
+    roots = [Path(repo_root).resolve()]
+    parsed = 0
+    for line in proc.stdout.splitlines():
+        if line.startswith("worktree "):
+            raw = line[len("worktree "):].strip()
+            if raw:
+                parsed += 1
+                p = Path(raw).resolve()
+                if p not in roots:
+                    roots.append(p)
+    if parsed == 0:
+        raise InputError("GIT_WORKTREE_LIST_FAILED:no_worktree_lines")
     return roots
 
 
@@ -396,6 +440,27 @@ def _expected_w5_thresholds() -> dict[str, Any]:
     }
 
 
+def _suite_param_contract_error(costs: Any, slippage: Any, benchmark: Any, currency: Any,
+                                decision_precision: Any, metric_rules: Any = "__UNCHECKED__") -> str | None:
+    """W-04 hard parameter contract; returns error code suffix or None."""
+    ok_costs = (_is_mapping(costs) and set(costs.keys()) == set(EXPECTED_SUITE_COSTS)
+                and all(isinstance(costs.get(k), str) and costs.get(k) == v for k, v in EXPECTED_SUITE_COSTS.items()))
+    if not ok_costs: return "costs"
+    if not isinstance(slippage, str) or slippage != EXPECTED_SUITE_SLIPPAGE: return "slippage"
+    try:
+        if Decimal(slippage) != Decimal(str(costs["slippage_rate"])): return "slippage"
+    except (InvalidOperation, ValueError):
+        return "slippage"
+    if benchmark != EXPECTED_SUITE_BENCHMARK: return "benchmark"
+    if currency != EXPECTED_SUITE_CURRENCY: return "currency"
+    if (isinstance(decision_precision, bool) or not isinstance(decision_precision, int)
+            or decision_precision != EXPECTED_SUITE_DECISION_PRECISION):
+        return "decision_precision"
+    if metric_rules != "__UNCHECKED__" and metric_rules != w5a.METRIC_RULES:
+        return "metric_rules"
+    return None
+
+
 def _load_suite(suite_path: Path, reconcile_mod: Any) -> dict[str, Any]:
     try:
         if not suite_path.is_file():
@@ -411,6 +476,16 @@ def _load_suite(suite_path: Path, reconcile_mod: Any) -> dict[str, Any]:
         raise InputError("SUITE_INVALID:json") from exc
     if not _is_mapping(suite):
         raise InputError("SUITE_INVALID:root")
+    param_err = _suite_param_contract_error(
+        suite.get("costs"),
+        suite.get("slippage"),
+        suite.get("benchmark"),
+        suite.get("currency"),
+        suite.get("decision_precision"),
+        suite.get("metric_rules"),
+    )
+    if param_err is not None:
+        raise InputError(f"SUITE_PARAM_CONTRACT_MISMATCH:{param_err}")
     try:
         reasons = reconcile_mod._validate_suite(suite)
     except Exception as exc:  # noqa: BLE001
@@ -430,7 +505,7 @@ def _load_suite(suite_path: Path, reconcile_mod: Any) -> dict[str, Any]:
     ):
         raise InputError("SUITE_REPORT_CONTRACT_MISMATCH")
     if suite.get("metric_rules") != w5a.METRIC_RULES:
-        raise InputError("SUITE_METRIC_RULES_MISMATCH")
+        raise InputError("SUITE_PARAM_CONTRACT_MISMATCH:metric_rules")
     if suite.get("w5_thresholds") != _expected_w5_thresholds():
         raise InputError("SUITE_THRESHOLDS_MISMATCH")
     if suite.get("qmt_numeric_tolerance") is not None:
@@ -554,6 +629,27 @@ def _production_data_paths(worktrees: list[Path], env: Mapping[str, str]) -> lis
     return paths
 
 
+def _is_symlink_or_reparse(path: Path) -> bool:
+    """True if path itself is a symlink or Windows reparse point (junction)."""
+    try:
+        if Path(path).is_symlink():
+            return True
+        st = os.lstat(os.fspath(path))
+    except OSError:
+        return False
+    return bool((getattr(st, "st_file_attributes", 0) or 0) & _REPARSE_POINT_ATTR)
+
+
+def _path_has_symlink_or_reparse(path: Any) -> bool:
+    p = Path(os.path.abspath(os.fspath(path)))
+    return any(_is_symlink_or_reparse(node) for node in [p, *p.parents])
+
+
+def _has_git_ancestor(path: Any) -> bool:
+    p = Path(os.path.abspath(os.fspath(path)))
+    return any(os.path.lexists(os.fspath(node / ".git")) for node in [p, *p.parents])
+
+
 def _assert_shadow_slice_safety(
     slice_arg: Any,
     repo_root: Path,
@@ -561,6 +657,7 @@ def _assert_shadow_slice_safety(
     env: Mapping[str, str],
 ) -> Path:
     raw_arg = os.fspath(slice_arg)
+    raw_abs = Path(os.path.abspath(raw_arg))
     slice_res = Path(slice_arg).resolve()
     for wt in worktrees:
         wt_res = Path(wt).resolve()
@@ -582,6 +679,12 @@ def _assert_shadow_slice_safety(
     for p in prod:
         if slice_res == p or p in slice_res.parents:
             raise InputError("SHADOW_SLICE_IN_WORKTREE")
+    # W-06: reject symlink / reparse points in any path component (incl. self).
+    if _path_has_symlink_or_reparse(raw_abs):
+        raise InputError("SHADOW_SLICE_SYMLINK_OR_REPARSE")
+    # W-06: reject any slice nested inside (or equal to) a git repository tree.
+    if _has_git_ancestor(raw_abs):
+        raise InputError("SHADOW_SLICE_IN_GIT_TREE")
     return slice_res
 
 
@@ -598,6 +701,81 @@ def _snapshot_dir_files(root: Path) -> dict[str, str]:
     return snap
 
 
+def _epoch_ms_beijing(date_str: str) -> int:
+    dt = datetime.strptime(str(date_str), "%Y-%m-%d").replace(tzinfo=timezone(timedelta(hours=8)))
+    return int(dt.timestamp()) * 1000
+
+
+def _validate_shadow_slice_data(db_res: Path, suite: Mapping[str, Any]) -> dict[str, Any]:
+    """W-02 hard precheck: 13 core tables, key columns, keys, coverage, warmup, benchmark."""
+    reasons: list[str] = []
+    summary: dict[str, Any] = {"tables": 0, "window_open_days": 0, "warmup_open_days": 0,
+                               "benchmark_days": 0, "duplicates": 0, "missing_tables": []}
+    try:
+        import duckdb
+        con = duckdb.connect(str(db_res), read_only=True)
+    except Exception as exc:  # noqa: BLE001
+        raise InputError("SHADOW_SLICE_INVALID:SLICE_DB_UNAVAILABLE:" + type(exc).__name__) from exc
+    try:
+        w = suite.get("window") or {}
+        ws, we = _epoch_ms_beijing(str(w.get("start"))), _epoch_ms_beijing(str(w.get("end")))
+        existing = {str(r[0]) for r in con.execute("SHOW TABLES").fetchall()}
+        cols: dict[str, set[str]] = {}
+        for t in CORE_SLICE_TABLES:
+            if t not in existing:
+                reasons.append(f"SLICE_TABLE_MISSING:{t}"); summary["missing_tables"].append(t); continue
+            cols[t] = {str(r[0]) for r in con.execute(f'DESCRIBE "{t}"').fetchall()}
+            reasons.extend(f"SLICE_COLUMN_MISSING:{t}:{c}" for c in SLICE_REQUIRED_COLUMNS[t] if c not in cols[t])
+        summary["tables"] = len(CORE_SLICE_TABLES) - len(summary["missing_tables"])
+        for t, keys in SLICE_DUPLICATE_KEY_SPECS:
+            if t in existing and all(k in cols.get(t, set()) for k in keys):
+                expr = ", ".join(f'"{k}"' for k in keys)
+                n = int(con.execute(f'SELECT COUNT(*) FROM (SELECT {expr} FROM "{t}" GROUP BY {expr} HAVING COUNT(*)>1)').fetchone()[0])
+                if n:
+                    reasons.append(f"SLICE_DUPLICATE_KEY:{t}"); summary["duplicates"] += n
+        window: list[int] = []; warmup: list[int] = []
+        if "trade_calendar" in existing and {"cal_date", "is_open", "exchange"} <= cols.get("trade_calendar", set()):
+            window = sorted({int(r[0]) for r in con.execute("SELECT cal_date FROM trade_calendar WHERE exchange='SSE' AND is_open AND cal_date BETWEEN ? AND ?", [ws, we]).fetchall() if r[0] is not None})
+            warmup = sorted({int(r[0]) for r in con.execute("SELECT cal_date FROM trade_calendar WHERE exchange='SSE' AND is_open AND cal_date < ? ORDER BY cal_date DESC LIMIT ?", [ws, SLICE_WARMUP_DAYS_REQUIRED]).fetchall() if r[0] is not None})
+        if not window: reasons.append("SLICE_WINDOW_COVERAGE_MISSING:trade_calendar:0")
+        if len(warmup) < SLICE_WARMUP_DAYS_REQUIRED: reasons.append("SLICE_CALENDAR_WARMUP_INSUFFICIENT")
+        summary["window_open_days"], summary["warmup_open_days"] = len(window), len(warmup)
+        wset, wmset = set(window), set(warmup)
+
+        def days(t: str, cond: str, params: list[Any]) -> set[int]:
+            if t not in existing or "time" not in cols.get(t, set()):
+                return set()
+            return {int(r[0]) for r in con.execute(f'SELECT DISTINCT time FROM "{t}" WHERE {cond}', params).fetchall() if r[0] is not None}
+
+        for t, ds in (("stock_daily", days("stock_daily", "time BETWEEN ? AND ?", [ws, we])),
+                      ("stock_daily_valuation", days("stock_daily_valuation", "time BETWEEN ? AND ?", [ws, we])),
+                      ("etf_daily", days("etf_daily", "time BETWEEN ? AND ?", [ws, we]))):
+            if wset and wset - ds:
+                reasons.append(f"SLICE_WINDOW_COVERAGE_MISSING:{t}:{len(wset - ds)}")
+        if wmset:
+            miss_w = len(wmset - days("stock_daily", "time < ?", [ws]))
+            if miss_w: reasons.append(f"SLICE_WARMUP_INSUFFICIENT:stock_daily:{miss_w}")
+        if "etf_daily" in existing and {"code", "time"} <= cols.get("etf_daily", set()):
+            for (code,) in con.execute("SELECT DISTINCT code FROM etf_daily").fetchall():
+                cnt = int(con.execute("SELECT COUNT(DISTINCT time) FROM etf_daily WHERE code = ? AND time < ?", [code, ws]).fetchone()[0])
+                if cnt < SLICE_ETF_WARMUP_DAYS_REQUIRED:
+                    reasons.append(f"SLICE_WARMUP_INSUFFICIENT:etf_daily:{code}:{cnt}")
+        bdays: set[int] = set()
+        if "index_daily" in existing and {"code", "time"} <= cols.get("index_daily", set()):
+            bdays = {int(r[0]) for r in con.execute("SELECT DISTINCT time FROM index_daily WHERE code IN ('000300','000300.SH','000300.SS') AND time <= ?", [we]).fetchall() if r[0] is not None}
+        summary["benchmark_days"] = len(bdays)
+        required = wset | wmset
+        if required and required - bdays:
+            reasons.append(f"SLICE_BENCHMARK_COVERAGE_MISSING:000300:{len(required - bdays)}")
+    except Exception as exc:  # noqa: BLE001
+        reasons.append("SLICE_DATA_QUERY_FAILED:" + type(exc).__name__)
+    finally:
+        try: con.close()
+        except Exception: pass  # noqa: BLE001
+    if reasons: raise InputError("SHADOW_SLICE_INVALID:" + ",".join(dict.fromkeys(reasons)))
+    return summary
+
+
 def validate_shadow_slice(
     slice_arg: Any,
     suite: Mapping[str, Any],
@@ -611,6 +789,8 @@ def validate_shadow_slice(
     if not slice_res.is_dir():
         raise InputError("SHADOW_SLICE_INVALID:SLICE_DIR_MISSING")
     manifest_path = slice_res / "frozen_slice.json"
+    if _is_symlink_or_reparse(manifest_path):
+        raise InputError("SHADOW_SLICE_INVALID:SLICE_MANIFEST_SYMLINK_OR_REPARSE")
     if not manifest_path.is_file():
         raise InputError("SHADOW_SLICE_INVALID:SLICE_MANIFEST_MISSING")
     try:
@@ -637,11 +817,16 @@ def validate_shadow_slice(
         if candidate.is_absolute() or ".." in candidate.parts:
             reasons.append("SLICE_DB_FILE_ESCAPE")
         else:
-            db_res = (slice_res / candidate).resolve()
-            if db_res != slice_res and slice_res not in db_res.parents:
-                reasons.append("SLICE_DB_FILE_ESCAPE")
-            elif not db_res.is_file():
-                reasons.append("SLICE_DB_MISSING")
+            raw_db_path = slice_res / candidate
+            if _path_has_symlink_or_reparse(raw_db_path):
+                reasons.append("SLICE_DB_SYMLINK_OR_REPARSE")
+                db_res = None
+            else:
+                db_res = raw_db_path.resolve()
+                if db_res != slice_res and slice_res not in db_res.parents:
+                    reasons.append("SLICE_DB_FILE_ESCAPE")
+                elif not db_res.is_file():
+                    reasons.append("SLICE_DB_MISSING")
     db_sha = manifest.get("db_sha256")
     db_bytes = manifest.get("db_bytes")
     if not _is_hex64(db_sha):
@@ -702,6 +887,7 @@ def validate_shadow_slice(
     for prod in prod_paths:
         if db_res == Path(prod) or (Path(prod).is_dir() and Path(prod) in db_res.parents):
             raise InputError("SHADOW_SLICE_DB_PRODUCTION_PATH")
+    data_validation = _validate_shadow_slice_data(db_res, suite)
     return {
         "provided": True,
         "slice_dir": slice_res,
@@ -717,6 +903,7 @@ def validate_shadow_slice(
         "warnings": warnings,
         "per_code_anchor_verified": anchor.get("per_code_anchor_verified"),
         "files_snapshot": _snapshot_dir_files(slice_res),
+        "data_validation": data_validation,
     }
 
 
@@ -1179,6 +1366,7 @@ def _env_error_cell(ctx: Mapping[str, Any], code: str, message: str) -> dict[str
     shadow = {
         "status": "UNKNOWN", "reason": "ENV_ERROR", "compare": None,
         "max_abs_pp": None, "rms_pp": None, "trades_diffs": None, "nav_diffs": None,
+        "warnings": [], "manual_review_required": False,
     }
     return {
         "strategy_id": sid,
@@ -1639,6 +1827,7 @@ def resolve_cell_status(
                 "reason": "转换或静态已 BLOCK，影子未运行",
                 "compare": None, "max_abs_pp": None, "rms_pp": None,
                 "trades_diffs": None, "nav_diffs": None,
+                "warnings": [], "manual_review_required": False,
             }
             checks.append(_mk_check(
                 "T1-PT-SHADOW", "离线影子零容差", "SKIPPED", blocking=False,
@@ -1652,6 +1841,7 @@ def resolve_cell_status(
                 "reason": "SHADOW_SLICE_NOT_PROVIDED",
                 "compare": None, "max_abs_pp": None, "rms_pp": None,
                 "trades_diffs": None, "nav_diffs": None,
+                "warnings": [], "manual_review_required": False,
             }
             checks.append(_mk_check(
                 "T1-PT-SHADOW", "离线影子零容差", "UNKNOWN", blocking=False,
@@ -1667,61 +1857,39 @@ def resolve_cell_status(
         else:
             sr = dict(shadow_result or {})
             sstatus = str(sr.get("status") or "UNKNOWN")
+            sw = [str(w) for w in (sr.get("warnings") or [])]
+            manual = bool(sr.get("manual_review_required")) or bool(sw)
+            for w in sw:
+                if w not in warnings: warnings.append(w)
+            cw = sw + (["MANUAL_REVIEW_REQUIRED"] if manual else [])
+            mmsg = ("MANUAL_REVIEW_REQUIRED: " + (", ".join(sw) or "manual review")) if manual else ""
+            tail = " MANUAL_REVIEW_REQUIRED" if manual else ""
+            ms = {"compare": sr.get("compare"), "max_abs_pp": sr.get("max_abs_pp"), "rms_pp": sr.get("rms_pp"),
+                  "trades_diffs": sr.get("trades_diffs"), "nav_diffs": sr.get("nav_diffs"),
+                  "warnings": sw, "manual_review_required": manual}
             if sstatus == "PASS":
-                cell["shadow"] = {
-                    "status": "PASS", "reason": sr.get("reason", "逐位相等（容差 0）"),
-                    "compare": sr.get("compare"),
-                    "max_abs_pp": sr.get("max_abs_pp"),
-                    "rms_pp": sr.get("rms_pp"),
-                    "trades_diffs": sr.get("trades_diffs"),
-                    "nav_diffs": sr.get("nav_diffs"),
-                }
-                checks.append(_mk_check(
-                    "T1-PT-SHADOW", "离线影子零容差", "PASS", blocking=False,
-                    rule_ids=[], messages=["影子零容差逐位比较通过"],
-                    summary="PASS (tolerance 0)",
-                ))
+                cell["shadow"] = {"status": "PASS", "reason": sr.get("reason", "逐位相等（容差 0）"), **ms}
+                checks.append(_mk_check("T1-PT-SHADOW", "离线影子零容差", "PASS", blocking=False, rule_ids=[],
+                    messages=["影子零容差逐位比较通过"] + ([mmsg] if manual else []), warnings=cw,
+                    summary="PASS (tolerance 0)" + tail))
                 status = "PASS"
             elif sstatus == "FAIL":
-                cell["shadow"] = {
-                    "status": "FAIL", "reason": sr.get("reason", "影子零容差比较不一致"),
-                    "compare": sr.get("compare"),
-                    "max_abs_pp": sr.get("max_abs_pp"),
-                    "rms_pp": sr.get("rms_pp"),
-                    "trades_diffs": sr.get("trades_diffs"),
-                    "nav_diffs": sr.get("nav_diffs"),
-                }
-                fail_entry = _make_rule(
-                    "T1-PT-SHADOW", "SHADOW_MISMATCH", "FAIL",
-                    str(sr.get("reason") or "影子零容差逐位比较不一致"),
-                    "",
-                )
-                rules.append(fail_entry)
-                checks.append(_mk_check(
-                    "T1-PT-SHADOW", "离线影子零容差", "FAIL", blocking=True,
-                    rule_ids=["SHADOW_MISMATCH"],
-                    messages=[str(sr.get("reason") or "影子零容差逐位比较不一致")],
-                    summary="FAIL (tolerance 0)",
-                ))
+                reason = str(sr.get("reason") or "影子零容差比较不一致")
+                cell["shadow"] = {"status": "FAIL", "reason": sr.get("reason", "影子零容差比较不一致"), **ms}
+                rules.append(_make_rule("T1-PT-SHADOW", "SHADOW_MISMATCH", "FAIL", reason, ""))
+                checks.append(_mk_check("T1-PT-SHADOW", "离线影子零容差", "FAIL", blocking=True,
+                    rule_ids=["SHADOW_MISMATCH"], messages=[reason] + ([mmsg] if manual else []),
+                    warnings=cw, summary="FAIL (tolerance 0)" + tail))
                 status = "FAIL"
             else:
                 reason = str(sr.get("reason") or "SHADOW_ENGINE_ERROR")
-                cell["shadow"] = {
-                    "status": "UNKNOWN", "reason": reason,
-                    "compare": sr.get("compare"),
-                    "max_abs_pp": None, "rms_pp": None,
-                    "trades_diffs": None, "nav_diffs": None,
-                }
-                checks.append(_mk_check(
-                    "T1-PT-SHADOW", "离线影子零容差", "UNKNOWN", blocking=False,
-                    rule_ids=[reason],
-                    messages=[str(sr.get("message") or "影子引擎未跑通/无法比较；不缩窗、不补数、不伪造")],
-                    summary=reason,
-                ))
-                rules.append(_make_rule(
-                    "T1-PT-SHADOW", reason if reason.startswith(("SHADOW_", "TABLE_")) else "SHADOW_ENGINE_ERROR",
-                    "UNKNOWN", str(sr.get("message") or "影子引擎未跑通/无法比较"), "",
-                ))
+                msg = str(sr.get("message") or "影子引擎未跑通/无法比较；不缩窗、不补数、不伪造")
+                cell["shadow"] = {"status": "UNKNOWN", "reason": reason, **ms,
+                    "max_abs_pp": None, "rms_pp": None, "trades_diffs": None, "nav_diffs": None}
+                checks.append(_mk_check("T1-PT-SHADOW", "离线影子零容差", "UNKNOWN", blocking=False,
+                    rule_ids=[reason], messages=[msg] + ([mmsg] if manual else []), warnings=cw, summary=reason + tail))
+                rules.append(_make_rule("T1-PT-SHADOW", reason if reason.startswith(("SHADOW_", "TABLE_")) else "SHADOW_ENGINE_ERROR",
+                    "UNKNOWN", msg, ""))
                 status = "UNKNOWN"
     else:
         non_pass = [
@@ -1742,6 +1910,7 @@ def resolve_cell_status(
             "reason": "QMT 仅静态检查，无本地影子对账",
             "compare": None, "max_abs_pp": None, "rms_pp": None,
             "trades_diffs": None, "nav_diffs": None,
+            "warnings": [], "manual_review_required": False,
         }
     # remove duplicate shadow checks if re-resolving
     seen_shadow = False
@@ -1845,6 +2014,16 @@ def _shadow_safety_check(
         raise ShadowSafetyError(str(exc)) from exc
 
 
+def _suite_params_summary(suite: Mapping[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key in ("costs", "metric_rules"):
+        val = suite.get(key)
+        out[key] = dict(val) if _is_mapping(val) else val
+    for key in ("slippage", "benchmark", "currency", "decision_precision"):
+        out[key] = suite.get(key)
+    return out
+
+
 def _build_shadow_engine_input(
     ctx: Mapping[str, Any],
     strategy_path: Path,
@@ -1869,6 +2048,7 @@ def _build_shadow_engine_input(
         "match_price_mode": suite.get("match_price_mode"),
         "engine_profile": suite.get("engine_profile"),
         "forbidden_data_paths": forbidden,
+        **_suite_params_summary(suite),
     }
 
 
@@ -2094,6 +2274,36 @@ def derive_shadow_tables(
     return out
 
 
+def _first_last_by_col(rows: Any, col: str) -> tuple[Decimal, Decimal] | None:
+    if not rows: return None
+    try:
+        first = Decimal(str(rows[0].get(col, "")).strip())
+        last = Decimal(str(rows[-1].get(col, "")).strip())
+    except (InvalidOperation, ValueError):
+        return None
+    return (first, last) if first.is_finite() and last.is_finite() else None
+
+
+def _shadow_export_warnings(orig_dir: Any, conv_dir: Any) -> list[str]:
+    """W-02 false-PASS advisory markers derived from exported CSVs (never flips status)."""
+    warnings: list[str] = []
+    dirs = [Path(d) if d is not None else None for d in (orig_dir, conv_dir)]
+    def _read(dirp: Path | None, name: str):
+        return _read_csv_rows(dirp / name) if dirp is not None else (None, None)
+    if all(not _read(d, "trades.csv")[1] for d in dirs):
+        warnings.append("SHADOW_BOTH_SIDES_ZERO_TRADES")
+    dh = [_read(d, "daily_stats.csv") for d in dirs]
+    bench = next((br for d in dirs for bh, br in [_read(d, "benchmark.csv")] if br and "close" in (bh or [])), None)
+    if bench and all(dr and "total_asset" in (h or []) for h, dr in dh):
+        rets = [_first_last_by_col(dr, "total_asset") for _h, dr in dh]
+        bret = _first_last_by_col(bench, "close")
+        if bret and all(rets) and bret[0] != 0 and all(f != 0 for f, _l in rets):
+            bf, bl = bret
+            if all((l - f) * bf == (bl - bf) * f for f, l in rets):
+                warnings.append("SHADOW_BOTH_SIDES_RETURN_EQUALS_BENCHMARK")
+    return warnings
+
+
 def _run_shadow_cell(
     ctx: Mapping[str, Any],
     cell_dir: Path,
@@ -2230,6 +2440,10 @@ def _run_shadow_cell(
         else:
             export_dirs[side] = None
         export_info[side] = files_info
+    # W-02 false-PASS advisory warnings (never changes status PASS/FAIL semantics).
+    shadow_warnings = _shadow_export_warnings(
+        export_dirs.get("original"), export_dirs.get("converted")
+    )
     # Derive tables
     if export_dirs.get("original") and export_dirs.get("converted"):
         tables = derive_shadow_tables(
@@ -2324,6 +2538,9 @@ def _run_shadow_cell(
             for side, rec in side_records.items()
         },
         "exports": export_info,
+        "suite_params": _suite_params_summary(ctx["suite"]),
+        "warnings": list(shadow_warnings),
+        "manual_review_required": bool(shadow_warnings),
     }
     _write_json_lf(shadow_dir / "compare_result.json", shadow)
     cstatus = str(compare.get("status"))
@@ -2367,6 +2584,9 @@ def _run_shadow_cell(
         "nav_diffs": compare.get("nav_diffs"),
         "tables": tables,
         "exports": export_info,
+        "warnings": list(shadow_warnings),
+        "manual_review_required": bool(shadow_warnings),
+        "suite_params": _suite_params_summary(ctx["suite"]),
         "shadow_rel_dir": "shadow",
     }
 
@@ -2561,52 +2781,69 @@ def _cell_worker_main(input_path: Path) -> int:
 def _shadow_engine_main(input_path: Path) -> int:
     try:
         doc = json.loads(Path(input_path).read_text(encoding="utf-8"))
-        if not isinstance(doc, dict):
-            return 3
+        if not isinstance(doc, dict): return 3
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return 3
     required = ("strategy_path", "start", "end", "db_path", "slice_dir", "out_root", "t1_root",
-                "capital", "match_price_mode", "engine_profile")
+                "capital", "match_price_mode", "engine_profile", "costs", "slippage",
+                "benchmark", "currency", "decision_precision", "metric_rules")
     if any(k not in doc for k in required):
-        return 3
-    slice_dir = Path(doc["slice_dir"]).resolve()
-    db_path = Path(doc["db_path"]).resolve()
-    out_root = Path(doc["out_root"]).resolve()
-    t1_root = Path(doc["t1_root"]).resolve()
+        sys.stderr.write("ERROR: shadow input missing required suite params\n"); return 3
+    param_err = _suite_param_contract_error(doc.get("costs"), doc.get("slippage"), doc.get("benchmark"),
+                                            doc.get("currency"), doc.get("decision_precision"), doc.get("metric_rules"))
+    if param_err is not None:
+        sys.stderr.write(f"ERROR: shadow input suite param contract mismatch: {param_err}\n"); return 3
+    slice_dir, db_path = Path(doc["slice_dir"]).resolve(), Path(doc["db_path"]).resolve()
+    out_root, t1_root = Path(doc["out_root"]).resolve(), Path(doc["t1_root"]).resolve()
     if not (db_path == slice_dir or slice_dir in db_path.parents):
-        sys.stderr.write("ERROR: shadow db outside slice dir\n")
-        return 3
-    forbidden = doc.get("forbidden_data_paths") or []
-    for raw in forbidden:
+        sys.stderr.write("ERROR: shadow db outside slice dir\n"); return 3
+    for raw in doc.get("forbidden_data_paths") or []:
         try:
             p = Path(str(raw)).resolve()
         except OSError:
             continue
         if db_path == p or (p.is_dir() and p in db_path.parents):
-            sys.stderr.write("ERROR: shadow db hits production data path\n")
-            return 3
+            sys.stderr.write("ERROR: shadow db hits production data path\n"); return 3
     if not (out_root == t1_root or t1_root in out_root.parents):
-        sys.stderr.write("ERROR: shadow out root outside T1 dir\n")
-        return 3
+        sys.stderr.write("ERROR: shadow out root outside T1 dir\n"); return 3
     try:
         import quantstudio.backtest.run_ptrade_strategy as rps
-
+        from quantstudio.backtest.backtest_engine import TradeCost
+        costs = doc["costs"]
+        cost = TradeCost(commission_rate=float(Decimal(costs["commission_rate"])),
+                         min_commission=float(Decimal(costs["min_commission"])),
+                         stamp_tax_rate=float(Decimal(costs["stamp_tax_rate_default"])),
+                         transfer_fee_rate=float(Decimal(costs["transfer_fee_rate"])),
+                         slippage_rate=float(Decimal(doc["slippage"])))
         rps.ROOT = out_root
         out_root.mkdir(parents=True, exist_ok=True)
-        _result, output_dir, _engine = rps.run_backtest(
-            doc["strategy_path"], doc["start"], doc["end"],
-            db_path=db_path,
-            capital=doc["capital"],
-            match_price_mode=doc["match_price_mode"],
-            engine_profile=doc["engine_profile"],
-            coexistence=False,
-            wait_callback=None,
-        )
-        print(f"结果导出: {output_dir}", flush=True)
-        return 0
+        _result, output_dir, engine = rps.run_backtest(
+            doc["strategy_path"], doc["start"], doc["end"], db_path=db_path,
+            capital=doc["capital"], match_price_mode=doc["match_price_mode"],
+            engine_profile=doc["engine_profile"], cost=cost, coexistence=False, wait_callback=None)
     except Exception as exc:  # noqa: BLE001
-        sys.stderr.write(f"ERROR: shadow engine failed ({type(exc).__name__}): {exc}\n")
-        return 2
+        sys.stderr.write(f"ERROR: shadow engine failed ({type(exc).__name__}): {exc}\n"); return 2
+    engine_cost = getattr(engine, "cost", None)
+    if engine_cost is None:
+        sys.stderr.write("ERROR: shadow engine missing engine.cost\n"); return 3
+    for attr in ("commission_rate", "min_commission", "stamp_tax_rate",
+                 "transfer_fee_rate", "slippage_rate", "fixed_slippage"):
+        actual_val, expected_val = getattr(engine_cost, attr, None), getattr(cost, attr)
+        if actual_val is None or not (actual_val == expected_val):
+            sys.stderr.write(f"ERROR: shadow engine cost mismatch: {attr}\n"); return 3
+    try:
+        from quantstudio.backtest import ptrade_api as _ptrade_api_mod
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"ERROR: shadow engine ptrade_api import failed ({type(exc).__name__})\n"); return 3
+    api_bench = getattr(getattr(_ptrade_api_mod, "_api", None), "_benchmark", None)
+    if not isinstance(api_bench, str) or not api_bench.strip():
+        sys.stderr.write("ERROR: shadow engine missing ptrade_api._api._benchmark\n"); return 3
+    bare_api = api_bench.strip().upper().split(".")[0]
+    bare_expected = str(doc["benchmark"]).strip().upper().split(".")[0]
+    if bare_api != bare_expected:
+        sys.stderr.write(f"ERROR: shadow engine benchmark mismatch: api={bare_api} expected={bare_expected}\n"); return 3
+    print(f"结果导出: {output_dir}", flush=True)
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -2971,7 +3208,8 @@ def run_acceptance(
         cell.setdefault("stdout_path", f"{sid}/{target}/stdout.txt")
         cell.setdefault("stderr_path", f"{sid}/{target}/stderr.txt")
         cell.setdefault("shadow", {"status": "UNKNOWN", "reason": "UNRESOLVED", "compare": None,
-                                   "max_abs_pp": None, "rms_pp": None, "trades_diffs": None, "nav_diffs": None})
+                                   "max_abs_pp": None, "rms_pp": None, "trades_diffs": None,
+                                   "nav_diffs": None, "warnings": [], "manual_review_required": False})
         cell.setdefault("qmt_real_status", "NOT_RUN_PENDING_T2")
         cell.setdefault("qmt_numeric_shadow", "NOT_APPLICABLE")
         cell.setdefault("attribution", {"primary": None, "secondary": [], "rationale": ""})

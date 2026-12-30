@@ -434,3 +434,25 @@
 **证据目录（树外，平铺，不设子目录）**：`D:\orca-evidence\quantstudio\item172-c1-sdd-v100-draft-r2-20261230\`；含选择器底账/摘要/差异、锚点实测、父原件字节副本与拟议单行补丁、完整可重放 diff、离线结构/行号/R1–R15/Pre-Audit 日志、四核现状、前后快照、`REPORT.md`、`MANIFEST-SHA256.txt`。
 
 **`v1.0.2` 证据目录（树外，平铺，不设子目录）**：备料包 `D:\orca-evidence\quantstudio\item172-e5906-c4-0-and-c4a-design-20261230\`（`spec_c4_0_candidate.md`、`spec_v101_to_c4_0.diff`、`uncompleted_list_c4_0_candidate.md`、`uncompleted_list_delta.diff`、`C4a_DESIGN.md`、`REPORT.md`、`MANIFEST-SHA256.txt` 与机检回执，只读）；本轮 C4-0 落位与 C4a 隔离实施证据目录 `D:\orca-evidence\quantstudio\item172-e5974-c4a-impl-20261230\`（回执、离线测试日志、凭据扫描、HOLD 零漂移证明、Pre-Audit、`REPORT.md`、`MANIFEST-SHA256.txt`）。
+### 5.12 T1-B 硬加固 L2-Lite 小修包登记（Item 172 e6391 / e6469；W-02/W-03/W-04/W-06 + W-08/W-10 口径）
+
+> 说明：本节仅在文件末尾追加登记，不改动 §0.2 既有行、§5.11 既有行及第 281 行锚点；不新增/不放宽 W5 阈值、四态枚举、§5.1 17 字段与三标杆集；不构成正式 W5/T2 结论。
+
+- **基线与隔离树**：基线 `0329d32450da6f981896c2f93adcdf1f581e59ae`；隔离工作树 `D:\orca\QuantStudio\item172-t1b-hardening`（分支 `yangyizhu8/item172-t1b-hardening`）；停在提交前（未暂存/未提交/未推送）。
+- **精确写集（6 文件：4 M + 1 新增 + 1 适配）**：
+  1. `scripts/item172_conversion_acceptance.py`（W-02 防缺数切片硬预检与假 PASS 人工复核告警；W-04 suite 参数契约强制；W-06 工作树/软链/重解析点/git 树 fail-closed）；
+  2. `quantstudio/backtest/ptrade_api.py`（仅 W-03 `_filter_delisted_pit` 显式 db_path，彻底删除相对 `data/quantstudio.db` 回退）；
+  3. `tests/item172_c2_p0/test_item172_t1_acceptance.py`（最小适配：合法微型 DuckDB 切片、worker doc 补 6 键与 fake engine cost、c4b_25 写集/禁碰适配）；
+  4. 新增 `tests/item172_c2_p0/test_item172_t1b_hardening.py`（W-02/W-03/W-04/W-06 回归 + 合成脏切片对抗快验）；
+  5. `docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md`（本节追加 + W-08/W-10 口径）；
+  6. `docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md`（表尾追加 `U-CONV-28`）。
+- **四项核心不变量**：
+  - **W-02 防缺数双端 fail-soft 假 PASS**：`validate_shadow_slice` 在 manifest/整库哈希通过后以只读方式打开切片 DuckDB，硬校验 13 核心表存在、关键列齐备、核心表零重复键、评估窗内 SSE 开市日非空且 `stock_daily`/`stock_daily_valuation`/`etf_daily` 评估窗全覆盖、预热段 `stock_daily` 覆盖 260 开市日、每个 ETF 代码预热 ≥253 根、基准 `000300` 覆盖 260 预热 + 评估窗全部开市日；任一缺失/不可用一律 `InputError("SHADOW_SLICE_INVALID:...")`（CLI exit 3，绝不 PASS）。返回 `slice_meta["data_validation"]` 摘要供证据复核。`_run_shadow_cell` 检测双端 `trades.csv` 缺失或仅表头 → `SHADOW_BOTH_SIDES_ZERO_TRADES`；双端 `daily_stats.csv` `total_asset` 首末收益与 `benchmark.csv` `close` 首末收益 Decimal 精确相等 → `SHADOW_BOTH_SIDES_RETURN_EQUALS_BENCHMARK`；命中任一告警置 `warnings` 与 `manual_review_required=True`，cell 追加告警，`T1-PT-SHADOW` check 的 `warnings`/`summary`/`messages` 显式含 `MANUAL_REVIEW_REQUIRED`（不改变 PASS/FAIL/UNKNOWN 判定语义）；`compare_result.json` 记录 `suite_params`（costs/slippage/benchmark/currency/decision_precision/metric_rules，无绝对路径）。
+  - **W-03 退市路径显式化**：`_filter_delisted_pit` 仅按优先级取显式绝对路径候选（`_cfg.db_path` → `_reference.db_path` → `_reference._data._db_path` → `_engine.config.db_path` → `_pit_db_path`），相对路径一律拒绝且不解释 cwd；缺失/相对/不存在/不可用分别记录 `PIT_DB_PATH_MISSING`/`PIT_DB_PATH_RELATIVE`/`PIT_DB_PATH_NOT_FOUND`/`PIT_DB_UNAVAILABLE:<ExcType>` 并 `logger.warning("QS_PIT_DELIST_DEGRADED ...")` 后 fail-open 不过滤；成功加载清空降级原因。
+  - **W-04 suite 参数契约强制**：`_load_suite` 硬断言 `costs` 键集合与字符串值精确等于固定值、`slippage == "0.0"` 且 `Decimal(slippage) == Decimal(costs["slippage_rate"])`、`benchmark == "000300.SS"`、`currency == "CNY"`、`decision_precision == 3`（非 bool）、`metric_rules == w5a.METRIC_RULES`；任一不符 `SUITE_PARAM_CONTRACT_MISMATCH:<field>`（exit 3）。`_build_shadow_engine_input` 透传 6 键；`_shadow_engine_main` 校验 6 键后显式构造 `TradeCost` 传 `cost=...` 给 `run_backtest`，并硬校验 `engine.cost` 六项（零容差 `==`）与 `ptrade_api._api._benchmark` 裸码等于 `000300`（缺失/不符返回 3）。
+  - **W-06 C2 全工作树安全与防软链**：`_git_worktree_roots` 对 git 非零退出/超时/OSError/无 worktree 行一律 `GIT_WORKTREE_LIST_FAILED`；`_assert_shadow_slice_safety` 拒绝任一组件（含自身）为符号链接/重解析点（`SHADOW_SLICE_SYMLINK_OR_REPARSE`）及切片向上任一层存在 `.git`（文件或目录，`SHADOW_SLICE_IN_GIT_TREE`）；`validate_shadow_slice` 在读 manifest 前拒绝 manifest/DB 自身软链或重解析点（`SLICE_MANIFEST_SYMLINK_OR_REPARSE` / `SLICE_DB_SYMLINK_OR_REPARSE`）；既有 worktree/data root/生产 data 检查保持不变。
+- **W-08 口径补正**：`stock_dividend`、`etf_dividend` 纳入核心 13 表（引擎日循环公司行为必需；C4b 原清单遗漏已补正）。
+- **W-10 口径补正**：`tech_etf` 实际预热仅需 **253 根**（`g.lookback = 252`、`_get_close(code, lookback + 1)`；`mvo_lookback = 120` 复用同一 closes 序列，不是 `252 + 120 = 372`）；切片预热要求以 253 为准，CANSLIM 260 / 周频 113 为股票端口径。
+- **合成脏切片对抗快验（总规第 28 条）与离线回归读数**：新增 `test_item172_t1b_hardening.py` 40 passed；全量 `tests/item172_c2_p0/` 396 passed（0 failed/skip/xfail/xpass）；`tests/test_qmt_instrument_snapshot.py` 16 passed；`tests/test_task1_ashares_bje.py` 全绿；三端清单 147/147 `uncovered_count=0` rc=0；真实冻结切片只读预检 PASS（仅 `SLICE_ANCHOR_NOT_VERIFIED_T1_ENGINEERING_ONLY` 警告，不写切片、不跑 T1-B/影子回测）。
+- **证据目录（树外）**：`D:\orca-evidence\quantstudio\item172-e6391-t1b-hardening-20261231\`（含 `Pre-Audit.md`、`REPORT.md`、`complete.diff`、`complete_diff_replay_check.txt`、离线测试日志、`inventory_check*.json/txt`、`credential_scan_result.json/txt`、HOLD 前后只读快照/哈希、真实切片只读预检结果、`MANIFEST-SHA256.txt`）。
+- **状态**：`PENDING（停提交前，独审/合仓另批）`；本批为 T1-B 硬加固 L2-Lite 小修包，不构成正式 W5/T2。

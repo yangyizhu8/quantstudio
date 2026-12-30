@@ -2007,28 +2007,66 @@ class PtradeAPI:
             logger.debug(f"get_Ashares 失败: {e}")
             return []
 
+    def _pit_db_path_candidates(self):
+        """W-03：显式 db_path 候选（优先级固定，绝不回退 cwd 相对路径）。"""
+        def _get(obj, attr):
+            try:
+                return getattr(obj, attr, None) if obj is not None else None
+            except Exception:
+                return None
+
+        cfg, ref, eng = _get(self, '_cfg'), _get(self, '_reference'), _get(self, '_engine')
+        cands = []
+        for val in (_get(cfg, 'db_path'), _get(ref, 'db_path'),
+                    _get(_get(ref, '_data'), '_db_path'),
+                    _get(_get(eng, 'config'), 'db_path'), _get(self, '_pit_db_path')):
+            if val is not None and str(val).strip():
+                cands.append(str(val).strip())
+        return cands
+
+    def _resolve_pit_db_path(self):
+        """返回 (绝对路径 str | None, 降级原因 | None)；相对路径一律拒绝。"""
+        first_reason = None
+        for raw in self._pit_db_path_candidates():
+            p = Path(raw)
+            if not p.is_absolute():
+                first_reason = first_reason or "PIT_DB_PATH_RELATIVE"
+            elif p.is_file():
+                return str(p), None
+            else:
+                first_reason = first_reason or "PIT_DB_PATH_NOT_FOUND"
+        return None, first_reason or "PIT_DB_PATH_MISSING"
+
     def _filter_delisted_pit(self, codes, date_str):
-        """任务一批复③：PIT 退市过滤（stock_delist 334 条退市日历消费）。
+        """任务一批复③：PIT 退市过滤（stock_delist 退市日历消费）。
 
         规则：退市日 ≤ T 的码剔除（在册口径对齐平台当月池；上市日条件由
         get_all_stocks 源头天然满足——入库行情即上市后）。
         实现：stock_delist 全表**惰性一次性预载**内存 set（热路径零 DB 往返）；
-        防御式列名（delist_date/code 别名容错）；表不可用/加载失败 → 原样返回
-        （fail-open，P-D13b 同款防护语义）。date 为空不过滤。
+        W-03：db_path 仅接受显式绝对路径候选（cfg → reference.db_path →
+        reference._data._db_path → engine.config.db_path → _pit_db_path），
+        彻底禁止 cwd 相对 data/quantstudio.db 回退；缺失/相对/不可用均显式
+        记录 _delisted_degrade_reason 并 logger.warning 告警后 fail-open 不过滤。
         """
         if not date_str or not codes:
             return codes
         cached = getattr(self, '_delisted_set_cache', None)
         if cached is None:
+            db_path, degrade_reason = self._resolve_pit_db_path()
+            if degrade_reason is not None:
+                self._delisted_degrade_reason = degrade_reason
+                logger.warning("QS_PIT_DELIST_DEGRADED reason=%s (fail-open, no cwd fallback)", degrade_reason)
+                self._delisted_set_cache = set()
+                return codes
             try:
                 import duckdb
-                db = (getattr(getattr(self, '_reference', None), 'db_path', None)
-                      or 'data/quantstudio.db')
-                conn = duckdb.connect(str(db), read_only=True)
-                rows = conn.execute(
-                    "SELECT code, delist_date FROM stock_delist "
-                    "WHERE delist_date IS NOT NULL").fetchall()
-                conn.close()
+                conn = duckdb.connect(db_path, read_only=True)
+                try:
+                    rows = conn.execute(
+                        "SELECT code, delist_date FROM stock_delist "
+                        "WHERE delist_date IS NOT NULL").fetchall()
+                finally:
+                    conn.close()
                 cached = set()
                 for code, dd in rows:
                     bare = str(code).split('.')[0]
@@ -2040,8 +2078,11 @@ class PtradeAPI:
                     if dd8:
                         cached.add((bare, dd8))
                 self._delisted_set_cache = cached
+                self._delisted_degrade_reason = None
             except Exception as e:
-                logger.debug(f"PIT 退市集加载失败（fail-open 不过滤）: {e}")
+                reason = "PIT_DB_UNAVAILABLE:" + type(e).__name__
+                self._delisted_degrade_reason = reason
+                logger.warning("QS_PIT_DELIST_DEGRADED reason=%s (fail-open, no cwd fallback)", reason)
                 self._delisted_set_cache = set()
                 return codes
         t8 = str(date_str)[:10].replace('-', '')

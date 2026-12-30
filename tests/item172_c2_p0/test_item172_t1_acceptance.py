@@ -21,6 +21,7 @@ import socket
 import subprocess
 import sys
 import types
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,15 @@ C3_FOLLOWUP_WRITESET = [
     "quantstudio/strategy_compiler/py35_syntax.py",
     "tests/item172_c2_p0/test_item172_c3_followup_py35_downgrade.py",
     "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
+]
+# T1-B hardening（Item 172 e6391 / e6469）：本批合法写集（6 文件：4 M + 1 新增 + 1 适配）；干净树空集也允许
+T1B_HARDENING_WRITESET = [
+    "scripts/item172_conversion_acceptance.py",
+    "quantstudio/backtest/ptrade_api.py",
+    "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "tests/item172_c2_p0/test_item172_t1b_hardening.py",
     "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
     "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
 ]
@@ -249,12 +259,157 @@ def read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     return list(reader.fieldnames or []), [dict(r) for r in reader]
 
 
+def _slice_ms(day: date) -> int:
+    dt = datetime(day.year, day.month, day.day, tzinfo=timezone(timedelta(hours=8)))
+    return int(dt.timestamp()) * 1000
+
+
+def _build_valid_slice_db(db_path: Path) -> None:
+    """Create a minimal legal 13-table DuckDB slice for the suite window (T1-B)."""
+    import duckdb
+
+    win_start = date(2026, 7, 1)
+    win_end = date(2026, 7, 31)
+    window_days: list[date] = []
+    cur = win_start
+    while cur <= win_end:
+        if cur.weekday() < 5:
+            window_days.append(cur)
+        cur += timedelta(days=1)
+    warmup_days: list[date] = []
+    cur = win_start - timedelta(days=1)
+    while len(warmup_days) < 260:
+        if cur.weekday() < 5:
+            warmup_days.append(cur)
+        cur -= timedelta(days=1)
+    warmup_days.reverse()
+    all_days = warmup_days + window_days
+    all_ms = [_slice_ms(d) for d in all_days]
+
+    if db_path.exists():
+        db_path.unlink()
+    con = duckdb.connect(str(db_path))
+    try:
+        con.execute(
+            "CREATE TABLE trade_calendar (cal_date BIGINT, is_open BOOLEAN, exchange VARCHAR)"
+        )
+        con.executemany(
+            "INSERT INTO trade_calendar VALUES (?, ?, ?)",
+            [(ms, True, "SSE") for ms in all_ms],
+        )
+        con.execute(
+            "CREATE TABLE stock_daily (code VARCHAR, time BIGINT, open DOUBLE, high DOUBLE, "
+            "low DOUBLE, close DOUBLE, preClose DOUBLE, suspendFlag INTEGER, volume DOUBLE, "
+            "amount DOUBLE, pctChg DOUBLE, close_front DOUBLE, open_front DOUBLE, "
+            "high_front DOUBLE, low_front DOUBLE)"
+        )
+        con.executemany(
+            "INSERT INTO stock_daily VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [("000001", ms, 10.0, 10.5, 9.8, 10.2, 10.0, 0, 1000.0, 10000.0, 2.0,
+              10.2, 10.0, 10.5, 9.8) for ms in all_ms],
+        )
+        con.execute(
+            "CREATE TABLE etf_daily (code VARCHAR, time BIGINT, open DOUBLE, high DOUBLE, "
+            "low DOUBLE, close DOUBLE, preClose DOUBLE, volume DOUBLE, amount DOUBLE, "
+            "pctChg DOUBLE, close_front DOUBLE, open_front DOUBLE, high_front DOUBLE, "
+            "low_front DOUBLE)"
+        )
+        con.executemany(
+            "INSERT INTO etf_daily VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [("510300", ms, 4.0, 4.1, 3.9, 4.05, 4.0, 1000.0, 4000.0, 1.25,
+              4.05, 4.0, 4.1, 3.9) for ms in all_ms],
+        )
+        con.execute(
+            "CREATE TABLE index_daily (code VARCHAR, time BIGINT, open DOUBLE, "
+            "high DOUBLE, low DOUBLE, close DOUBLE)"
+        )
+        con.executemany(
+            "INSERT INTO index_daily VALUES (?,?,?,?,?,?)",
+            [("000300", ms, 4000.0, 4010.0, 3990.0, 4005.0) for ms in all_ms],
+        )
+        con.execute(
+            "CREATE TABLE stock_basic (code VARCHAR, name VARCHAR, list_date BIGINT, "
+            "delist_date BIGINT, list_status VARCHAR, exchange VARCHAR)"
+        )
+        con.execute(
+            "INSERT INTO stock_basic VALUES ('000001','PINGAN',?,NULL,'L','SZ')",
+            [_slice_ms(date(1991, 4, 3))],
+        )
+        con.execute(
+            "CREATE TABLE etf_basic (code VARCHAR, name VARCHAR, list_date BIGINT, "
+            "delist_date BIGINT, exchange VARCHAR, status VARCHAR)"
+        )
+        con.execute(
+            "INSERT INTO etf_basic VALUES ('510300','HS300ETF',?,NULL,'SH','L')",
+            [_slice_ms(date(2012, 5, 28))],
+        )
+        con.execute(
+            "CREATE TABLE stock_daily_valuation (code VARCHAR, time BIGINT, circ_mv DOUBLE, "
+            "total_mv DOUBLE, pe_ttm DOUBLE, pb DOUBLE, free_share DOUBLE, turnover_rate DOUBLE)"
+        )
+        con.executemany(
+            "INSERT INTO stock_daily_valuation VALUES (?,?,?,?,?,?,?,?)",
+            [("000001", ms, 1000.0, 2000.0, 8.0, 1.0, 100.0, 1.5) for ms in all_ms],
+        )
+        con.execute(
+            "CREATE TABLE stock_float_share (code VARCHAR, end_date BIGINT, ann_date BIGINT, "
+            "free_share DOUBLE, total_share DOUBLE, circ_mv DOUBLE, total_mv DOUBLE)"
+        )
+        con.execute(
+            "INSERT INTO stock_float_share VALUES ('000001',?,?,100.0,200.0,1000.0,2000.0)",
+            [_slice_ms(date(2026, 6, 30)), _slice_ms(date(2026, 7, 10))],
+        )
+        con.execute(
+            "CREATE TABLE fin_indicator (code VARCHAR, ann_date BIGINT, end_date BIGINT, "
+            "eps DOUBLE, bps DOUBLE, roe DOUBLE)"
+        )
+        con.execute(
+            "INSERT INTO fin_indicator VALUES ('000001',?,?,1.2,15.0,8.0)",
+            [_slice_ms(date(2026, 4, 30)), _slice_ms(date(2026, 3, 31))],
+        )
+        con.execute(
+            "CREATE TABLE stock_namechange (code VARCHAR, change_date BIGINT, "
+            "name_before VARCHAR, name_after VARCHAR, status_after VARCHAR)"
+        )
+        con.execute(
+            "INSERT INTO stock_namechange VALUES ('000001',?,'OLD','NEW','NORMAL')",
+            [_slice_ms(date(2020, 1, 2))],
+        )
+        con.execute(
+            "CREATE TABLE stock_delist (code VARCHAR, list_date BIGINT, "
+            "delist_date BIGINT, market VARCHAR)"
+        )
+        con.execute(
+            "CREATE TABLE stock_dividend (code VARCHAR, ex_date BIGINT, "
+            "cash_div_before_tax DOUBLE, cash_div_after_tax DOUBLE, "
+            "cash_div DOUBLE, stk_div DOUBLE)"
+        )
+        con.execute(
+            "INSERT INTO stock_dividend VALUES ('000001',?,0.1,0.09,0.1,0.0)",
+            [_slice_ms(date(2026, 7, 10))],
+        )
+        con.execute(
+            "CREATE TABLE etf_dividend (code VARCHAR, ex_date BIGINT, "
+            "div_cash DOUBLE, div_proc VARCHAR)"
+        )
+        con.execute(
+            "INSERT INTO etf_dividend VALUES ('510300',?,0.05,'实施')",
+            [_slice_ms(date(2026, 7, 10))],
+        )
+    finally:
+        con.close()
+
+
 def make_slice(tmp_path: Path, suite: dict, *, mutate=None, db_bytes: bytes | None = None):
     sdir = tmp_path / "slice"
     sdir.mkdir(parents=True, exist_ok=True)
     db = sdir / "quantstudio.db"
-    raw = db_bytes if db_bytes is not None else b"SQLite-format-synthetic-slice-bytes"
-    db.write_bytes(raw)
+    if db_bytes is not None:
+        db.write_bytes(db_bytes)
+        raw = db_bytes
+    else:
+        _build_valid_slice_db(db)
+        raw = db.read_bytes()
     manifest = {
         "schema_version": "item172_frozen_slice_v1",
         "backup_id": "synth-slice-001",
@@ -1063,6 +1218,12 @@ def test_t1_c4b_14_shadow_engine_worker_uses_suite_params(tmp_path, monkeypatch,
         "db_path": str(sdir / "quantstudio.db"), "slice_dir": str(sdir),
         "out_root": str(out_root), "t1_root": str(t1_root),
         "capital": 123456, "match_price_mode": "open", "engine_profile": "custom-profile",
+        "costs": copy.deepcopy(suite["costs"]),
+        "slippage": suite["slippage"],
+        "benchmark": suite["benchmark"],
+        "currency": suite["currency"],
+        "decision_precision": suite["decision_precision"],
+        "metric_rules": copy.deepcopy(suite["metric_rules"]),
         "forbidden_data_paths": [str(REPO / "data"), str(REPO / "data" / "quantstudio.db")],
     }
     write_lf(input_file, json.dumps(doc, ensure_ascii=False, indent=2))
@@ -1074,7 +1235,8 @@ def test_t1_c4b_14_shadow_engine_worker_uses_suite_params(tmp_path, monkeypatch,
         captured.update({"strategy_path": strategy_path, "start": start, "end": end,
                          "kwargs": kwargs, "root_at_call": rps.ROOT})
         output_dir = Path(kwargs["db_path"]).parent  # dummy existing dir path for printing
-        return types.SimpleNamespace(), output_dir, types.SimpleNamespace()
+        engine = types.SimpleNamespace(cost=kwargs["cost"])
+        return types.SimpleNamespace(), output_dir, engine
 
     monkeypatch.setattr(rps, "run_backtest", fake_run_backtest)
     try:
@@ -1088,6 +1250,11 @@ def test_t1_c4b_14_shadow_engine_worker_uses_suite_params(tmp_path, monkeypatch,
     assert kw["match_price_mode"] == "open"
     assert kw["engine_profile"] == "custom-profile"
     assert kw["wait_callback"] is None
+    assert kw["cost"].commission_rate == 0.00035
+    assert kw["cost"].min_commission == 5.0
+    assert kw["cost"].stamp_tax_rate == 0.001
+    assert kw["cost"].transfer_fee_rate == 0.00001
+    assert kw["cost"].slippage_rate == 0.0
     assert Path(kw["db_path"]).resolve() == (sdir / "quantstudio.db").resolve()
     assert Path(captured["root_at_call"]).resolve() == out_root.resolve()
     out = capsys.readouterr().out
@@ -1579,10 +1746,10 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
             continue
         path = line[3:].strip()
         changed.append(path)
-    # C3-FOLLOWUP (e6294)：允许干净树（changed 为空）或仅本批合法写集内的未提交改动
-    extra = sorted(set(changed) - set(C3_FOLLOWUP_WRITESET))
+    # T1-B hardening（e6391/e6469）：允许干净树（changed 为空）或仅本批合法写集内的未提交改动
+    extra = sorted(set(changed) - set(T1B_HARDENING_WRITESET))
     assert not extra, extra
-    assert set(changed) <= set(C3_FOLLOWUP_WRITESET)
+    assert set(changed) <= set(T1B_HARDENING_WRITESET)
     # 红线（不因“干净树 allowed”而削弱）：本批不得改动禁碰路径的已跟踪/未跟踪文件
     forbidden_prefixes = (
         "quantstudio/backtest/strategies/",
@@ -1590,7 +1757,6 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     )
     forbidden_exact = {
         "config/item172_test_suite.json",
-        "scripts/item172_conversion_acceptance.py",
         "scripts/item172_acceptance_report.py",
         "scripts/w5_platform_reconcile.py",
         "quantstudio/strategy_compiler/source_import_qmt.py",
@@ -1598,7 +1764,6 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
         "quantstudio/strategy_compiler/render.py",
         "quantstudio/strategy_compiler/validators/validate_ptrade_portability.py",
         "quantstudio/backtest/backtest_engine.py",
-        "quantstudio/backtest/ptrade_api.py",
         "quantstudio/backtest/ptrade_metrics.py",
         "tests/test_qmt_instrument_snapshot.py",
         "tests/item172_c2_p0/test_three_end_parity_and_drift_meta.py",
@@ -1613,10 +1778,12 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     for path in changed + changed_vs_head:
         assert path not in forbidden_exact, path
         assert not path.startswith(forbidden_prefixes), path
-        assert not (path.startswith("scripts/item172_") and path.endswith(".py")), path
+        if path != "scripts/item172_conversion_acceptance.py":
+            assert not (path.startswith("scripts/item172_") and path.endswith(".py")), path
         assert not path.endswith(".rs"), path
         assert "source_import_qmt" not in path and "render_qmt" not in path, path
-        assert "backtest_engine" not in path and "ptrade_api" not in path and "ptrade_metrics" not in path, path
+        if path != "quantstudio/backtest/ptrade_api.py":
+            assert "backtest_engine" not in path and "ptrade_api" not in path and "ptrade_metrics" not in path, path
     for path in changed:
         assert "__pycache__" not in path and not path.endswith(".pyc") and ".pytest_cache" not in path
     # no pycache under the new/edited code areas
@@ -1661,6 +1828,8 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
         assert sha256_bytes((REPO / rel).read_bytes()) == sha, rel
     # R1-R15 scan on new files + generated evidence text（含本批新增/改动文件，强化红线）
     scan_paths = [ACC_PATH, REPORT_PATH, Path(__file__),
+                  REPO / "tests/item172_c2_p0/test_item172_t1b_hardening.py",
+                  REPO / "quantstudio/backtest/ptrade_api.py",
                   REPO / "quantstudio/strategy_compiler/py35_syntax.py",
                   REPO / "quantstudio/strategy_compiler/source_import.py",
                   SPEC_DOC, LIST_DOC]
