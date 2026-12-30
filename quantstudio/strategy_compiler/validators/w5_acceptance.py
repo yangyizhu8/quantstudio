@@ -296,6 +296,13 @@ def _canonical_rule_identity(rules: Any) -> Any:
     return None
 
 
+# C4a errata #3 (owner e6128): frozen baseline rule identity, derived from
+# METRIC_RULES after _canonical_rule_identity. Basis: w5_acceptance.py:294-295
+# (string branch accepts non-empty strings, so exact METRIC_RULES_ID strings
+# stay accepted; any other non-baseline identity is blocked as unfrozen).
+_FROZEN_METRIC_RULES_IDENTITY = _canonical_rule_identity(METRIC_RULES)
+
+
 def _validate_frozen(frozen: Any) -> tuple[list[str], dict[str, Any]]:
     reasons: list[str] = []
     info: dict[str, Any] = {}
@@ -931,7 +938,13 @@ def _evaluate_metrics(
     prules = platform.get("metric_rules") if _is_mapping(platform) else None
     l_identity = _canonical_rule_identity(lrules)
     p_identity = _canonical_rule_identity(prules)
-    rules_ok = l_identity is not None and p_identity is not None and l_identity == p_identity
+    _allowed_frozen_identities = (_FROZEN_METRIC_RULES_IDENTITY, METRIC_RULES_ID)
+    rules_ok = (
+        l_identity is not None
+        and p_identity is not None
+        and l_identity == p_identity
+        and l_identity in _allowed_frozen_identities
+    )
     if not rules_ok:
         reasons.append("METRIC_RULE_UNFROZEN")
     if not benchmark_ok:

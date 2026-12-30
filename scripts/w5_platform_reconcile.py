@@ -26,6 +26,11 @@ CANSLIM / weekly three-layer strategies structurally lack selection evidence:
 Metric rules (K-3) are recomputed on both ends from daily_stats/trades using the
 frozen rules aligned with ``quantstudio/backtest/ptrade_metrics.py``; self-reported
 metrics (``ptrade_metrics.json`` / platform ``summary.json``) are display-only.
+
+``generated_at`` in ``verdict.json`` is an audit provenance timestamp only: it
+is recorded and never participates in the verdict/threshold computation. For
+deterministic tests either inject a fixed value with ``--generated-at
+YYYY-MM-DDTHH:MM:SSZ`` or exclude that field when comparing ``verdict.json``.
 """
 from __future__ import annotations
 
@@ -1073,6 +1078,14 @@ def _build_parser() -> _ArgParser:
     p.add_argument("--params", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--platform-kind", default="ptrade", choices=["ptrade", "qmt"])
+    p.add_argument(
+        "--generated-at",
+        default=None,
+        help=(
+            "optional fixed audit timestamp YYYY-MM-DDTHH:MM:SSZ for deterministic "
+            "reproduction/tests only; default: real UTC now"
+        ),
+    )
     return p
 
 
@@ -1584,6 +1597,10 @@ def _render_report(
         lines.append(f"- 输入 `{item.get('role')}` `{item.get('path')}` bytes={item.get('bytes')} sha256=`{item.get('sha256')}` enc=`{item.get('encoding')}`")
     lines.append(f"- 命令：`{' '.join(command)}`")
     lines.append(f"- 退出码：`{verdict_data.get('exit_code')}`；工具版本：`{TOOL_VERSION}`")
+    lines.append(
+        "- `generated_at` 为审计出处时间戳（仅记录、不参与判定）；确定性测试可用 "
+        "`--generated-at YYYY-MM-DDTHH:MM:SSZ` 注入固定值，或在比对 `verdict.json` 时排除该字段。"
+    )
     lines.append("- 复现方式：以相同输入在另一新 `--out` 目录重跑 `scripts/w5_platform_reconcile.py`；任一非 0 保留原证据不得重跑刷绿。")
     lines.append("")
     return "\n".join(lines)
@@ -1608,12 +1625,33 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
 
+_GENERATED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def _parse_generated_at(value: str) -> str:
+    """Validate optional --generated-at (strict UTC second precision)."""
+    if not isinstance(value, str) or not _GENERATED_AT_RE.fullmatch(value):
+        raise InputError("invalid --generated-at (expected YYYY-MM-DDTHH:MM:SSZ)")
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as exc:
+        raise InputError(
+            "invalid --generated-at (expected YYYY-MM-DDTHH:MM:SSZ)"
+        ) from exc
+    return value
+
+
 def _run(args: argparse.Namespace, argv: list[str]) -> int:
     suite_path = Path(args.suite)
     params_path = Path(args.params)
     local_dir = Path(args.local)
     platform_dir = Path(args.platform)
     out_dir = Path(args.out)
+    generated_at_raw = getattr(args, "generated_at", None)
+    if generated_at_raw is not None:
+        generated_at = _parse_generated_at(generated_at_raw)
+    else:
+        generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     if not local_dir.exists() or not local_dir.is_dir():
         raise InputError("local directory missing or not a directory")
@@ -2171,7 +2209,7 @@ def _run(args: argparse.Namespace, argv: list[str]) -> int:
         "diagnostic": diagnostic,
         "inputs": inputs,
         "command": command,
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": generated_at,
     }
     if args.platform_kind == "qmt":
         verdict_data["formal_numeric_acceptance"] = False

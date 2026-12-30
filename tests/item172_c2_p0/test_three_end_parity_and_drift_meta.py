@@ -88,11 +88,13 @@ def test_edge_seven_categories_doc_and_anchor_mapping():
     assert_synthetic_smoke(synthetic)
 
 
-# v1.0.1 candidate adds lines before §5.8 (new-stock row 271 -> 278); the
-# C2 fixture edge_seven_categories.json is read-only in this batch, so map its
-# preserved v1.0.0 spec line anchor while still asserting the same content.
+# v1.0.1 candidate adds lines before §5.8 (new-stock row 271 -> 278); v1.0.2
+# errata restores two blank lines in §0.1 and appends the §0.2 ledger row
+# (new-stock row 278 -> 281); the C2 fixture edge_seven_categories.json is
+# read-only in this batch, so map its preserved v1.0.0 spec line anchor while
+# still asserting the same content.
 _legacy_assert_line_contains = assert_line_contains
-_SPEC_V100_TO_V101_LINE = {271: 278}
+_SPEC_V100_TO_V101_LINE = {271: 281}
 
 
 def assert_line_contains(rel, lineno, needle):
@@ -101,7 +103,7 @@ def assert_line_contains(rel, lineno, needle):
     return _legacy_assert_line_contains(rel, lineno, needle)
 
 
-def test_three_end_w5_behavior_parity_gap_xfail():
+def test_three_end_w5_behavior_parity_gap_closed():
     """GAP-CONV-08 / AC-CONV-FIXTURE-04 (post-fix)."""
     inv = json.loads(read_repo_text(INVENTORY))
     w5 = next(d for d in inv["domains"] if d["domain_id"] == "w5_ptrade_convert")

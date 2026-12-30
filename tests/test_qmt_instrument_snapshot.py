@@ -336,7 +336,7 @@ def test_broken_schema_records_not_dict(tmp_path, capsys):
     assert "n=-1" in out
 
 
-def test_broken_read_failure_directory_path(tmp_path, capsys):
+def test_broken_read_failure_payload_not_bytes(tmp_path, capsys):
     """非法载荷类型（非 bytes）-> broken（sha=- 占位、n=-1）。"""
     ns = _render_ns()
     ns["_QS_QMT_INSTR_SNAP_PAYLOAD"] = tmp_path  # 非法类型：非 bytes
