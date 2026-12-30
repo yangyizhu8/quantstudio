@@ -32,10 +32,10 @@
     {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1158, "contains": "_qs_get_history"},
     {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1556, "contains": "HALT"},
     {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1581, "contains": "InstrumentStatus"},
-    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2761, "contains": "_QS_QMT_INSTR_SNAP_PATH"},
-    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2761, "contains": "instrument_snapshot.json"},
-    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2792, "contains": "open(_QS_QMT_INSTR_SNAP_PATH"},
-    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 3458, "contains": "parts.append(\"#coding:gbk\")"},
+    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2761, "contains": "_QS_QMT_INSTR_SNAP_PATH = ''"},
+    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2762, "contains": "instrument_snapshot.json"},
+    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 2763, "contains": "_QS_QMT_INSTR_SNAP_PAYLOAD = None"},
+    {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 3450, "contains": "parts.append(\"#coding:gbk\")"},
     {"path": "tests/qmt_stub.py", "line": 402, "contains": "无费用/滑点/撮合延迟建模"},
     {"path": "tests/qmt_stub.py", "line": 606, "contains": "ContextInfo 会随着 bar 的切换而重置到上一根 bar 的结束状态"},
     {"path": "tests/qmt_stub.py", "line": 608, "contains": "跨 bar 持久化同一 ContextInfo 对象"}
@@ -44,6 +44,11 @@
   "d30": {
     "path": "quantstudio/strategy_compiler/source_import_qmt.py",
     "line": 2761,
+    "line_name": 2762,
+    "line_payload": 2763,
+    "expected_sentinel": "",
+    "expected_name": "instrument_snapshot.json",
+    "expected_payload_default": null,
     "expected_suffix": "instrument_snapshot.json"
   },
   "t1": {

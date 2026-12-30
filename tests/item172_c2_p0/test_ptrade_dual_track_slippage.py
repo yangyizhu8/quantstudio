@@ -2,7 +2,9 @@
 """PTrade C2-P0 dual-track syntax / feature_version / slippage default tests."""
 from __future__ import annotations
 
+import ast
 import inspect
+import sys
 import types
 
 import pytest
@@ -17,6 +19,7 @@ from quantstudio.backtest.ptrade_api import PtradeAPI
 from quantstudio.strategy_compiler.validators.validate_ptrade_portability import (
     validate_ptrade_portability,
 )
+from quantstudio.strategy_compiler.validators import validate_ptrade_portability as vp
 from tests.item172_c2_p0._helpers import (
     assert_line_contains,
     assert_synthetic_smoke,
@@ -36,7 +39,23 @@ def test_feature_version_oracle_matches_independent_expectations():
     for case in data["syntax_cases"]:
         ok35, err35 = feature_version_parse(case["code"], (3, 5))
         ok311, _ = feature_version_parse(case["code"], (3, 11))
-        assert ok35 is case["py35_ok"], (case["case_id"], err35)
+        if (
+            case["case_id"] == "fstring_py35_incompatible"
+            and sys.version_info >= (3, 12)
+        ):
+            # F-3/D-4 known limitation: CPython >=3.12 accepts f-string with
+            # feature_version=(3,5), so the raw parser oracle is recorded but
+            # not asserted to reject. The fixture's 3.5-incompatible
+            # expectation and independent 3.11-tree node check stay active.
+            assert case["py35_ok"] is False
+            assert isinstance(ok35, bool)
+            tree311 = ast.parse(case["code"], feature_version=(3, 11))
+            assert any(
+                isinstance(n, (ast.JoinedStr, ast.FormattedValue))
+                for n in ast.walk(tree311)
+            )
+        else:
+            assert ok35 is case["py35_ok"], (case["case_id"], err35)
         assert ok311 is case["py311_ok"], case["case_id"]
 
 
@@ -63,14 +82,6 @@ def test_ptrade_doc_anchors_and_return_shape_dual_track():
     assert_synthetic_smoke(result)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "GAP-CONV-01/AC-CONV-EDGE-04: validate_ptrade_portability.py:435 "
-        "only ast.parse(code) (no feature_version); 3.5/3.11 dual-track "
-        "grammar gate required in C3"
-    ),
-)
 @pytest.mark.parametrize(
     "case_id",
     [
@@ -80,18 +91,25 @@ def test_ptrade_doc_anchors_and_return_shape_dual_track():
     ],
 )
 def test_gap_conv_01_validator_must_reject_py35_syntax(case_id):
-    """strict xfail: GAP-CONV-01 / AC-CONV-EDGE-04 / AC-CONV-FIXTURE-01/02.
-
-    validate_ptrade_portability.py:435 only calls ``ast.parse(code)`` without
-    ``feature_version``; it therefore accepts Python 3.6/3.8/3.10 syntax while
-    the PTrade python3.5 track must reject it. C3 must add 3.5/3.11 dual-track
-    parsing; C2 only records this pre-fix counterexample.
-    """
+    """GAP-CONV-01 / AC-CONV-EDGE-04 / AC-CONV-FIXTURE-01/02 (post-fix)."""
     data = load_fixture(FIXTURE)
     case = next(c for c in data["syntax_cases"] if c["case_id"] == case_id)
     # Independent expectation computed here, not derived from the validator.
-    ok35, err35 = feature_version_parse(case["code"], (3, 5))
-    assert ok35 is False, err35
+    assert case["py35_ok"] is False
+    if (
+        case_id == "fstring_py35_incompatible"
+        and sys.version_info >= (3, 12)
+    ):
+        ok35 = None
+        err35 = "raw (3,5) parser accepts f-string on >=3.12; F-1 must block"
+        tree311 = ast.parse(case["code"], feature_version=(3, 11))
+        assert any(
+            isinstance(n, (ast.JoinedStr, ast.FormattedValue))
+            for n in ast.walk(tree311)
+        )
+    else:
+        ok35, err35 = feature_version_parse(case["code"], (3, 5))
+        assert ok35 is False, err35
     ok, violations, _warnings = validate_ptrade_portability(case["code"])
     result = make_synthetic_result(
         case_id=case_id,
@@ -104,31 +122,99 @@ def test_gap_conv_01_validator_must_reject_py35_syntax(case_id):
         "GAP-CONV-01: validate_ptrade_portability accepted syntax that the "
         "independent python3.5 feature_version oracle rejects"
     )
+    assert any(
+        v.rule_id == "PORTABILITY-SYNTAX" and v.severity == "BLOCK"
+        for v in violations
+    ), [str(v) for v in violations]
 
 
-def test_gap_conv_01_current_counterexample_pins_pre_fix_behavior():
+def test_gap_conv_01_dual_track_validator_reports_independent_diagnostics():
     data = load_fixture(FIXTURE)
     assert_synthetic_smoke(data)
-    src = read_repo_text(
-        "quantstudio/strategy_compiler/validators/validate_ptrade_portability.py"
-    )
-    assert "feature_version" not in src
-    assert "tree = ast.parse(code)" in src
     for case in data["syntax_cases"]:
-        if case["py35_ok"]:
-            continue
-        ok35, _ = feature_version_parse(case["code"], (3, 5))
-        assert ok35 is False
-        ok, _violations, _warnings = validate_ptrade_portability(case["code"])
-        assert ok is True, case["case_id"]
+        ok, violations, _warnings = validate_ptrade_portability(case["code"])
+        if case["py35_ok"] and case["py311_ok"]:
+            assert ok is True, (case["case_id"], [str(v) for v in violations])
+            assert violations == []
+        else:
+            assert ok is False, case["case_id"]
+            assert any(
+                v.rule_id == "PORTABILITY-SYNTAX" and v.severity == "BLOCK"
+                for v in violations
+            ), (case["case_id"], [str(v) for v in violations])
+            assert all(v.location for v in violations)
         result = make_synthetic_result(
             case_id=case["case_id"],
-            feature_version_present=False,
-            independent_py35_ok=ok35,
-            current_validator_accepts=ok,
-            gap_disclosed=True,
+            independent_py35_ok=case["py35_ok"],
+            independent_py311_ok=case["py311_ok"],
+            validator_accepts=ok,
+            rule_ids=sorted({v.rule_id for v in violations}),
         )
         assert_synthetic_smoke(result)
+
+
+def test_f1_ast_blocks_fstring_even_when_both_tracks_accept(monkeypatch):
+    """F-1: both tracks accepting an f-string still yields PORTABILITY-SYNTAX/BLOCK."""
+    code = "x = f'{1}'\n"
+    original_parse = ast.parse
+
+    def _both_tracks_accept(source, *args, **kwargs):
+        if source == code:
+            return original_parse(source, feature_version=(3, 11))
+        return original_parse(source, *args, **kwargs)
+
+    monkeypatch.setattr(vp.ast, "parse", _both_tracks_accept)
+    ok, violations, _warnings = validate_ptrade_portability(code)
+    assert ok is False
+    assert any(
+        v.rule_id == "PORTABILITY-SYNTAX"
+        and v.severity == "BLOCK"
+        and "JoinedStr" in v.message
+        and "3.5" in v.message
+        for v in violations
+    ), [str(v) for v in violations]
+
+
+@pytest.mark.parametrize(
+    "canary_index,expectation_index",
+    [(0, 2), (0, 3), (1, 2), (1, 3)],
+)
+def test_f2_capability_canary_reversal_fails_closed(
+    monkeypatch, canary_index, expectation_index
+):
+    canaries = [list(item) for item in vp._SYNTAX_CAPABILITY_CANARIES]
+    canaries[canary_index][expectation_index] = not canaries[canary_index][
+        expectation_index
+    ]
+    monkeypatch.setattr(
+        vp, "_SYNTAX_CAPABILITY_CANARIES", [tuple(item) for item in canaries]
+    )
+    ok, reason = vp._syntax_capability_check()
+    assert ok is False, canaries
+    assert "canary" in reason
+    valid_ok, violations, _warnings = validate_ptrade_portability("x = 1\n")
+    assert valid_ok is False
+    assert any(
+        v.rule_id == "PORTABILITY-SYNTAX"
+        and v.severity == "BLOCK"
+        and "capability probe failed" in v.message
+        for v in violations
+    ), [str(v) for v in violations]
+
+
+def test_f2_host_below_311_fails_closed(monkeypatch):
+    monkeypatch.setattr(vp, "sys", types.SimpleNamespace(version_info=(3, 10, 9)))
+    ok, reason = vp._syntax_capability_check()
+    assert ok is False
+    assert "below required" in reason
+    valid_ok, violations, _warnings = validate_ptrade_portability("x = 1\n")
+    assert valid_ok is False
+    assert any(
+        v.rule_id == "PORTABILITY-SYNTAX"
+        and v.severity == "BLOCK"
+        and "capability probe failed" in v.message
+        for v in violations
+    ), [str(v) for v in violations]
 
 
 def test_slippage_default_difference_doc_vs_local_and_explicit_only():

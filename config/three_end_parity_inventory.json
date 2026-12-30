@@ -122,10 +122,12 @@
         "web_token_auth",
         "production_readonly_guard"
       ],
-      "behavior_test_refs": [],
-      "known_gaps": [
-        "W5_CONVERT_BEHAVIOR_EXEMPT"
-      ]
+      "behavior_test_refs": [
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_clean_dual",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_future_block",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_py35_block"
+      ],
+      "known_gaps": []
     },
     {
       "domain_id": "w2_ptrade_deploy",
@@ -512,15 +514,6 @@
       "target_milestone": "M3"
     },
     {
-      "gap_id": "W5_CONVERT_BEHAVIOR_EXEMPT",
-      "title": "W5 PTrade 转换端本批仅静态机检与公共契约断言，行为级 Parity 测试暂免",
-      "current_coverage": "静态机检全量双向覆盖（cli/ptrade_export_tab/api ptrade_convert/ptrade_convert_svc/ptrade_convert_child）+ 共享契约只读断言",
-      "reason": "quantstudio/gui/tabs/ptrade_export_tab.py 在主仓工作树处于表 6.1 M 保护态，且 W5 转换业务逻辑收敛归属 M3。",
-      "owner": "节点 24",
-      "trigger_condition": "1) 表 6.1 对 ptrade_export_tab.py 的 M 保护解除并合入 main 清脏，或 2) 启动 M3 阶段 W5 收敛提案；任一命中即须先补齐 >=3 条 C/P/W 行为级 Parity 测试。",
-      "target_milestone": "M3"
-    },
-    {
       "gap_id": "OI-08",
       "title": "quantstudio.ptrade_deploy.resolve_cli 尚未注册进 pyproject.toml [project.scripts]",
       "current_coverage": "作为 cli_modules 建账并纳入静态检查与 manual_resolve 行为测试",
@@ -695,7 +688,8 @@
       "deploy_and_handoff": 4,
       "manual_resolve": 3,
       "delivery_verify": 3,
-      "shared_gates_and_inventory_guard": 4
+      "shared_gates_and_inventory_guard": 4,
+      "w5_ptrade_convert": 3
     }
   }
 }

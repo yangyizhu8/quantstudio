@@ -4,10 +4,10 @@
 判据 8 组，本文件逐组覆盖，15 用例 >= 12）。
 
 测试模式（与 tests/test_source_import_qmt.py 同款）：QmtSourceConverter 渲染
-产物 -> exec 进命名空间 -> tmp_path 写快照文件 -> 改命名空间内
-_QS_QMT_INSTR_SNAP_PATH -> mock C（get_instrument_detail 可计数/可抛错）断言。
+产物 -> exec 进命名空间 -> 把内存字节注入命名空间内 _QS_QMT_INSTR_SNAP_PAYLOAD
+-> mock C（get_instrument_detail 可计数/可抛错）断言。
 每个用例独立 exec（产物模块级 _QS_QMT_SNAP_STATE 三态缓存隔离——设计 §三：
-运行中新建/变更文件不生效）。
+运行中变更载荷不生效）。
 
 四消费点（设计 §一）：
   1 _qs_get_stock_info（live get_instrument_detail，except -> d={} 续字段映射）
@@ -21,6 +21,7 @@ _QS_QMT_INSTR_SNAP_PATH -> mock C（get_instrument_detail 可计数/可抛错）
 import hashlib
 import json
 import re
+from pathlib import Path
 
 from quantstudio.strategy_compiler.source_import_qmt import QmtSourceConverter
 
@@ -66,8 +67,9 @@ def _render_ns():
 
 
 def _bind(ns, path):
-    """把产物命名空间内快照约定路径改绑到测试路径（函数 globals 即 ns）。"""
-    ns["_QS_QMT_INSTR_SNAP_PATH"] = str(path)
+    """把测试快照字节注入命名空间（None 表示默认无载荷）。"""
+    p = Path(path)
+    ns["_QS_QMT_INSTR_SNAP_PAYLOAD"] = p.read_bytes() if p.is_file() else None
 
 
 def _write_snapshot(tmp_path, records, enabled=True):
@@ -335,9 +337,9 @@ def test_broken_schema_records_not_dict(tmp_path, capsys):
 
 
 def test_broken_read_failure_directory_path(tmp_path, capsys):
-    """读失败形态：路径存在但字节不可得（指向目录）-> broken（sha=- 占位）。"""
+    """非法载荷类型（非 bytes）-> broken（sha=- 占位、n=-1）。"""
     ns = _render_ns()
-    _bind(ns, tmp_path)  # 目录：exists=True，open/read 抛错
+    ns["_QS_QMT_INSTR_SNAP_PAYLOAD"] = tmp_path  # 非法类型：非 bytes
     c = _MockC(sector=["600000.SH"])
     assert ns["_qs_get_ashares"](C=c) == ["600000.SH"]
     out = capsys.readouterr().out

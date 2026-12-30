@@ -2633,7 +2633,6 @@ _QS_QMT_MODULE_HEADER = '''\
 # ==== QS-QMT auto-generated header（source_import_qmt.py · M2b 架构 D · 块1骨架）====
 # 产物落盘物理编码必须为 GBK（与首行 #coding:gbk 声明一致），由写出方负责。
 import pandas as pd  # _QS_QMT_FUNDAMENTALS_EXT 消费
-import os            # D-30 快照层（instrument snapshot）：路径存在性/文件名
 import json          # D-30 快照层：快照 JSON 解析（UTF-8）
 import hashlib       # D-30 快照层：快照指纹 sha256 前 16 位
 
@@ -2752,63 +2751,56 @@ _qs_tz_shim()
 # _QmtDataBar）读活的本地合约信息表，供应商推送更新该表 -> 跨推送窗口两次
 # 回测漂移（含执行层涨跌停判断链）-> 逐位门禁不可判；本层以冻结快照替换数据
 # 来源，根治可复现性（非历史 PIT 真相，PIT 三层另案见设计 §七）。
-# 约定优于配置（v1 不参数化）：启用=文件存在且 enabled:true；禁用=删文件/改
-# false；刷新=重跑导出脚本（docs/probe/qmt_instrument_snapshot_export-20261013.py）
-# + 重跑回测（三态缓存下运行中变更文件不生效）。
-# 【实盘风险】wrapper 无语境判别能力——文件存在即任何语境消费（含同机 QMT
-# 实盘运行）：实盘运行机不部署快照文件（删除即禁用）。
+# e5456-D1：内嵌字节常量（仅在 MODULE_HEADER 定义），默认 None=无载荷（沿用
+# absent 零输出）；终止发现和自动读取旧本机绝对路径快照。
+# 约定优于配置（v1 不参数化）：启用=载荷非空且 enabled:true；禁用=载荷 enabled
+# 改 false；刷新=重新生成内嵌载荷 + 重跑回测（三态缓存下运行中变更载荷不生效）。
+# 【实盘风险】wrapper 无语境判别能力——载荷存在即任何语境消费（含同机 QMT 实盘
+# 运行）：实盘产物须保持默认 None 无载荷。
 
-_QS_QMT_INSTR_SNAP_PATH = r'D:\\miniQMT策略实盘\\QuantStudio\\output\\qmt_snapshot\\instrument_snapshot.json'
+_QS_QMT_INSTR_SNAP_PATH = ''  # 空字符串路径哨兵（兼容旧断言；永不消费为文件名）
+_QS_QMT_INSTR_SNAP_NAME = 'instrument_snapshot.json'  # 逻辑文件名（首次披露用）
+_QS_QMT_INSTR_SNAP_PAYLOAD = None  # 内嵌字节常量：None=无载荷(absent)；非空 bytes
 
 # 三态缓存载体：None=未加载；否则 dict(state/records/sha16/n)——四态
-# （loaded/disabled/broken/absent）均缓存，运行中新建/变更文件不生效（须重跑
-# 回测）。模块级理由同 _QS_QMT_ONCE（局部变量跨调用丢失；每产物文件独立模块
-# 命名空间，多策略同进程加载不串味）。
+# （loaded/disabled/broken/absent）均缓存，运行中变更载荷不生效（须重跑回测）。
+# 模块级理由同 _QS_QMT_ONCE（局部变量跨调用丢失；每产物文件独立模块命名空间，
+# 多策略同进程加载不串味）。
 _QS_QMT_SNAP_STATE = None
 
 
 def _qs_snapshot_load():
     """D-30 快照惰性单次加载 + 四态缓存（loaded/disabled/broken/absent）。
 
-    判序：文件不存在 -> absent（零输出=默认零漂移）；读失败 -> broken；
-    JSON 解析失败 / records 非 dict -> broken（n=-1）；enabled 非 true ->
-    disabled；否则 loaded（records dict 可用）。加载期任何异常一律坍缩为
+    判序：载荷为 None -> absent（零输出=默认零漂移）；非法类型 -> broken；
+    字节 UTF-8/JSON 解析失败 / records 非 dict -> broken（n=-1）；enabled 非 true
+    -> disabled；否则 loaded（records dict 可用）。加载期任何异常一律坍缩为
     broken/absent，不抛出（消费点回落 live）。非 absent 态首印审计行恰一次
     （_QS_QMT_ONCE['snap_print']，定义于 _QS_QMT_FUNDAMENTALS_EXT，调用期
     解析可用）：
-      QS_QMT_SNAPSHOT mode=on|off|off(broken) file=<文件名> sha=<sha256 前16位> n=<len(records) 或 -1>
+      QS_QMT_SNAPSHOT mode=on|off|off(broken) file=<逻辑文件名> sha=<sha256 前16位> n=<len(records) 或 -1>
     """
     global _QS_QMT_SNAP_STATE
     if _QS_QMT_SNAP_STATE is not None:
         return _QS_QMT_SNAP_STATE
     st = {'state': 'absent', 'records': None, 'sha16': None, 'n': -1}
-    try:
-        exists = os.path.exists(_QS_QMT_INSTR_SNAP_PATH)
-    except Exception:
-        exists = False
-    if exists:
-        raw = None
-        try:
-            with open(_QS_QMT_INSTR_SNAP_PATH, 'rb') as _f:
-                raw = _f.read()
-        except Exception:
-            raw = None
-        if raw is None:
-            # 读失败（如权限/占锁）：文件存在但字节不可得 -> broken（sha 无从
-            # 计算，占位 '-' 披露；n=-1）。
+    payload = _QS_QMT_INSTR_SNAP_PAYLOAD
+    if payload is not None:
+        if not isinstance(payload, bytes):
+            # 非法类型（含 bytearray/str/路径等）-> broken（sha 无从而来，占位 '-'）。
             st['state'] = 'broken'
             st['sha16'] = '-'
         else:
-            st['sha16'] = hashlib.sha256(raw).hexdigest()[:16]
+            st['sha16'] = hashlib.sha256(payload).hexdigest()[:16]
             try:
-                doc = json.loads(raw.decode('utf-8'))
+                doc = json.loads(payload.decode('utf-8'))
             except Exception:
                 doc = None
             if not isinstance(doc, dict) or not isinstance(doc.get('records'), dict):
                 # schema 不符（顶层非 dict / records 非 dict）-> broken（n=-1）。
                 st['state'] = 'broken'
             elif doc.get('enabled') is not True:
-                # enabled 非 true（文件在=已部署但显式关闭）-> disabled。
+                # enabled 非 true（载荷在=已部署但显式关闭）-> disabled。
                 st['state'] = 'disabled'
                 st['n'] = len(doc.get('records'))
             else:
@@ -2821,7 +2813,7 @@ def _qs_snapshot_load():
         print('QS_QMT_SNAPSHOT mode=%s file=%s sha=%s n=%d' % (
             'on' if st['state'] == 'loaded'
             else ('off(broken)' if st['state'] == 'broken' else 'off'),
-            os.path.basename(_QS_QMT_INSTR_SNAP_PATH),
+            _QS_QMT_INSTR_SNAP_NAME,
             st['sha16'], st['n']))
     return st
 

@@ -410,6 +410,14 @@ def orchestrate(
     return run_card
 
 
+def _read_source_code_same_as_converter(path: Path) -> str:
+    """Read source with the same utf-8-sig -> gbk fallback as source converters."""
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return path.read_text(encoding="gbk")
+
+
 def orchestrate_source(
     source_path: str | Path,
     *,
@@ -462,6 +470,11 @@ def orchestrate_source(
     path = Path(source_path)
     if not path.is_file() or path.suffix != ".py":
         raise FileNotFoundError(f"source_path 必须是存在的 .py 文件: {source_path}")
+    try:
+        source_pre = _read_source_code_same_as_converter(path)
+    except UnicodeDecodeError:
+        # Converter will surface the encoding error through result.errors.
+        source_pre = None
 
     created_at = datetime.datetime.now().astimezone().isoformat()
     run_id = f"{path.stem}-{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
@@ -472,7 +485,8 @@ def orchestrate_source(
     if target == "qmt":
         from .source_import_qmt import convert_source_qmt
         result = convert_source_qmt(
-            path, strategy_id=path.stem.replace("_quantstudio", ""), verbose=True)
+            path, strategy_id=path.stem.replace("_quantstudio", ""), verbose=True,
+            engine_profile=engine_profile)
     else:
         from .source_import import convert_source
         result = convert_source(path, etf_pool_start_date=etf_pool_start_date,
@@ -509,6 +523,60 @@ def orchestrate_source(
             report = _assemble_source_report_qmt(path, strategy_id, created_at, result, "BLOCKED")
         else:
             report = _assemble_source_report(path, strategy_id, created_at, result, "BLOCKED")
+        run_card = _build_run_card(
+            run_id=run_id, strategy_id=strategy_id, build_id=build_id,
+            created_at=created_at, stage=stage, status="BLOCKED",
+            spec={"strategy_id": strategy_id, "contract_versions": {}}, ir=None,
+            profile_id="daily-bar-v1", ptrade_profile_id="ptrade-default",
+            execution_status="BLOCKED", artifacts=artifacts, validation=validation,
+            smoke_result=None, known_limitations=known_limitations,
+            warnings=warnings_all, start=start, end=end,
+        )
+        _write_run_card(run_card, out_dir)
+        return run_card
+
+    # 2.5) GAP-CONV-09 source 前视门：在任何产物写盘（524）之前，检查 source
+    # 原文与真实转换产物；先按转换器同一编码读取并核同一输入，漂移即停。
+    if source_pre is None:
+        source_post = None
+    else:
+        try:
+            source_post = _read_source_code_same_as_converter(path)
+        except UnicodeDecodeError as exc:
+            raise StrategyPipelineError(
+                f"source input drift/unreadable during conversion: {path} — {exc}"
+            ) from exc
+        if source_post != source_pre:
+            raise StrategyPipelineError(
+                f"source input drift detected during conversion (same input required): {path}"
+            )
+
+    source_profile = engine_profile or "daily-bar-v1"
+    source_context = {
+        "origin": "source_import" if target == "dual" else "source_import_qmt",
+        "profile": source_profile,
+        "lifecycle": (
+            "handle_data+close_run_daily"
+            if target == "dual"
+            else "init+handlebar"
+        ),
+    }
+    look_inputs: list[tuple[str, str]] = []
+    if source_pre is not None:
+        look_inputs.append(("source", source_pre))
+    look_inputs.append(("converted", result.converted_code))
+    look_ok = True
+    look_violations = []
+    for _label, _code in look_inputs:
+        _ok, _violations, _warnings = scan_lookahead(
+            None, _code, source_context=source_context
+        )
+        look_ok = look_ok and _ok
+        look_violations.extend(_violations)
+        warnings_all.extend(_warnings)
+    validation["timing"] = _check_status_from_ok(look_ok)
+    if not look_ok:
+        known_limitations.extend(_collect_violation_strs(look_violations))
         run_card = _build_run_card(
             run_id=run_id, strategy_id=strategy_id, build_id=build_id,
             created_at=created_at, stage=stage, status="BLOCKED",

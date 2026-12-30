@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SPEC-CONV-EDGE-002/003 QMT static fixtures and D-30 pre-fix counterexamples."""
+"""SPEC-CONV-EDGE-001 / AC-CONV-EDGE-02/03 QMT static fixtures and D-30 counterexamples."""
 from __future__ import annotations
 
 import ast
@@ -49,7 +49,8 @@ def _extract_string_const(rel: str, const_name: str) -> str:
 def _extract_d30_parts():
     header = _extract_string_const(SOURCE_QMT, "_QS_QMT_MODULE_HEADER")
     htree = ast.parse(header)
-    const_src = const_val = func_src = None
+    const_src = const_val = func_src = payload_src = None
+    payload_val = object()
     for node in htree.body:
         if (
             isinstance(node, ast.Assign)
@@ -58,10 +59,73 @@ def _extract_d30_parts():
         ):
             const_src = ast.get_source_segment(header, node)
             const_val = node.value.value
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == "_QS_QMT_INSTR_SNAP_PAYLOAD"
+        ):
+            payload_src = ast.get_source_segment(header, node)
+            payload_val = getattr(node.value, "value", "<non-constant>")
         if isinstance(node, ast.FunctionDef) and node.name == "_qs_snapshot_load":
             func_src = ast.get_source_segment(header, node)
-    assert const_src and func_src
-    return header, const_src, const_val, func_src
+    assert const_src and func_src and payload_src
+    return header, const_src, const_val, func_src, payload_src, payload_val
+
+
+def _header_file_api_nodes(header: str) -> list[str]:
+    tree = ast.parse(header)
+    bad: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "os" or alias.name.startswith("os."):
+                    bad.append(f"import {alias.name}")
+        elif isinstance(node, ast.ImportFrom) and node.module == "os":
+            bad.append(f"from os import {node.module}")
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+        ):
+            bad.append(f"os.{node.attr}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "open"
+        ):
+            bad.append(f"open() line {getattr(node, 'lineno', '?')}")
+    return bad
+
+
+def _product_file_api_nodes(code: str) -> list[str]:
+    tree = ast.parse(code)
+    bad: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "os" or alias.name.startswith("os."):
+                    bad.append(f"import {alias.name}")
+        elif isinstance(node, ast.ImportFrom) and node.module == "os":
+            bad.append(f"from os import {node.module}")
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+        ):
+            bad.append(f"os.{node.attr}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "open"
+        ):
+            bad.append(f"open() line {getattr(node, 'lineno', '?')}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"read_text", "write_text", "read_bytes", "write_bytes"}
+        ):
+            bad.append(f".{node.func.attr}() line {getattr(node, 'lineno', '?')}")
+    return bad
 
 
 def test_qmt_py36_oracle_and_static_anchors():
@@ -131,16 +195,20 @@ def test_qmt_converted_product_first_line_gbk_and_d30_current_gap(tmp_path: Path
     result = convert_source_qmt(source, strategy_id="item172_qmt_probe", verbose=False)
     assert result.converted_code.splitlines()[0] == "#coding:gbk"
     result.converted_code.encode("gbk")
-    assert "_QS_QMT_INSTR_SNAP_PATH" in result.converted_code
-    assert "open(_QS_QMT_INSTR_SNAP_PATH" in result.converted_code
-    # D-30 imports os/json/hashlib into the QMT product for external snapshot IO.
-    assert "import os" in result.converted_code
+    ast.parse(result.converted_code, feature_version=(3, 6))
+    assert "_QS_QMT_INSTR_SNAP_PATH = ''" in result.converted_code
+    assert "_QS_QMT_INSTR_SNAP_PAYLOAD = None" in result.converted_code
+    assert "import os" not in result.converted_code
+    assert "open(_QS_QMT_INSTR_SNAP_PATH" not in result.converted_code
+    assert "miniQMT策略实盘" not in result.converted_code
+    assert _product_file_api_nodes(result.converted_code) == []
     synthetic = make_synthetic_result(
         converted_first_line="#coding:gbk",
         converted_gbk_encodable=True,
-        injected_d30_absolute_path=True,
-        injected_d30_open_absolute_path=True,
-        gap="GAP-CONV-05",
+        py36_grammar_compatible=True,
+        embedded_payload_default_none=True,
+        runtime_file_api_calls=0,
+        absolute_path_absent=True,
     )
     assert_synthetic_smoke(synthetic)
 
@@ -187,98 +255,120 @@ def test_d30_source_line_2761_absolute_path_and_mock_open(monkeypatch):
     assert_synthetic_smoke(data)
     line = read_repo_line(SOURCE_QMT, data["d30"]["line"])
     assert "_QS_QMT_INSTR_SNAP_PATH" in line
-    assert "miniQMT策略实盘" in line
-    assert data["d30"]["expected_suffix"] in line
+    assert "miniQMT策略实盘" not in line
+    assert "_QS_QMT_INSTR_SNAP_PATH = ''" in line
 
-    header, const_src, const_val, func_src = _extract_d30_parts()
-    assert ntpath.isabs(const_val)
-    assert const_val.endswith(data["d30"]["expected_suffix"])
-    assert "open(_QS_QMT_INSTR_SNAP_PATH" in header
+    header, _const_src, const_val, func_src, _payload_src, payload_val = _extract_d30_parts()
+    assert const_val == data["d30"]["expected_sentinel"]
+    assert not ntpath.isabs(const_val)
+    assert payload_val is data["d30"]["expected_payload_default"]
+    assert data["d30"]["expected_name"] == "instrument_snapshot.json"
+    assert "instrument_snapshot.json" in read_repo_line(
+        SOURCE_QMT, data["d30"]["line_name"]
+    )
+    assert "_QS_QMT_INSTR_SNAP_PAYLOAD = None" in read_repo_line(
+        SOURCE_QMT, data["d30"]["line_payload"]
+    )
+    assert "open(_QS_QMT_INSTR_SNAP_PATH" not in header
+    assert "import os" not in header
+    assert "open(" not in header
+    htree = ast.parse(header)
+    path_loads = [
+        n
+        for n in ast.walk(htree)
+        if isinstance(n, ast.Name)
+        and n.id == "_QS_QMT_INSTR_SNAP_PATH"
+        and isinstance(n.ctx, ast.Load)
+    ]
+    assert path_loads == []
+    assert _header_file_api_nodes(header) == []
 
-    called: dict = {}
+    open_calls: list = []
+    os_calls: list = []
+
+    def _forbidden_open(*args, **kwargs):
+        open_calls.append((args, kwargs))
+        raise AssertionError("runtime open() must not be called")
+
+    monkeypatch.setattr(builtins, "open", _forbidden_open)
+    fake_os = types.SimpleNamespace(
+        path=types.SimpleNamespace(
+            exists=lambda *a, **k: os_calls.append("exists"),
+            basename=lambda *a, **k: os_calls.append("basename") or "",
+        )
+    )
     fake_bytes = json.dumps(
         {"enabled": True, "records": {"510300.SH": {"high_limit": 9.9}}}
     ).encode("utf-8")
-
-    class _FakeFile:
-        def __init__(self, path, mode="r", *args, **kwargs):
-            called["path"] = str(path)
-            called["mode"] = mode
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def read(self):
-            return fake_bytes
-
-    monkeypatch.setattr(builtins, "open", _FakeFile)
-    fake_os = types.SimpleNamespace(
-        path=types.SimpleNamespace(
-            exists=lambda p: True, basename=os.path.basename
-        )
-    )
     ns = {
         "os": fake_os,
         "hashlib": hashlib,
         "json": json,
         "_QS_QMT_ONCE": {},
         "_QS_QMT_SNAP_STATE": None,
+        "_QS_QMT_INSTR_SNAP_PATH": const_val,
+        "_QS_QMT_INSTR_SNAP_NAME": data["d30"]["expected_name"],
+        "_QS_QMT_INSTR_SNAP_PAYLOAD": fake_bytes,
     }
-    exec(const_src, ns)
     exec(func_src, ns)
     st = ns["_qs_snapshot_load"]()
     assert st["state"] == "loaded"
     assert st["n"] == 1
-    assert called.get("path") == const_val
-    assert called.get("mode") == "rb"
+    assert open_calls == []
+    assert os_calls == []
+    ns_broken = dict(
+        ns,
+        _QS_QMT_SNAP_STATE=None,
+        _QS_QMT_ONCE={},
+        _QS_QMT_INSTR_SNAP_PAYLOAD=object(),
+    )
+    exec(func_src, ns_broken)
+    st_broken = ns_broken["_qs_snapshot_load"]()
+    assert st_broken["state"] == "broken"
+    assert st_broken["sha16"] == "-"
+    assert st_broken["n"] == -1
+    assert open_calls == []
+    assert os_calls == []
     synthetic = make_synthetic_result(
-        case="d30_pre_fix_mock",
-        absolute_path=const_val,
-        open_called=True,
+        case="d30_post_fix_embedded",
+        sentinel_empty=True,
+        embedded_default_none=True,
+        open_calls=0,
+        os_calls=0,
         snapshot_state=st["state"],
         snapshot_records=st["n"],
     )
     assert_synthetic_smoke(synthetic)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "GAP-CONV-05/AC-CONV-EDGE-03: D-30 source_import_qmt.py:2761 injects "
-        "absolute snapshot path; must embedded-constant or explicitly disable in C3"
-    ),
-)
 def test_gap_conv_05_d30_requires_embedded_or_disabled_path():
-    """strict xfail: GAP-CONV-05 / AC-CONV-EDGE-03.
-
-    source_import_qmt.py:2761 currently injects the absolute path
-    D:\\miniQMT策略实盘\\QuantStudio\\output\\qmt_snapshot\\instrument_snapshot.json
-    into every QMT product. QMT built-in forbids external path loading / file
-    IO; C3 must replace it with an embedded constant or explicit disable.
-    """
-    _header, _const_src, const_val, _func_src = _extract_d30_parts()
+    """GAP-CONV-05 / AC-CONV-EDGE-03 (post-fix)."""
+    header, _const_src, const_val, _func_src, _payload_src, payload_val = _extract_d30_parts()
     synthetic = make_synthetic_result(
-        gap="GAP-CONV-05", absolute=ntpath.isabs(const_val), path=const_val
+        gap="GAP-CONV-05",
+        absolute=ntpath.isabs(const_val),
+        path=const_val,
+        embedded_default_none=payload_val is None,
     )
     assert_synthetic_smoke(synthetic)
     assert not ntpath.isabs(const_val), (
         "GAP-CONV-05: D-30 still uses an absolute external snapshot path"
     )
+    assert const_val == ""
+    assert payload_val is None
+    htree = ast.parse(header)
+    assert [
+        n
+        for n in ast.walk(htree)
+        if isinstance(n, ast.Name)
+        and n.id == "_QS_QMT_INSTR_SNAP_PATH"
+        and isinstance(n.ctx, ast.Load)
+    ] == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "GAP-CONV-05/AC-CONV-EDGE-03: D-30 MODULE_HEADER still imports os and "
-        "opens absolute snapshot path at runtime; QMT built-in forbids external file IO"
-    ),
-)
 def test_gap_conv_05_d30_requires_no_external_file_io():
-    """strict xfail: GAP-CONV-05 / AC-CONV-EDGE-03 external file IO."""
-    header, _const_src, _const_val, _func_src = _extract_d30_parts()
+    """GAP-CONV-05 / AC-CONV-EDGE-03 external file IO (post-fix)."""
+    header, _const_src, _const_val, _func_src, _payload_src, _payload_val = _extract_d30_parts()
     synthetic = make_synthetic_result(
         gap="GAP-CONV-05",
         has_open_snapshot="open(_QS_QMT_INSTR_SNAP_PATH" in header,
@@ -288,6 +378,11 @@ def test_gap_conv_05_d30_requires_no_external_file_io():
     assert "open(_QS_QMT_INSTR_SNAP_PATH" not in header, (
         "GAP-CONV-05: D-30 snapshot loader still performs external file IO"
     )
+    assert "open(" not in header
+    assert "import os" not in header
+    assert "os." not in header
+    assert _header_file_api_nodes(header) == []
+    assert "import os            # D-30" not in read_repo_text(SOURCE_QMT)
 
 
 def _extract_status_flags():

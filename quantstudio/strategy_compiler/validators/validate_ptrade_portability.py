@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from typing import Any
 
 from ..ir_nodes import StrategyIR
@@ -419,6 +420,71 @@ def _scan_file_db_and_dynamic(
                 _warn_dynamic(node.lineno, f"别名 {f.id!r} → {val}(...) 调用")
 
 
+# ---------------------------------------------------------------------------
+# PTrade 3.5 / 3.11 双轨语法门（e5456-D4 / AC-CONV-EDGE-04）
+# ---------------------------------------------------------------------------
+_PTRADE_SYNTAX_TRACKS: tuple[tuple[int, int], ...] = ((3, 5), (3, 11))
+_PTRADE_HOST_MINIMUM: tuple[int, int] = (3, 11)
+# canary 电池：校验器宿主须 >=3.11，且 feature_version=(3,5) 必须拒绝 3.8+
+# 赋值表达式与 3.10+ 结构模式匹配，(3,11) 必须接受同一完整 match。期望值可被
+# 反转测试替换，用于证明任一能力探针失效都会 fail-closed 全量 BLOCK。
+_SYNTAX_CAPABILITY_CANARIES: list[tuple[str, str, bool, bool]] = [
+    ("walrus_expr", "(x := 1)", False, True),
+    ("match_stmt", "match x:\n    case 1:\n        pass\n", False, True),
+]
+
+
+def _syntax_capability_check(
+    parse=ast.parse,
+    version_info=None,
+) -> tuple[bool, str]:
+    """Validate host >=3.11 and feature_version canary battery (fail-closed).
+
+    Returns (ok, reason). Any unsupported parameter, unexpected exception or
+    mismatched canary result returns ok=False; callers must BLOCK every input
+    and never fall back to host-only parsing.
+    """
+    if version_info is None:
+        version_info = sys.version_info
+    host = tuple(version_info[:2])
+    if host < _PTRADE_HOST_MINIMUM:
+        return False, (
+            f"host Python {host[0]}.{host[1]} is below required "
+            f"{_PTRADE_HOST_MINIMUM[0]}.{_PTRADE_HOST_MINIMUM[1]}"
+        )
+    for name, source, expect35, expect311 in _SYNTAX_CAPABILITY_CANARIES:
+        for version, expected in (((3, 5), expect35), ((3, 11), expect311)):
+            try:
+                parse(source, feature_version=version)
+                got = True
+            except SyntaxError:
+                got = False
+            except Exception as exc:  # noqa: BLE001 - capability failures fail closed
+                return False, (
+                    f"canary {name} feature_version={version} raised "
+                    f"{type(exc).__name__}: {exc}"
+                )
+            if got is not expected:
+                return False, (
+                    f"canary {name} feature_version={version} returned ok={got}, "
+                    f"expected ok={expected}"
+                )
+    return True, ""
+
+
+def _record_syntax_violation(
+    violations: list[Violation],
+    message: str,
+    location: str,
+) -> None:
+    violations.append(Violation(
+        rule_id="PORTABILITY-SYNTAX",
+        severity="BLOCK",
+        message=message,
+        location=location,
+    ))
+
+
 def validate_ptrade_portability(
     code: str,
     ir: StrategyIR | None = None,
@@ -431,16 +497,67 @@ def validate_ptrade_portability(
     violations: list[Violation] = []
     warnings: list[str] = []
 
-    try:
-        tree = ast.parse(code)
-    except SyntaxError as e:
-        violations.append(Violation(
-            rule_id="PORTABILITY-SYNTAX",
-            severity="BLOCK",
-            message=f"PTrade code has SyntaxError: {e}",
-            location=f"line {e.lineno}",
-        ))
+    capability_ok, capability_reason = _syntax_capability_check()
+    if not capability_ok:
+        _record_syntax_violation(
+            violations,
+            f"PTrade syntax capability probe failed (fail-closed): {capability_reason}",
+            "host/capability",
+        )
         return False, violations, warnings
+
+    parsed_trees: dict[tuple[int, int], ast.AST] = {}
+    for version in _PTRADE_SYNTAX_TRACKS:
+        try:
+            parsed_trees[version] = ast.parse(code, feature_version=version)
+        except SyntaxError as e:
+            _record_syntax_violation(
+                violations,
+                f"PTrade code has SyntaxError on Python {version[0]}.{version[1]} "
+                f"track (feature_version={version}): {e}",
+                f"line {getattr(e, 'lineno', '?')}",
+            )
+        except Exception as e:  # noqa: BLE001 - parser failures fail closed
+            _record_syntax_violation(
+                violations,
+                f"PTrade syntax parser failed on Python {version[0]}.{version[1]} "
+                f"track (feature_version={version}): {type(e).__name__}: {e}",
+                f"line 0",
+            )
+
+    tree311 = parsed_trees.get((3, 11))
+    if tree311 is not None:
+        # F-1: 与宿主是否拒绝 f-string 无关；两轨均接受也必须由 AST 静态拦截。
+        parents = {
+            child: parent
+            for parent in ast.walk(tree311)
+            for child in ast.iter_child_nodes(parent)
+        }
+        fstring_locs: set[tuple[int, int]] = set()
+        for node in ast.walk(tree311):
+            is_joined = isinstance(node, ast.JoinedStr)
+            is_formatted = isinstance(node, ast.FormattedValue) and not isinstance(
+                parents.get(node), ast.JoinedStr
+            )
+            if is_joined or is_formatted:
+                loc = (
+                    int(getattr(node, "lineno", 0) or 0),
+                    int(getattr(node, "col_offset", 0) or 0),
+                )
+                if loc not in fstring_locs:
+                    fstring_locs.add(loc)
+                    _record_syntax_violation(
+                        violations,
+                        "PTrade code is not compatible with Python 3.5 target: "
+                        f"f-string (ast.JoinedStr/ast.FormattedValue) at line {loc[0]}, "
+                        f"col {loc[1]}; failed_track=(3, 5)",
+                        f"line {loc[0]}, col {loc[1]}",
+                    )
+
+    if violations:
+        return False, violations, warnings
+
+    tree = parsed_trees[(3, 11)]
 
     # 收集产物中定义的函数名（含注入的 shim：def get_history_batch 等）。
     # 若 DENY_SHIM 类 API 在产物中有同名 def 定义，说明转换器已注入 shim

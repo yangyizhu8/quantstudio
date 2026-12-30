@@ -45,12 +45,54 @@ class Violation:
         return f"[{self.severity}] {self.rule_id} @ {self.location}: {self.message}"
 
 
-def scan_lookahead(ir: StrategyIR, code: str) -> tuple[bool, list[Violation], list[str]]:
+_SOURCE_ORIGINS = ("source_import", "source_import_qmt")
+_SOURCE_PROFILES = (
+    "daily-bar-v1",
+    "minute-bar-v1",
+    "daily-open-close-proxy-v1",
+)
+# Profile id -> engine bar_frequency (same semantics as IR
+# engine_profile["bar_frequency"] consumed by the spec path, e.g. :106).
+# Unknown/unsupported profiles stay fail-closed in _validate_source_context.
+_SOURCE_PROFILE_BAR_FREQUENCY = {
+    "daily-bar-v1": "1d",
+    "minute-bar-v1": "1m",
+    "daily-open-close-proxy-v1": "1d",
+}
+_SOURCE_UNKNOWN_TIMING_RULE_ID = "DATALOAD-TIMING-UNKNOWN"
+_INDEX_BAR_WINDOW_MIN = 1
+_INDEX_BAR_WINDOW_MAX = 250
+_INDEX_BAR_CANONICAL_FIELDS = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "pctChg",
+    "volume",
+    "amount",
+]
+
+
+def scan_lookahead(
+    ir: StrategyIR | None,
+    code: str,
+    *,
+    source_context: dict[str, Any] | None = None,
+) -> tuple[bool, list[Violation], list[str]]:
     """Scan rendered .py code + IR for the 10 lookahead high-risk items.
 
     Returns (ok, violations, warnings). ok=False iff any BLOCK-severity violation.
     All 10 high-risk items emit BLOCK (contract §9: 高危必须阻断不只警告).
+
+    The spec path keeps ``scan_lookahead(ir, code)`` unchanged. The source path
+    passes explicit, already-attested ``source_context`` (origin/profile/
+    lifecycle) instead of a fabricated IR; only applicable AST detectors run,
+    IR-only items are marked not-applicable, missing/unknown context or syntax
+    errors fail closed with an UNKNOWN reason.
     """
+    if source_context is not None:
+        return _scan_lookahead_source(code, source_context)
+
     violations: list[Violation] = []
     warnings: list[str] = []
 
@@ -69,7 +111,9 @@ def scan_lookahead(ir: StrategyIR, code: str) -> tuple[bool, list[Violation], li
         _check_item_2_same_close_signal_trade(tree, ir, violations)
         _check_item_5_include_true(tree, ir, violations)
         _check_item_6_fundamentals_current_date(tree, violations)
-        _check_item_9_minute_future(tree, ir, violations)
+        _check_item_9_minute_future(
+            tree, ir.engine_profile.get("bar_frequency", "1d"), violations
+        )
 
     # IR-based checks (don't need AST)
     _check_item_3_intraday_high_low(ir, violations)
@@ -77,6 +121,88 @@ def scan_lookahead(ir: StrategyIR, code: str) -> tuple[bool, list[Violation], li
     _check_item_7_next_open_clock(ir, violations)
     _check_item_8_proxy_match_price(ir, violations)
     _check_item_10_aggregation(ir, violations)
+
+    ok = not any(v.severity == "BLOCK" for v in violations)
+    return ok, violations, warnings
+
+
+def _validate_source_context(source_context: Any) -> str | None:
+    if not isinstance(source_context, dict):
+        return "source_context missing or not a dict"
+    origin = source_context.get("origin")
+    profile = source_context.get("profile")
+    lifecycle = source_context.get("lifecycle")
+    if origin not in _SOURCE_ORIGINS:
+        return f"source origin missing/unknown: {origin!r}"
+    if profile not in _SOURCE_PROFILES:
+        return f"source profile missing/unknown: {profile!r}"
+    if not isinstance(lifecycle, str) or not lifecycle.strip():
+        return "source lifecycle missing/unknown"
+    return None
+
+
+def _scan_lookahead_source(
+    code: str,
+    source_context: dict[str, Any],
+) -> tuple[bool, list[Violation], list[str]]:
+    violations: list[Violation] = []
+    warnings: list[str] = []
+    context_problem = _validate_source_context(source_context)
+    if context_problem is not None:
+        violations.append(Violation(
+            rule_id=_SOURCE_UNKNOWN_TIMING_RULE_ID,
+            severity="BLOCK",
+            message=(
+                "UNKNOWN source timing context (fail-closed, no fabricated IR): "
+                + context_problem
+            ),
+            location="source_context",
+        ))
+        return False, violations, warnings
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        violations.append(Violation(
+            rule_id="PORTABILITY-SYNTAX",
+            severity="BLOCK",
+            message=(
+                "scan_lookahead source gate fail-closed: code has SyntaxError "
+                f"({e}); AST timing checks cannot be skipped as warning-only"
+            ),
+            location=f"line {getattr(e, 'lineno', '?')}",
+        ))
+        return False, violations, warnings
+
+    profile = source_context["profile"]
+    origin = source_context["origin"]
+    lifecycle = source_context["lifecycle"]
+    warnings.append(
+        "scan_lookahead source branch: applicable AST checks 1/5/6/9 executed "
+        f"(origin={origin}, profile={profile}, lifecycle={lifecycle}); "
+        "IR-based checks 2/3/4/7/8/10 not applicable without IR and not "
+        "fabricated"
+    )
+
+    _check_item_1_before_trading_close(tree, violations)
+    _check_item_5_include_true(
+        tree, None, violations, source_context=source_context, code=code
+    )
+    _check_item_6_fundamentals_current_date(tree, violations)
+    bar_frequency = _SOURCE_PROFILE_BAR_FREQUENCY.get(profile)
+    if bar_frequency is None:
+        violations.append(Violation(
+            rule_id=_SOURCE_UNKNOWN_TIMING_RULE_ID,
+            severity="BLOCK",
+            message=(
+                "UNKNOWN source bar_frequency mapping for profile "
+                f"{profile!r} (fail-closed, no fabricated IR)"
+            ),
+            location="source_context",
+        ))
+        return False, violations, warnings
+    _check_item_9_minute_future(tree, bar_frequency, violations)
+    _check_source_index_bar_window(tree, source_context, violations)
 
     ok = not any(v.severity == "BLOCK" for v in violations)
     return ok, violations, warnings
@@ -203,9 +329,366 @@ def _check_item_2_same_close_signal_trade(tree: ast.AST, ir: StrategyIR, violati
         ))
 
 
-def _check_item_5_include_true(
-    tree: ast.AST, ir: StrategyIR, violations: list[Violation]
+def _const_is_true(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and node.value is True
+
+
+def _call_has_include_true(call: ast.Call) -> bool:
+    for kw in call.keywords:
+        if kw.arg == "include" and _const_is_true(kw.value):
+            return True
+        if kw.arg is None and isinstance(kw.value, ast.Dict):
+            for key, value in zip(kw.value.keys, kw.value.values):
+                if (
+                    isinstance(key, ast.Constant)
+                    and key.value == "include"
+                    and _const_is_true(value)
+                ):
+                    return True
+    return False
+
+
+def _injected_get_index_day_bar_shim(
+    tree: ast.AST, code: str
+) -> tuple[ast.FunctionDef, ast.Call] | None:
+    """Return (shim FunctionDef, its single include=True get_history call).
+
+    Only the exact injected shim structure from source_import.py:5566/5611-5637
+    (preceded by INJECTED_MARKER) is eligible for the include=True whitelist.
+    User same-name definitions, redefinitions, aliases or altered bodies fail.
+    """
+    top_defs = [
+        n
+        for n in tree.body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.name == "get_index_day_bar"
+    ]
+    if len(top_defs) != 1:
+        return None
+    fn = top_defs[0]
+    for node in ast.walk(tree):
+        if node is fn:
+            continue
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and getattr(node, "name", None) == "get_index_day_bar"
+        ):
+            return None
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "get_index_day_bar":
+                    return None
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "get_index_day_bar"
+        ):
+            return None
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".")[0]
+                if local == "get_index_day_bar":
+                    return None
+    # The injected marker line must immediately precede the shim definition.
+    lines = code.splitlines()
+    if fn.lineno < 2 or "# [qs-import-generated]" not in lines[fn.lineno - 2]:
+        return None
+    args = fn.args
+    if [a.arg for a in args.args] != ["security", "count", "fields"]:
+        return None
+    if args.vararg or args.kwarg or args.kwonlyargs or args.posonlyargs:
+        return None
+    if len(args.defaults) != 2:
+        return None
+    d0, d1 = args.defaults
+    if not (
+        isinstance(d0, ast.Constant)
+        and not isinstance(d0.value, bool)
+        and d0.value == 1
+    ):
+        return None
+    if not (isinstance(d1, ast.Constant) and d1.value is None):
+        return None
+    doc = ast.get_docstring(fn) or ""
+    if "SHIM: completed index daily bars" not in doc:
+        return None
+    canonical_ok = False
+    string_literals: list[str] = []
+    include_calls: list[ast.Call] = []
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            string_literals.append(node.value)
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "_CANONICAL"
+                    and isinstance(node.value, ast.List)
+                ):
+                    vals = [
+                        el.value
+                        for el in node.value.elts
+                        if isinstance(el, ast.Constant)
+                        and isinstance(el.value, str)
+                    ]
+                    if vals == _INDEX_BAR_CANONICAL_FIELDS and len(
+                        node.value.elts
+                    ) == len(_INDEX_BAR_CANONICAL_FIELDS):
+                        canonical_ok = True
+        if isinstance(node, ast.Call) and _call_has_include_true(node):
+            include_calls.append(node)
+    if not canonical_ok:
+        return None
+    if not any(
+        "get_index_day_bar count must be in [1, 250]" in s
+        for s in string_literals
+    ):
+        return None
+    if not any(
+        "get_index_day_bar unsupported fields" in s for s in string_literals
+    ):
+        return None
+    if len(include_calls) != 1:
+        return None
+    call = include_calls[0]
+    if not (isinstance(call.func, ast.Name) and call.func.id == "get_history"):
+        return None
+    kws = {kw.arg: kw.value for kw in call.keywords if kw.arg}
+    if not (
+        isinstance(kws.get("frequency"), ast.Constant)
+        and kws["frequency"].value == "1d"
+    ):
+        return None
+    if not (
+        isinstance(kws.get("fq"), ast.Constant) and kws["fq"].value == "pre"
+    ):
+        return None
+    field_node = kws.get("field")
+    if not (
+        isinstance(field_node, ast.List)
+        and len(field_node.elts) == len(_INDEX_BAR_CANONICAL_FIELDS)
+        and all(
+            isinstance(el, ast.Constant)
+            and isinstance(el.value, str)
+            and el.value == expected
+            for el, expected in zip(
+                field_node.elts, _INDEX_BAR_CANONICAL_FIELDS
+            )
+        )
+    ):
+        return None
+    security_node = kws.get("security_list")
+    if not (
+        isinstance(security_node, ast.List)
+        and len(security_node.elts) == 1
+        and isinstance(security_node.elts[0], ast.Name)
+        and security_node.elts[0].id == "security"
+    ):
+        return None
+    if not call.args:
+        return None
+    return fn, call
+
+
+def _source_lifecycle_allows_shim(tree: ast.AST, shim_fn: ast.FunctionDef) -> bool:
+    """Verify get_index_day_bar is reachable only from daily close lifecycle."""
+    parents = {
+        child: parent
+        for parent in ast.walk(tree)
+        for child in ast.iter_child_nodes(parent)
+    }
+    function_nodes: dict[str, ast.AST] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            function_nodes[node.name] = node
+
+    def calls_of(fn_node):
+        called = set()
+        for sub in ast.walk(fn_node):
+            if isinstance(sub, ast.Call):
+                f = sub.func
+                if isinstance(f, ast.Name):
+                    called.add(f.id)
+                elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+                    called.add(f.attr)
+        return called
+
+    edges: dict[str, set[str]] = {}
+    run_daily_regs: list[dict[str, Any]] = []
+    for fname, fnode in function_nodes.items():
+        edges[fname] = calls_of(fnode)
+        for sub in ast.walk(fnode):
+            if (
+                isinstance(sub, ast.Call)
+                and isinstance(sub.func, ast.Name)
+                and sub.func.id == "run_daily"
+            ):
+                cb_name = None
+                tval = None
+                for a in sub.args:
+                    if isinstance(a, ast.Name):
+                        cb_name = a.id
+                for kw in sub.keywords:
+                    if kw.arg == "time" and isinstance(kw.value, ast.Constant):
+                        try:
+                            parts = str(kw.value.value).strip().split(":")
+                            hh = int(parts[0])
+                            mm = int(parts[1]) if len(parts) > 1 else 0
+                            tval = f"{hh:02d}:{mm:02d}"
+                        except Exception:
+                            tval = None
+                if cb_name is not None:
+                    run_daily_regs.append({"func": cb_name, "time": tval})
+
+    def reachable_from(entry: str) -> set[str]:
+        seen: set[str] = set()
+        stack = [entry]
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            for callee in edges.get(cur, set()):
+                if callee not in seen:
+                    stack.append(callee)
+        return seen
+
+    call_func_names: list[str] = []
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "get_index_day_bar"
+        ):
+            continue
+        # Ignore any recursive call inside the shim itself (none in template).
+        cur = node
+        owner = None
+        while cur in parents:
+            cur = parents[cur]
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                owner = cur.name
+                break
+        if owner is None:
+            return False
+        # Calls inside the shim definition do not count as user call sites.
+        if owner == shim_fn.name and cur is shim_fn:
+            continue
+        call_func_names.append(owner)
+    if not call_func_names:
+        return False
+
+    premarket_reach = reachable_from("initialize") | reachable_from(
+        "before_trading_start"
+    )
+    intraday_reach = reachable_from("handle_data")
+    close_rd_reach: set[str] = set()
+    premarket_rd = False
+    for reg in run_daily_regs:
+        reach = reachable_from(reg["func"])
+        if not (set(call_func_names) & reach):
+            continue
+        t = reg.get("time")
+        if t is None or t < "14:55":
+            premarket_rd = True
+        else:
+            close_rd_reach |= reach
+
+    if premarket_rd:
+        return False
+    if any(name in premarket_reach for name in call_func_names):
+        return False
+    allowed_reach = intraday_reach | close_rd_reach
+    if not all(name in allowed_reach for name in call_func_names):
+        return False
+    return bool(allowed_reach & set(call_func_names))
+
+
+def _check_source_include_true(
+    tree: ast.AST,
+    code: str,
+    source_context: dict[str, Any],
+    violations: list[Violation],
 ) -> None:
+    """Source path: only the injected get_index_day_bar shim include=True is allowed."""
+    allowed_call_ids: set[int] = set()
+    origin = source_context.get("origin")
+    profile = source_context.get("profile")
+    if origin == "source_import" and profile == "daily-bar-v1":
+        shim_info = _injected_get_index_day_bar_shim(tree, code)
+        if shim_info is not None:
+            shim_fn, allowed_call = shim_info
+            if _source_lifecycle_allows_shim(tree, shim_fn):
+                allowed_call_ids.add(id(allowed_call))
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _call_has_include_true(node)):
+            continue
+        if id(node) in allowed_call_ids:
+            continue
+        violations.append(Violation(
+            rule_id="DATALOAD-NO-INCLUDE-TRUE",
+            severity="BLOCK",
+            message=(
+                "source product include=True is allowed only for the injected "
+                "get_index_day_bar shim structure (source_import.py:5566, "
+                "5611-5637) called from daily-bar-v1 handle_data/close run_daily "
+                "lifecycle with confirmed origin/profile/lifecycle; blocked "
+                f"call {_call_name(node)!r} (origin={origin!r}, profile={profile!r})"
+            ),
+            location=f"line {node.lineno}",
+        ))
+
+
+def _check_source_index_bar_window(
+    tree: ast.AST,
+    source_context: dict[str, Any],
+    violations: list[Violation],
+) -> None:
+    """Reject literal get_index_day_bar count outside the documented [1,250] window."""
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "get_index_day_bar"
+        ):
+            continue
+        count_node = node.args[1] if len(node.args) >= 2 else None
+        for kw in node.keywords:
+            if kw.arg == "count":
+                count_node = kw.value
+        if not isinstance(count_node, ast.Constant):
+            continue
+        value = count_node.value
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not (_INDEX_BAR_WINDOW_MIN <= value <= _INDEX_BAR_WINDOW_MAX)
+        ):
+            violations.append(Violation(
+                rule_id="DATALOAD-NO-INCLUDE-TRUE",
+                severity="BLOCK",
+                message=(
+                    f"get_index_day_bar count window {value!r} is outside the "
+                    f"documented [{_INDEX_BAR_WINDOW_MIN}, {_INDEX_BAR_WINDOW_MAX}] "
+                    f"range (origin={source_context.get('origin')!r}, "
+                    f"profile={source_context.get('profile')!r})"
+                ),
+                location=f"line {node.lineno}",
+            ))
+
+
+def _check_item_5_include_true(
+    tree: ast.AST,
+    ir: StrategyIR | None,
+    violations: list[Violation],
+    *,
+    source_context: dict[str, Any] | None = None,
+    code: str = "",
+) -> None:
+    if source_context is not None:
+        _check_source_include_true(tree, code, source_context, violations)
+        return
+    assert ir is not None
     """Block incomplete-bar reads while allowing the completed daily qfq bar.
 
     The sole allowed include=True shape is a daily-bar-v1 ``handle_data`` call
@@ -280,7 +763,9 @@ def _check_item_6_fundamentals_current_date(tree: ast.AST, violations: list[Viol
                 ))
 
 
-def _check_item_9_minute_future(tree: ast.AST, ir: StrategyIR, violations: list[Violation]) -> None:
+def _check_item_9_minute_future(
+    tree: ast.AST, bar_freq: str, violations: list[Violation]
+) -> None:
     """#9: minute signal uses future minute (INDICATOR-NO-FUTURE-BAR).
 
     Detection (PR6a heuristic): in minute profile, get_history with a minute
@@ -288,7 +773,6 @@ def _check_item_9_minute_future(tree: ast.AST, ir: StrategyIR, violations: list[
     as either a keyword (unit='1m') or a positional arg (get_history(count, '1m')),
     so we scan both kwargs and positional string constants.
     """
-    bar_freq = ir.engine_profile.get("bar_frequency", "1d")
     if bar_freq not in ("1m", "5m", "15m", "30m", "60m"):
         return  # daily-only check skipped
     minute_units = {"1m", "5m", "15m", "30m", "60m"}

@@ -14,9 +14,11 @@
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -862,8 +864,8 @@ def test_d4_confirm_gate_require_web_and_cli_parity():
 
 
 def test_d4_inventory_checker_real_repo_zero_diff_and_uncovered_zero():
-    """[shared_gates_and_inventory_guard 3/4] 机检脚本在 --source worktree 与 head 双模式下均 exit 0 且 uncovered=0。"""
-    for source_mode in ("worktree", "head"):
+    """[shared_gates_and_inventory_guard 3/4] 机检脚本 worktree 模式 exit 0 且 uncovered=0；HEAD 视图在已提交同步时同样通过。"""
+    def _run_inventory(source_mode: str):
         proc = subprocess.run(
             [
                 sys.executable,
@@ -880,11 +882,38 @@ def test_d4_inventory_checker_real_repo_zero_diff_and_uncovered_zero():
             encoding="utf-8",
             check=False,
         )
-        assert proc.returncode == 0, f"mode={source_mode} stderr={proc.stderr}\nstdout={proc.stdout}"
-        data = json.loads(proc.stdout)
+        return proc, json.loads(proc.stdout)
+
+    proc_w, data = _run_inventory("worktree")
+    assert proc_w.returncode == 0, f"mode=worktree stderr={proc_w.stderr}\nstdout={proc_w.stdout}"
+    assert data["all_passed"] is True
+    assert data["coverage"]["uncovered_count"] == 0
+    assert data["coverage"]["total_discovered"] == data["coverage"]["covered_count"]
+
+    # HEAD mode reads HEAD blobs. While step-2 implementation changes are
+    # intentionally left unstaged/uncommitted for independent review, HEAD is
+    # the previous baseline and must not adopt the new W5 denominator yet.
+    # Once committed, HEAD and worktree agree and head mode must also pass.
+    head_inv = subprocess.check_output(
+        ["git", "-C", str(REPO), "show", "HEAD:config/three_end_parity_inventory.json"],
+        text=True, encoding="utf-8",
+    )
+    wt_inv = (REPO / "config" / "three_end_parity_inventory.json").read_text(encoding="utf-8")
+    head_tests = subprocess.check_output(
+        ["git", "-C", str(REPO), "show", "HEAD:tests/test_m2_s2_three_end_behavior_parity.py"],
+        text=True, encoding="utf-8",
+    )
+    wt_tests = (REPO / "tests" / "test_m2_s2_three_end_behavior_parity.py").read_text(encoding="utf-8")
+    proc_h, data_h = _run_inventory("head")
+    if head_inv == wt_inv and head_tests == wt_tests:
+        assert proc_h.returncode == 0, f"mode=head stderr={proc_h.stderr}\nstdout={proc_h.stdout}"
+        data = data_h
         assert data["all_passed"] is True
         assert data["coverage"]["uncovered_count"] == 0
         assert data["coverage"]["total_discovered"] == data["coverage"]["covered_count"]
+    else:
+        assert proc_h.returncode != 0
+        assert data_h["inventory_source"] == "head"
 
 
 def test_d4_inventory_checker_counter_proof_red_on_missing_or_tbd(tmp_path: Path):
@@ -959,3 +988,448 @@ def test_d4_inventory_checker_counter_proof_red_on_missing_or_tbd(tmp_path: Path
     r5 = _run_mutated("drop_required_domain", _drop_required_domain)
     assert r5.returncode != 0
     assert json.loads(r5.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 6. W5 反证：空 behavior_test_refs 列表必须阻断
+    def _empty_w5_refs(doc: dict):
+        for d in doc["domains"]:
+            if d.get("domain_id") == "w5_ptrade_convert":
+                d["behavior_test_refs"] = []
+
+    r6 = _run_mutated("empty_w5_refs", _empty_w5_refs)
+    assert r6.returncode != 0
+    assert json.loads(r6.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 7. W5 反证：旧四域目标集合（缺 w5_ptrade_convert）必须阻断
+    def _old_target_domain_set(doc: dict):
+        doc["behavior_parity_targets"]["domains"].pop("w5_ptrade_convert", None)
+
+    r7 = _run_mutated("old_target_domain_set", _old_target_domain_set)
+    assert r7.returncode != 0
+    assert json.loads(r7.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 8. W5 反证：伪引用（不存在的函数）必须阻断
+    def _fake_w5_ref(doc: dict):
+        for d in doc["domains"]:
+            if d.get("domain_id") == "w5_ptrade_convert":
+                d["behavior_test_refs"][0] = (
+                    "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_not_real"
+                )
+
+    r8 = _run_mutated("fake_w5_ref", _fake_w5_ref)
+    assert r8.returncode != 0
+    assert json.loads(r8.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 9. W5 反证：重复引用必须阻断
+    def _duplicate_w5_ref(doc: dict):
+        for d in doc["domains"]:
+            if d.get("domain_id") == "w5_ptrade_convert":
+                d["behavior_test_refs"][1] = d["behavior_test_refs"][0]
+
+    r9 = _run_mutated("duplicate_w5_ref", _duplicate_w5_ref)
+    assert r9.returncode != 0
+    assert json.loads(r9.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 10. W5 反证：少一条引用（2 < 3 且与目标计数不一致）必须阻断
+    def _one_short_w5_ref(doc: dict):
+        for d in doc["domains"]:
+            if d.get("domain_id") == "w5_ptrade_convert":
+                d["behavior_test_refs"] = d["behavior_test_refs"][:2]
+
+    r10 = _run_mutated("one_short_w5_ref", _one_short_w5_ref)
+    assert r10.returncode != 0
+    assert json.loads(r10.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 11. W5 反证：恢复 W5_CONVERT_BEHAVIOR_EXEMPT 豁免（域 known_gaps）必须阻断
+    def _backfill_w5_exempt_domain(doc: dict):
+        for d in doc["domains"]:
+            if d.get("domain_id") == "w5_ptrade_convert":
+                d["known_gaps"] = ["W5_CONVERT_BEHAVIOR_EXEMPT"]
+
+    r11 = _run_mutated("backfill_w5_exempt_domain", _backfill_w5_exempt_domain)
+    assert r11.returncode != 0
+    assert json.loads(r11.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+    # 12. W5 反证：恢复顶层 W5_CONVERT_BEHAVIOR_EXEMPT 登记必须阻断
+    def _backfill_w5_exempt_top(doc: dict):
+        doc["known_gaps"].append({
+            "gap_id": "W5_CONVERT_BEHAVIOR_EXEMPT",
+            "title": "legacy W5 exemption",
+            "current_coverage": "legacy",
+            "reason": "legacy",
+            "owner": "legacy",
+            "trigger_condition": "legacy",
+            "target_milestone": "M3",
+        })
+
+    r12 = _run_mutated("backfill_w5_exempt_top", _backfill_w5_exempt_top)
+    assert r12.returncode != 0
+    assert json.loads(r12.stdout)["checks"]["check4_ops_2026_0003_hygiene"]["passed"] is False
+
+
+# ===========================================================================
+# 域 5 · W5 PTrade 转换行为 parity（3 条 >= 3，真实入口实测）
+# ===========================================================================
+
+_W5_START = "2024-01-02"
+_W5_END = "2024-02-01"
+_W5_PROFILE = "daily-bar-v1"
+
+_W5_CLEAN_SOURCE = (
+    "# coding: utf-8\n"
+    "def initialize(context):\n"
+    "    g.ready = True\n\n"
+    "def handle_data(context, data):\n"
+    "    if g.ready:\n"
+    "        order_target_value('510300.SS', 10000)\n"
+)
+
+_W5_FUTURE_BLOCK_SOURCE = (
+    "# coding: utf-8\n"
+    "def initialize(context):\n"
+    "    g.done = False\n\n"
+    "def before_trading_start(context, data):\n"
+    "    g.done = True\n"
+    "    x = data['510300.SH'].close\n"
+    "    return x\n\n"
+    "def handle_data(context, data):\n"
+    "    if g.done:\n"
+    "        order_target_value('510300.SH', 10000)\n"
+)
+
+_W5_PY35_BLOCK_SOURCE = (
+    "# coding: utf-8\n"
+    "def initialize(context):\n"
+    "    g.msg = f'{1}'\n\n"
+    "def handle_data(context, data):\n"
+    "    pass\n"
+)
+
+
+def _w5_run_three_ends(tmp_path: Path, case_name: str, source_text: str) -> dict:
+    """Run CLI cmd_import, PyQt PtradeExportWorker.run and Web ptrade_convert_child.main.
+
+    Same synthetic input, same dates/profile, smoke off, offline temp root.
+    Only external boundaries (output roots / thread direct run / job manifest) are
+    arranged; the main orchestrator is not mocked.
+    """
+    from quantstudio.gui.tabs.ptrade_export_tab import PtradeExportWorker
+    from quantstudio.strategy_compiler import cli as cli_module
+    from quantstudio.web.jobs import ptrade_convert_child
+
+    src = tmp_path / f"{case_name}_strategy.py"
+    src.write_text(source_text, encoding="utf-8")
+    sid = src.stem.replace("_quantstudio", "")
+    db = tmp_path / "synthetic.db"
+    db.write_bytes(b"")
+
+    # 1) CLI cmd_import (cli.py:134)
+    cli_out = tmp_path / "cli_out"
+    cli_out.mkdir(parents=True, exist_ok=True)
+    cli_buf_out, cli_buf_err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(cli_buf_out), contextlib.redirect_stderr(cli_buf_err):
+        rc_cli = cli_module.main([
+            "import", str(src),
+            "--out", str(cli_out),
+            "--start", _W5_START,
+            "--end", _W5_END,
+            "--db-path", str(db),
+            "--engine-profile", _W5_PROFILE,
+            "--no-smoke",
+            "--target", "dual",
+        ])
+    cli_dir = cli_out / sid
+    cli_card = json.loads((cli_dir / "run_card.json").read_text(encoding="utf-8"))
+    cli_product = cli_dir / f"{sid}_ptrade.py"
+
+    # 2) PyQt PtradeExportWorker.run (ptrade_export_tab.py:67), no GUI event loop
+    gui_cwd = tmp_path / "gui_cwd"
+    gui_cwd.mkdir(parents=True, exist_ok=True)
+    worker = PtradeExportWorker(
+        src,
+        _W5_START,
+        _W5_END,
+        False,
+        None,
+        db_path=str(db),
+        engine_profile=_W5_PROFILE,
+    )
+    gui_ok: list = []
+    gui_err: list = []
+    gui_progress: list = []
+    worker.finished_ok.connect(lambda card, report, out: gui_ok.append((card, report, out)))
+    worker.finished_err.connect(lambda msg: gui_err.append(msg))
+    worker.progress.connect(lambda pct, msg: gui_progress.append((pct, msg)))
+    old_cwd = os.getcwd()
+    os.chdir(gui_cwd)
+    try:
+        worker.run()
+    finally:
+        os.chdir(old_cwd)
+    gui_dir = gui_cwd / "output" / "ptrade_export" / sid
+    gui_card_file = json.loads((gui_dir / "run_card.json").read_text(encoding="utf-8"))
+    gui_product = gui_dir / f"{sid}_ptrade.py"
+
+    # 3) Web ptrade_convert_child.main (ptrade_convert_child.py:15)
+    web_out = tmp_path / "web_out"
+    web_out.mkdir(parents=True, exist_ok=True)
+    job_id = f"w5_{case_name}"
+    job_dir = tmp_path / "web_job"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    (job_dir / "job.json").write_text(
+        json.dumps({"job_id": job_id, "attempt": 0, "state": "running"}),
+        encoding="utf-8",
+    )
+    manifest = job_dir / "manifest.json"
+    progress = job_dir / "progress.json"
+    web_buf_out, web_buf_err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(web_buf_out), contextlib.redirect_stderr(web_buf_err):
+        rc_web = ptrade_convert_child.main([
+            "--job-id", job_id,
+            "--strategy", str(src),
+            "--start", _W5_START,
+            "--end", _W5_END,
+            "--out-parent", str(web_out),
+            "--db-path", str(db),
+            "--db-path-requested", str(db),
+            "--manifest", str(manifest),
+            "--progress", str(progress),
+            "--engine-profile", _W5_PROFILE,
+        ])
+    web_manifest = json.loads(manifest.read_text(encoding="utf-8"))
+    web_dir = web_out / sid / "v" / job_id / "0" / sid
+    web_card = json.loads((web_dir / "run_card.json").read_text(encoding="utf-8"))
+    web_product = web_dir / f"{sid}_ptrade.py"
+
+    return {
+        "sid": sid,
+        "src": src,
+        "cli": {
+            "rc": rc_cli,
+            "dir": cli_dir,
+            "card": cli_card,
+            "product": cli_product,
+            "stdout": cli_buf_out.getvalue(),
+            "stderr": cli_buf_err.getvalue(),
+        },
+        "gui": {
+            "cwd": gui_cwd,
+            "dir": gui_dir,
+            "card_file": gui_card_file,
+            "ok": gui_ok,
+            "err": gui_err,
+            "progress": gui_progress,
+            "product": gui_product,
+        },
+        "web": {
+            "rc": rc_web,
+            "dir": web_dir,
+            "card": web_card,
+            "manifest": web_manifest,
+            "product": web_product,
+            "stdout": web_buf_out.getvalue(),
+            "stderr": web_buf_err.getvalue(),
+        },
+    }
+
+
+def _assert_artifact_shas_match(card: dict, base_dir: Path, *, relative_paths: bool) -> dict:
+    by_name = {}
+    for art in card.get("artifacts", []):
+        raw_path = Path(art["path"])
+        actual_path = raw_path if raw_path.is_absolute() else (base_dir / raw_path)
+        assert actual_path.is_file(), art
+        actual_sha = _sha256_file(actual_path)
+        assert actual_sha == art["sha256"], (art["name"], actual_sha, art["sha256"])
+        by_name[art["name"]] = actual_sha
+    return by_name
+
+
+def test_w5_clean_dual(tmp_path: Path):
+    """[w5_ptrade_convert 1/3] 正常双轨：三端同输入同参 PARTIAL，产物摘要可核。"""
+    r = _w5_run_three_ends(tmp_path, "w5_clean", _W5_CLEAN_SOURCE)
+    sid = r["sid"]
+
+    # CLI dual PARTIAL returns 1 (cli.py:182-184), persisted card is PARTIAL.
+    assert r["cli"]["rc"] == 1
+    cli_card = r["cli"]["card"]
+    assert cli_card["status"] == "PARTIAL"
+    assert cli_card["stage"] == "STATIC_VALIDATED"
+    assert cli_card["validation"]["timing"] == "PASS"
+    assert cli_card["validation"]["source_import"] == "PASS"
+    assert cli_card["validation"]["api_portability"] == "PASS"
+    assert [a["name"] for a in cli_card["artifacts"]] == [
+        f"{sid}_ptrade.py",
+        "source_import_report.json",
+    ]
+    assert "status=PARTIAL" in r["cli"]["stdout"]
+    assert r["cli"]["product"].is_file()
+
+    # PyQt worker finishes via finished_ok with the same PARTIAL card.
+    assert r["gui"]["err"] == []
+    assert len(r["gui"]["ok"]) == 1
+    gui_card, gui_report, gui_out = r["gui"]["ok"][0]
+    assert gui_card == r["gui"]["card_file"]
+    assert gui_card["status"] == "PARTIAL"
+    assert gui_card["validation"]["timing"] == "PASS"
+    assert [a["name"] for a in gui_card["artifacts"]] == [
+        f"{sid}_ptrade.py",
+        "source_import_report.json",
+    ]
+    assert Path(gui_report).name == "source_import_report.json"
+    assert (r["gui"]["cwd"] / gui_report).is_file()
+    assert Path(gui_out).name == sid
+    assert r["gui"]["product"].is_file()
+    assert r["gui"]["progress"][-1] == (100, "完成（PARTIAL：冒烟未跑或被门禁拦）")
+
+    # Web child allows PARTIAL: returns 0, manifest state done, product present.
+    assert r["web"]["rc"] == 0
+    web_manifest = r["web"]["manifest"]
+    assert web_manifest["state"] == "done"
+    assert web_manifest["error"] is None
+    assert web_manifest["report_status"] == "PARTIAL"
+    assert [a["name"] for a in web_manifest["artifacts"]] == [
+        f"{sid}_ptrade.py",
+        f"{sid}_ptrade.py.gen.json",
+        "run_card.json",
+        "source_import_report.json",
+    ]
+    assert r["web"]["card"]["status"] == "PARTIAL"
+    assert r["web"]["product"].is_file()
+    assert "published_hint" in web_manifest
+
+    # Positive product digest: every artifact sha matches its bytes and the
+    # three ends produce the same deterministic PTrade product sha.
+    cli_shas = _assert_artifact_shas_match(
+        cli_card, r["cli"]["dir"].parent, relative_paths=False
+    )
+    gui_shas = _assert_artifact_shas_match(
+        gui_card, r["gui"]["cwd"], relative_paths=True
+    )
+    web_shas = _assert_artifact_shas_match(
+        r["web"]["card"], r["web"]["dir"].parent, relative_paths=False
+    )
+    assert cli_shas[f"{sid}_ptrade.py"] == gui_shas[f"{sid}_ptrade.py"]
+    assert cli_shas[f"{sid}_ptrade.py"] == web_shas[f"{sid}_ptrade.py"]
+    assert cli_shas[f"{sid}_ptrade.py"] == _sha256_file(r["web"]["product"])
+
+
+def test_w5_future_block(tmp_path: Path):
+    """[w5_ptrade_convert 2/3] 前视阻断：timing/status/execution BLOCKED，无产物。"""
+    r = _w5_run_three_ends(tmp_path, "w5_future", _W5_FUTURE_BLOCK_SOURCE)
+    sid = r["sid"]
+
+    # CLI: persisted blocked minimal card, returns 1, no product written.
+    assert r["cli"]["rc"] == 1
+    cli_card = r["cli"]["card"]
+    assert cli_card["status"] == "BLOCKED"
+    assert cli_card["stage"] == "SOURCE_IMPORTED"
+    assert cli_card["validation"]["timing"] == "BLOCKED"
+    assert cli_card["profile"]["execution_status"] == "BLOCKED"
+    assert cli_card["artifacts"] == []
+    assert any("DATALOAD-PIT-PREVIOUS-DATE" in k for k in cli_card["known_limitations"])
+    assert not any("PORTABILITY-SYNTAX" in k for k in cli_card["known_limitations"])
+    assert "status=BLOCKED" in r["cli"]["stdout"]
+    assert not r["cli"]["product"].exists()
+    assert not list(r["cli"]["dir"].glob("*_ptrade.py"))
+
+    # GUI: finished_ok can carry a blocked card; no success signal/status.
+    assert r["gui"]["err"] == []
+    assert len(r["gui"]["ok"]) == 1
+    gui_card, gui_report, gui_out = r["gui"]["ok"][0]
+    assert gui_card == r["gui"]["card_file"]
+    assert gui_card["status"] == "BLOCKED"
+    assert gui_card["validation"]["timing"] == "BLOCKED"
+    assert gui_card["profile"]["execution_status"] == "BLOCKED"
+    assert gui_card["artifacts"] == []
+    assert any("DATALOAD-PIT-PREVIOUS-DATE" in k for k in gui_card["known_limitations"])
+    assert gui_report == ""
+    assert gui_out == ""
+    assert r["gui"]["progress"][-1] == (100, "完成（BLOCKED）")
+    assert not r["gui"]["product"].exists()
+
+    # Web: missing product raises first (ptrade_convert_child.py:81-86),
+    # manifest records state=err (native KERNEL_ERROR loses lookahead rule id;
+    # recorded as known endpoint difference, endpoint fix is another batch).
+    assert r["web"]["rc"] == 3
+    web_manifest = r["web"]["manifest"]
+    assert web_manifest["state"] == "err"
+    assert web_manifest["error"]["code"] == "KERNEL_ERROR"
+    assert "run_card 未登记 PTrade 产物" in web_manifest["error"]["message"]
+    assert web_manifest.get("report_status") is None
+    assert web_manifest.get("artifacts", []) == []
+    assert "published_hint" not in web_manifest
+    web_card = r["web"]["card"]
+    assert web_card["status"] == "BLOCKED"
+    assert web_card["validation"]["timing"] == "BLOCKED"
+    assert any("DATALOAD-PIT-PREVIOUS-DATE" in k for k in web_card["known_limitations"])
+    assert not r["web"]["product"].exists()
+    assert not list(r["web"]["dir"].parent.rglob("*_ptrade.py"))
+
+
+def test_w5_py35_block(tmp_path: Path):
+    """[w5_ptrade_convert 3/3] 3.5 语法阻断：api_portability BLOCKED，无可发布成功。"""
+    r = _w5_run_three_ends(tmp_path, "w5_py35", _W5_PY35_BLOCK_SOURCE)
+    sid = r["sid"]
+
+    # CLI: stage STATIC_VALIDATED, blocked by PTrade 3.5 syntax gate, rc=1.
+    assert r["cli"]["rc"] == 1
+    cli_card = r["cli"]["card"]
+    assert cli_card["status"] == "BLOCKED"
+    assert cli_card["stage"] == "STATIC_VALIDATED"
+    assert cli_card["validation"]["timing"] == "PASS"
+    assert cli_card["validation"]["source_import"] == "PASS"
+    assert cli_card["validation"]["api_portability"] == "BLOCKED"
+    assert any("PORTABILITY-SYNTAX" in k for k in cli_card["known_limitations"])
+    assert [a["name"] for a in cli_card["artifacts"]] == [
+        f"{sid}_ptrade.py",
+        "source_import_report.json",
+    ]
+    assert "status=BLOCKED" in r["cli"]["stdout"]
+    assert r["cli"]["product"].is_file()  # isolated stage artifact, never a PASS
+
+    # GUI: finished_ok emits the blocked card; report/out paths are native.
+    assert r["gui"]["err"] == []
+    assert len(r["gui"]["ok"]) == 1
+    gui_card, gui_report, gui_out = r["gui"]["ok"][0]
+    assert gui_card == r["gui"]["card_file"]
+    assert gui_card["status"] == "BLOCKED"
+    assert gui_card["validation"]["api_portability"] == "BLOCKED"
+    assert any("PORTABILITY-SYNTAX" in k for k in gui_card["known_limitations"])
+    assert Path(gui_report).name == "source_import_report.json"
+    assert (r["gui"]["cwd"] / gui_report).is_file()
+    assert Path(gui_out).name == sid
+    assert r["gui"]["progress"][-1] == (100, "完成（BLOCKED）")
+    assert r["gui"]["product"].is_file()
+
+    # Web child: product is present so it reaches the status check and records
+    # CONVERT_BLOCKED (state=err, never done/published).
+    assert r["web"]["rc"] == 3
+    web_manifest = r["web"]["manifest"]
+    assert web_manifest["state"] == "err"
+    assert web_manifest["error"]["code"] == "CONVERT_BLOCKED"
+    assert web_manifest["error"]["message"] == "run_card status=BLOCKED"
+    assert web_manifest["report_status"] == "BLOCKED"
+    assert [a["name"] for a in web_manifest["artifacts"]] == [
+        f"{sid}_ptrade.py",
+        f"{sid}_ptrade.py.gen.json",
+        "run_card.json",
+        "source_import_report.json",
+    ]
+    assert "published_hint" not in web_manifest
+    assert r["web"]["card"]["status"] == "BLOCKED"
+    assert r["web"]["card"]["validation"]["api_portability"] == "BLOCKED"
+    assert any("PORTABILITY-SYNTAX" in k for k in r["web"]["card"]["known_limitations"])
+
+    # Artifact shas still match bytes; no publishable success state anywhere.
+    cli_shas = _assert_artifact_shas_match(
+        cli_card, r["cli"]["dir"].parent, relative_paths=False
+    )
+    gui_shas = _assert_artifact_shas_match(
+        gui_card, r["gui"]["cwd"], relative_paths=True
+    )
+    web_shas = _assert_artifact_shas_match(
+        r["web"]["card"], r["web"]["dir"].parent, relative_paths=False
+    )
+    assert cli_shas[f"{sid}_ptrade.py"] == gui_shas[f"{sid}_ptrade.py"]
+    assert cli_shas[f"{sid}_ptrade.py"] == web_shas[f"{sid}_ptrade.py"]
+    assert web_manifest["state"] != "done"

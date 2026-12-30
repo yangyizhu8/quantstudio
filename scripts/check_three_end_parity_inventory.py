@@ -22,13 +22,16 @@ from pathlib import Path
 from typing import Any
 
 PLACEHOLDER_TOKENS = ("待补充", "TBD", "TODO", "FIXME")
-REQUIRED_W1_W5_GAP_IDS = ("W1_CONVERT_BEHAVIOR_EXEMPT", "W5_CONVERT_BEHAVIOR_EXEMPT")
+REQUIRED_CONVERT_EXEMPT_GAP_IDS = ("W1_CONVERT_BEHAVIOR_EXEMPT",)
+W5_DOMAIN_ID = "w5_ptrade_convert"
+W5_EXEMPT_GAP_ID = "W5_CONVERT_BEHAVIOR_EXEMPT"
 REQUIRED_GAP_FIELDS = ("reason", "owner", "trigger_condition", "target_milestone")
 REQUIRED_BEHAVIOR_DOMAINS = (
     "deploy_and_handoff",
     "manual_resolve",
     "delivery_verify",
     "shared_gates_and_inventory_guard",
+    "w5_ptrade_convert",
 )
 
 
@@ -826,7 +829,7 @@ def run_check(
                     exempt_repo_items += 1
 
     gaps_by_id = {g.get("gap_id"): g for g in inv.get("known_gaps", [])}
-    for gid in REQUIRED_W1_W5_GAP_IDS:
+    for gid in REQUIRED_CONVERT_EXEMPT_GAP_IDS:
         g = gaps_by_id.get(gid)
         if not g:
             hygiene_errors.append(f"known_gaps missing {gid}")
@@ -834,6 +837,10 @@ def run_check(
         for fld in REQUIRED_GAP_FIELDS:
             if not str(g.get(fld, "")).strip():
                 hygiene_errors.append(f"known_gaps[{gid}] missing non-empty {fld}")
+    if W5_EXEMPT_GAP_ID in json.dumps(inv, ensure_ascii=False):
+        hygiene_errors.append(
+            f"{W5_EXEMPT_GAP_ID} must remain removed (no W5 exemption backfill)"
+        )
 
     for d in inv.get("domains", []):
         if d.get("tier") == "A" and not d.get("security_gates"):
@@ -855,6 +862,86 @@ def run_check(
         for dom, cnt in dom_targets.items():
             if int(cnt) < 3:
                 hygiene_errors.append(f"behavior_parity_targets[{dom}]={cnt} < 3")
+
+    # W5 behavior parity denominator: domain refs must be unique, real,
+    # collectable and count-consistent with the target; no W5 exemption.
+    w5_domain = next(
+        (d for d in inv.get("domains", []) if d.get("domain_id") == W5_DOMAIN_ID),
+        None,
+    )
+    if w5_domain is None:
+        hygiene_errors.append(f"domains missing required {W5_DOMAIN_ID}")
+    else:
+        if w5_domain.get("known_gaps"):
+            hygiene_errors.append(
+                f"{W5_DOMAIN_ID} known_gaps must be empty (exemption removed)"
+            )
+        w5_refs = w5_domain.get("behavior_test_refs", [])
+        if not isinstance(w5_refs, list):
+            hygiene_errors.append(f"{W5_DOMAIN_ID} behavior_test_refs must be a list")
+            w5_refs = []
+        if len(w5_refs) != len(set(w5_refs)):
+            hygiene_errors.append(f"{W5_DOMAIN_ID} behavior_test_refs has duplicates")
+        target_w5 = (
+            int(dom_targets.get(W5_DOMAIN_ID, 0))
+            if isinstance(dom_targets, dict)
+            else 0
+        )
+        min_refs = max(3, min_per)
+        if len(w5_refs) < min_refs:
+            hygiene_errors.append(
+                f"{W5_DOMAIN_ID} behavior_test_refs count {len(w5_refs)} < {min_refs}"
+            )
+        if len(w5_refs) != target_w5:
+            hygiene_errors.append(
+                f"{W5_DOMAIN_ID} behavior_test_refs count {len(w5_refs)} "
+                f"!= target {target_w5}"
+            )
+        for ref in sorted(set(map(str, w5_refs))):
+            if "::" not in ref:
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} malformed behavior ref (expected path::func): {ref!r}"
+                )
+                continue
+            path_part, _, func_part = ref.partition("::")
+            if (
+                not path_part.endswith(".py")
+                or not func_part.isidentifier()
+                or "::" in func_part
+            ):
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} malformed behavior ref: {ref}"
+                )
+                continue
+            if not reader.exists_file(path_part):
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} behavior ref file missing: {path_part}"
+                )
+                continue
+            try:
+                ref_tree = ast.parse(reader.read_text(path_part))
+            except (OSError, SyntaxError) as exc:
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} behavior ref parse failed {path_part}: {exc}"
+                )
+                continue
+            fn = next(
+                (
+                    n
+                    for n in ref_tree.body
+                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and n.name == func_part
+                ),
+                None,
+            )
+            if fn is None or not func_part.startswith("test_"):
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} behavior ref function not collectable: {ref}"
+                )
+            elif not any(isinstance(s, ast.Assert) for s in ast.walk(fn)):
+                hygiene_errors.append(
+                    f"{W5_DOMAIN_ID} behavior ref has no assertion: {ref}"
+                )
 
     covered_in_inv = sum(
         len(set(discovered[cat]) & inv_sets[cat]) for cat in discovered

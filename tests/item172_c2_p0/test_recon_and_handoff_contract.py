@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SPEC-CONV-RECON-001/002/003/004 fixtures: 17 fields, UNKNOWN/FAIL, P0 labels."""
+"""SPEC-CONV-RECON-001 / AC-CONV-RECON-01/02/03/04 fixtures: 17 fields, UNKNOWN/FAIL, P0 labels."""
 from __future__ import annotations
 
 import copy

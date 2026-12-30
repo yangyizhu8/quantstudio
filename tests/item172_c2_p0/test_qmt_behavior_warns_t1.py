@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SPEC-CONV-EDGE-001/006: eight QMT behaviour WARNs and finalized T+1 matrix."""
+"""SPEC-CONV-EDGE-001 / AC-CONV-EDGE-01/06: eight QMT behaviour WARNs and finalized T+1 matrix."""
 from __future__ import annotations
 
 import ast

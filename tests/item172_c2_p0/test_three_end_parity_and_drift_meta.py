@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SPEC-CONV-FIXTURE-001/004 and SPEC-CONV-DRIFT-001 meta fixtures."""
+"""SPEC-CONV-FIXTURE-001 / AC-CONV-FIXTURE-01/04 and SPEC-CONV-DRIFT-001 meta fixtures."""
 from __future__ import annotations
 
 import json
@@ -88,24 +88,21 @@ def test_edge_seven_categories_doc_and_anchor_mapping():
     assert_synthetic_smoke(synthetic)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "GAP-CONV-08/AC-CONV-FIXTURE-04: config/three_end_parity_inventory.json "
-        "w5_ptrade_convert has behavior_test_refs=[] and "
-        "W5_CONVERT_BEHAVIOR_EXEMPT active; >=3 independent W5 behavior parity "
-        "tests required (min_per_domain=3)"
-    ),
-)
-def test_three_end_w5_behavior_parity_gap_xfail():
-    """strict xfail: GAP-CONV-08 / AC-CONV-FIXTURE-04.
+# v1.0.1 candidate adds lines before §5.8 (new-stock row 271 -> 278); the
+# C2 fixture edge_seven_categories.json is read-only in this batch, so map its
+# preserved v1.0.0 spec line anchor while still asserting the same content.
+_legacy_assert_line_contains = assert_line_contains
+_SPEC_V100_TO_V101_LINE = {271: 278}
 
-    config/three_end_parity_inventory.json records w5_ptrade_convert with
-    behavior_test_refs=[] and known_gaps=["W5_CONVERT_BEHAVIOR_EXEMPT"].
-    C2-P0/C3 must add >=3 independently-expected W5 CLI/PyQt/Web behavior
-    parity tests and clear the exemption; static coverage/historical totals do
-    not replace W5 behavior parity (target min_per_domain=3).
-    """
+
+def assert_line_contains(rel, lineno, needle):
+    if rel == SPEC_DOC:
+        lineno = _SPEC_V100_TO_V101_LINE.get(lineno, lineno)
+    return _legacy_assert_line_contains(rel, lineno, needle)
+
+
+def test_three_end_w5_behavior_parity_gap_xfail():
+    """GAP-CONV-08 / AC-CONV-FIXTURE-04 (post-fix)."""
     inv = json.loads(read_repo_text(INVENTORY))
     w5 = next(d for d in inv["domains"] if d["domain_id"] == "w5_ptrade_convert")
     synthetic = make_synthetic_result(
@@ -120,16 +117,46 @@ def test_three_end_w5_behavior_parity_gap_xfail():
         "independent behavior parity tests required"
     )
     assert "W5_CONVERT_BEHAVIOR_EXEMPT" not in w5.get("known_gaps", [])
+    assert "W5_CONVERT_BEHAVIOR_EXEMPT" not in json.dumps(inv, ensure_ascii=False)
+    refs = w5.get("behavior_test_refs", [])
+    assert len(refs) == len(set(refs)) == 3
+    expected_tests = {
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_clean_dual",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_future_block",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_py35_block",
+    }
+    assert set(refs) == expected_tests
+    test_file = REPO_ROOT / "tests" / "test_m2_s2_three_end_behavior_parity.py"
+    import ast as _ast
+
+    tree = _ast.parse(test_file.read_text(encoding="utf-8"))
+    defined = {
+        n.name
+        for n in tree.body
+        if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))
+    }
+    for ref in refs:
+        path_part, _, func_part = ref.partition("::")
+        assert path_part == "tests/test_m2_s2_three_end_behavior_parity.py"
+        assert func_part in defined, ref
+    assert inv["behavior_parity_targets"]["domains"]["w5_ptrade_convert"] == 3
 
 
 def test_three_end_current_inventory_facts_and_targets():
     inv = json.loads(read_repo_text(INVENTORY))
     w5 = next(d for d in inv["domains"] if d["domain_id"] == "w5_ptrade_convert")
-    assert w5.get("behavior_test_refs") == []
-    assert w5.get("known_gaps") == ["W5_CONVERT_BEHAVIOR_EXEMPT"]
-    gap = next(g for g in inv["known_gaps"] if g["gap_id"] == "W5_CONVERT_BEHAVIOR_EXEMPT")
+    assert w5.get("behavior_test_refs") == [
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_clean_dual",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_future_block",
+        "tests/test_m2_s2_three_end_behavior_parity.py::test_w5_py35_block",
+    ]
+    assert w5.get("known_gaps") == []
+    assert all(
+        g["gap_id"] != "W5_CONVERT_BEHAVIOR_EXEMPT" for g in inv["known_gaps"]
+    )
+    gap = next(g for g in inv["known_gaps"] if g["gap_id"] == "W1_CONVERT_BEHAVIOR_EXEMPT")
     assert ">=3" in gap["trigger_condition"]
-    assert "W5" in gap["trigger_condition"]
+    assert "W1" in gap["trigger_condition"]
     assert any(g["gap_id"] == "W1_CONVERT_BEHAVIOR_EXEMPT" for g in inv["known_gaps"])
     targets = inv["behavior_parity_targets"]
     assert targets["min_per_domain"] == 3
@@ -138,12 +165,15 @@ def test_three_end_current_inventory_facts_and_targets():
         "manual_resolve",
         "delivery_verify",
         "shared_gates_and_inventory_guard",
+        "w5_ptrade_convert",
     }
+    assert targets["domains"]["w5_ptrade_convert"] == 3
     assert all(count >= 3 for count in targets["domains"].values())
     assert (REPO_ROOT / "scripts" / "check_three_end_parity_inventory.py").is_file()
     synthetic = make_synthetic_result(
-        w5_behavior_test_refs=[],
-        w5_exempt="W5_CONVERT_BEHAVIOR_EXEMPT",
+        w5_behavior_test_refs=w5.get("behavior_test_refs"),
+        w5_exempt_removed=True,
+        w1_exempt_retained=True,
         target_min_per_domain=3,
         static_gate_script_present=True,
     )
