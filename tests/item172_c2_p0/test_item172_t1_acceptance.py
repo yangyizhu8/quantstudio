@@ -48,6 +48,15 @@ WRITESET_9 = [
     "quantstudio/strategy_compiler/validators/w5_acceptance.py",
     "scripts/w5_platform_reconcile.py",
 ]
+# C3-FOLLOWUP（Item 172 e6294）：本批合法写集（4 M + 2 ??）；test_t1_c4b_25 允许干净树或仅此集合
+C3_FOLLOWUP_WRITESET = [
+    "quantstudio/strategy_compiler/source_import.py",
+    "quantstudio/strategy_compiler/py35_syntax.py",
+    "tests/item172_c2_p0/test_item172_c3_followup_py35_downgrade.py",
+    "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
+]
 
 
 def _load_mod(name: str, path: Path):
@@ -778,6 +787,12 @@ def test_t1_c4b_09_real_conversion_ptrade_synthetic(tmp_path):
 
 
 def test_t1_c4b_10_real_conversion_ptrade_fstring_blocks(tmp_path):
+    """C3-FOLLOWUP（e6294）适配：f-string 已被确定性降级为 3.5 合法表达式。
+
+    历史测试名保留以便追溯：C4b 基线曾期望 f-string 触发 PORTABILITY-SYNTAX/BLOCK；
+    C3-FOLLOWUP 后转换 PASS、3.5/3.11 双轨语法 PASS、无 PORTABILITY-SYNTAX 阻断，
+    仅因无冻结切片 cell status=UNKNOWN（shadow NOT_PROVIDED，归因 DATA_CALIBRATION）。
+    """
     code = (
         "def initialize(context):\n"
         "    g.n = 0\n\n"
@@ -787,16 +802,29 @@ def test_t1_c4b_10_real_conversion_ptrade_fstring_blocks(tmp_path):
     )
     ctx, out = build_temp_ctx(tmp_path, "synth_ptrade_fstr", code, "ptrade", "out_f")
     cell = ACC.run_cell(ctx)
-    assert cell["status"] == "BLOCK"
+    assert cell["conversion_status"] == "PASS"
+    assert cell["status"] == "UNKNOWN"  # no slice -> shadow NOT_PROVIDED (T1-A)
     syntax = next(c for c in cell["checks"] if c["check_id"] == "T1-PT-SYNTAX-DUAL")
-    assert syntax["status"] == "BLOCK"
-    assert "PORTABILITY-SYNTAX" in syntax["rule_ids"]
-    assert any(re.search(r"line \d+", loc) for loc in syntax["locations"])
-    rule = next(r for r in cell["blocking_rules"] if r["rule_id"] == "PORTABILITY-SYNTAX")
-    assert rule["attribution"]["primary"] == "CONVERSION_FRAMEWORK"
-    assert "STRATEGY_SOURCE" in rule["attribution"]["secondary"]
-    assert rule["c3_followup_candidate"] is True
-    assert cell["shadow"]["status"] == "SKIPPED_CONVERSION_BLOCK"
+    assert syntax["status"] == "PASS"
+    assert syntax["rule_ids"] == []
+    assert syntax["locations"] == []
+    assert "PORTABILITY-SYNTAX" not in syntax["rule_ids"]
+    # 不再存在 PORTABILITY-SYNTAX/BLOCK 阻断规则；仅保留零库待切片的 UNKNOWN 归因语义
+    assert not [r for r in cell["blocking_rules"] if r["rule_id"] == "PORTABILITY-SYNTAX"]
+    assert not [r for r in cell["blocking_rules"] if r["severity"] == "BLOCK"]
+    shadow_rule = next(r for r in cell["blocking_rules"]
+                       if r["rule_id"] == "SHADOW_SLICE_NOT_PROVIDED")
+    assert shadow_rule["attribution"]["primary"] == "DATA_CALIBRATION"
+    assert shadow_rule["c3_followup_candidate"] is False
+    assert cell["attribution"]["primary"] == "DATA_CALIBRATION"
+    assert cell["shadow"]["status"] == "NOT_PROVIDED"
+    assert cell["shadow"]["reason"] == "SHADOW_SLICE_NOT_PROVIDED"
+    # 回归价值：转换产物 3.5 语法可解析且无未降级 f-string
+    artifact = (out / cell["artifact_path"]).read_text(encoding="utf-8")
+    ast.parse(artifact, feature_version=(3, 5))
+    tree = ast.parse(artifact)
+    assert not any(isinstance(n, ast.JoinedStr) for n in ast.walk(tree))
+    assert not any(isinstance(n, ast.FormattedValue) for n in ast.walk(tree))
 
 
 def test_t1_c4b_11_real_conversion_qmt_synthetic(tmp_path):
@@ -1437,12 +1465,14 @@ def test_t1_c4b_24_e3_renames_anchors_and_docs_closure():
         "def test_broken_read_failure_directory_path",
         "def test_broken_read_failure_payload_not_bytes",
     )
-    # 2) parity test file: function rename + mapping/comment only; body identical
+    # 2) parity test file: HEAD 65e2e21e 已含 C4b 新函数名；以 HEAD 当前名称做等价比较
     rel_par = "tests/item172_c2_p0/test_three_end_parity_and_drift_meta.py"
     cur_par = (REPO / rel_par).read_text(encoding="utf-8").replace("\r\n", "\n")
     base_par = _git_show_head(rel_par)
     assert "def test_three_end_w5_behavior_parity_gap_xfail" not in cur_par
+    assert "def test_three_end_w5_behavior_parity_gap_xfail" not in base_par
     assert cur_par.count("def test_three_end_w5_behavior_parity_gap_closed") == 1
+    assert base_par.count("def test_three_end_w5_behavior_parity_gap_closed") == 1
 
     def fn_dump(src: str, name: str) -> str:
         tree = ast.parse(src)
@@ -1451,7 +1481,7 @@ def test_t1_c4b_24_e3_renames_anchors_and_docs_closure():
         return ast.dump(fn, include_attributes=False)
 
     assert fn_dump(cur_par, "test_three_end_w5_behavior_parity_gap_closed") == fn_dump(
-        base_par, "test_three_end_w5_behavior_parity_gap_xfail"
+        base_par, "test_three_end_w5_behavior_parity_gap_closed"
     )
     # 3) spec.md anchors and final line number 281 (computed from final spec)
     spec_raw = SPEC_DOC.read_bytes()
@@ -1549,12 +1579,49 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
             continue
         path = line[3:].strip()
         changed.append(path)
-    assert changed, "expected the 9 C4b writeset files to be present as uncommitted work"
-    assert set(changed) <= set(WRITESET_9), sorted(set(changed) - set(WRITESET_9))
+    # C3-FOLLOWUP (e6294)：允许干净树（changed 为空）或仅本批合法写集内的未提交改动
+    extra = sorted(set(changed) - set(C3_FOLLOWUP_WRITESET))
+    assert not extra, extra
+    assert set(changed) <= set(C3_FOLLOWUP_WRITESET)
+    # 红线（不因“干净树 allowed”而削弱）：本批不得改动禁碰路径的已跟踪/未跟踪文件
+    forbidden_prefixes = (
+        "quantstudio/backtest/strategies/",
+        "ptrade/",
+    )
+    forbidden_exact = {
+        "config/item172_test_suite.json",
+        "scripts/item172_conversion_acceptance.py",
+        "scripts/item172_acceptance_report.py",
+        "scripts/w5_platform_reconcile.py",
+        "quantstudio/strategy_compiler/source_import_qmt.py",
+        "quantstudio/strategy_compiler/render_qmt.py",
+        "quantstudio/strategy_compiler/render.py",
+        "quantstudio/strategy_compiler/validators/validate_ptrade_portability.py",
+        "quantstudio/backtest/backtest_engine.py",
+        "quantstudio/backtest/ptrade_api.py",
+        "quantstudio/backtest/ptrade_metrics.py",
+        "tests/test_qmt_instrument_snapshot.py",
+        "tests/item172_c2_p0/test_three_end_parity_and_drift_meta.py",
+    }
+    diff_proc = subprocess.run(
+        ["git", "-c", "core.autocrlf=false", "-c", "core.quotepath=false", "-C", str(REPO),
+         "diff", "--name-only", "HEAD"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+    )
+    assert diff_proc.returncode == 0
+    changed_vs_head = [p for p in diff_proc.stdout.splitlines() if p.strip()]
+    for path in changed + changed_vs_head:
+        assert path not in forbidden_exact, path
+        assert not path.startswith(forbidden_prefixes), path
+        assert not (path.startswith("scripts/item172_") and path.endswith(".py")), path
+        assert not path.endswith(".rs"), path
+        assert "source_import_qmt" not in path and "render_qmt" not in path, path
+        assert "backtest_engine" not in path and "ptrade_api" not in path and "ptrade_metrics" not in path, path
     for path in changed:
         assert "__pycache__" not in path and not path.endswith(".pyc") and ".pytest_cache" not in path
     # no pycache under the new/edited code areas
     for area in (REPO / "scripts", REPO / "tests" / "item172_c2_p0",
+                 REPO / "quantstudio" / "strategy_compiler",
                  REPO / "quantstudio" / "strategy_compiler" / "validators"):
         for p in area.rglob("*"):
             assert p.name != "__pycache__" and p.suffix != ".pyc", p
@@ -1574,6 +1641,11 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
         s["source_path"]: sha256_bytes((REPO / s["source_path"]).read_bytes())
         for s in base_suite()["strategies"]
     }
+    impl_before = {
+        rel: sha256_bytes((REPO / rel).read_bytes())
+        for rel in ("quantstudio/strategy_compiler/source_import.py",
+                    "quantstudio/strategy_compiler/py35_syntax.py")
+    }
     code, acc, out = run_fake_acceptance(tmp_path)
     assert code == 0
     for rel in ("00_summary/acceptance.json", "01_T1_主人可视化验收包.html",
@@ -1585,8 +1657,13 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     assert sha256_bytes(SUITE_PATH.read_bytes()) == suite_before
     for rel, sha in src_before.items():
         assert sha256_bytes((REPO / rel).read_bytes()) == sha
-    # R1-R15 scan on new files + generated evidence text
-    scan_paths = [ACC_PATH, REPORT_PATH, Path(__file__)]
+    for rel, sha in impl_before.items():
+        assert sha256_bytes((REPO / rel).read_bytes()) == sha, rel
+    # R1-R15 scan on new files + generated evidence text（含本批新增/改动文件，强化红线）
+    scan_paths = [ACC_PATH, REPORT_PATH, Path(__file__),
+                  REPO / "quantstudio/strategy_compiler/py35_syntax.py",
+                  REPO / "quantstudio/strategy_compiler/source_import.py",
+                  SPEC_DOC, LIST_DOC]
     scan_paths.extend(p for p in out.rglob("*") if p.is_file() and p.suffix in (".json", ".html", ".csv", ".md", ".txt"))
     counts = scan_rules(scan_paths)
     assert sum(counts.values()) == 0, counts

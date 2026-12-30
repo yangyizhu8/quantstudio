@@ -4171,7 +4171,7 @@ class SourceConverter:
 
         # 6) 头部
         converted = self._build_header(source_path) + converted
-
+        converted = self._py35_downgrade(converted)  # 6.5) Python 3.5 语法降级（Item172 C3-FOLLOWUP）
         # 7) 转换后语法自检
         try:
             ast.parse(converted)
@@ -5771,6 +5771,32 @@ def get_index_day_bar(security, count=1, fields=None):
             + f"# PTRADE_RUNTIME_UNVERIFIED: 真实券商平台行为未验证，部署前须人工冒烟。\n"
             + fq_note + mytt_note + "\n\n"
         )
+
+    # ------------------------------------------------------------------
+    # Python 3.5 语法降级（Item172 e6294 C3-FOLLOWUP）
+    # ------------------------------------------------------------------
+    def _py35_downgrade(self, code: str) -> str:
+        """转换产物 Python 3.5 语法降级（改写/注入/头部之后、最终 ast.parse 自检前）。
+
+        数字下划线 / f-string 由 py35_syntax 以 tokenize + AST 确定性降级为 3.5
+        合法等价表达式；无目标语法时逐字节返回原串；词法或 AST 异常 fail-closed
+        记 error（编排层据此 BLOCK，不静默产出错误代码）。方法定义置于文件尾部，
+        避免改动既有行号锚点（如 source_import.py:5611/5637）。
+        """
+        from .py35_syntax import Py35SyntaxDowngradeError, downgrade_py35_syntax
+        try:
+            new_code, stats = downgrade_py35_syntax(code)
+        except Py35SyntaxDowngradeError as e:
+            self.errors.append(f"Python 3.5 语法降级失败（fail-closed）: {e}")
+            return code
+        if stats.changed:
+            self.coverage["py35_syntax_downgrade"] = {
+                "rules": list(stats.rules),
+                "numeric_underscores": stats.numeric_literals,
+                "fstrings": stats.fstrings,
+                "adjacent_string_groups": stats.adjacent_string_groups,
+            }
+        return new_code
 
 
 # ============================================================================
