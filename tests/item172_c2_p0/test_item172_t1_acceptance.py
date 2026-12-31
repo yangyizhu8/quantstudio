@@ -78,9 +78,18 @@ E6917_FIDELITY_MERGED_WRITESET = [
     "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
     "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
 ]
+# T1-B 股数尾差隔离修复（Item 172 e7158）：合法写集（生产 1 M + 新增测试 1 ?? + 适配 1 M + 文档 2 M）
+E7158_TAIL_FIX_WRITESET = [
+    "quantstudio/strategy_compiler/source_import.py",
+    "tests/item172_c2_p0/test_t1b_tail_fix.py",
+    "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
+]
 ALLOWED_EXCLUSIVE_BATCHES = (
     tuple(T1B_HARDENING_WRITESET),
     tuple(E6917_FIDELITY_MERGED_WRITESET),
+    tuple(E7158_TAIL_FIX_WRITESET),
 )
 
 

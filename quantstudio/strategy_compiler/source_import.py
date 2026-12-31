@@ -1096,7 +1096,7 @@ def _qs_register_split_order(security, order_id):
 
 
 def _qs_px_exec(security):
-    """D4-S7 #8（2026-08-27 ZCode 裁定）：订单换算价 = 当日撮合价优先（与本地 D4-S6 ②层镜像）。
+    """D4-S7 #8（2026-08-27 ZCode 裁定；Item172 e7158 v1.0.4 修正）：订单换算价 = 原始不复权撮合价优先（与本地 D4-S6 ②层镜像）。
 
     当日取法双端差异（2026-08-27 实证）：
     - 本地引擎 get_history(count=1, include=False) = T-1 前收；include=True = 当日收盘（6.57 实证）；
@@ -1107,7 +1107,7 @@ def _qs_px_exec(security):
     for _inc in (True, False):
         try:
             _df = get_history(count=1, frequency="1d", field=["close"],
-                              security_list=security, fq="pre", include=_inc)
+                              security_list=security, fq=None, include=_inc)
             if _df is not None and hasattr(_df, "iloc") and len(_df) > 0:
                 _c = float(_df.iloc[-1].get("close", 0) or 0)
                 if _c > 0:
@@ -1464,10 +1464,10 @@ def order_target_value(security, value, *args, **kwargs):
     # 平台无 current_price（NameError 实证，见本模板 current_price 注释）→ 订单换算点
     # 用 _qs_px_exec（当日 close 优先——平台 get_history(count=1) 已返 T 日 close，P-D9 实证；
     #  ① 前收回退；≤0 fail-open 原生），与本地 D4-S6 ② 层（_api.current_price 原语义）镜像。
+    _px = _qs_last_close_lookup(security)  # ① 层：仅用于现值/delta（P-D12 目标市值语义；先读防 include=True 覆盖 T-1）
     _px_exec = _qs_px_exec(security)     # 当日撮合价（D4-S7 #8：不再①优先）
     if _px_exec <= 0:
         return _QSOrderRefState.target_orig(security, value, *args, **kwargs)
-    _px = _qs_last_close_lookup(security)  # ① 层：仅用于现值/delta（P-D12 目标市值语义）
     if _px <= 0:
         return _QSOrderRefState.target_orig(security, value, *args, **kwargs)
     _amt = _qs_pos_amount(security)
@@ -1539,7 +1539,6 @@ def order_target_value(security, value, *args, **kwargs):
     # PD-0018 F3(b)：受理核验收尾（三态分列，部分失败可见）
     _qs_report_acceptance('order_target_value', security, _ids)
     return _ids[-1] if _ids else None
-
 
 
 
@@ -1809,18 +1808,18 @@ def _qs_record_trade_day(df):
 
 
 def _qs_history_record_core(args, kwargs):
-    """调用前一版 get_history（_QSHistoryChainState.prev），提取最近一根已完成日线
-    close 写入缓存（PIT 纪律）。"""
+    """调用前一版 get_history（_QSHistoryChainState.prev），提取最近日线 close 写入缓存（PIT 纪律；显式 include=True 跳过）。"""
     result = _QSHistoryChainState.prev(*args, **kwargs)
     try:
+        if kwargs.get('include') or (len(args) >= 6 and isinstance(args[0], int) and bool(args[5])):
+            return result
         unit = kwargs.get('frequency') or kwargs.get('unit') or '1d'
         if str(unit) != '1d':
             return result
         fqv = kwargs.get('fq')
         if fqv is None or str(fqv) not in ('pre',):
             return result
-        day = _qs_record_trade_day(result if not isinstance(result, dict)
-                                   else next(iter(result.values()), None))
+        day = _qs_record_trade_day(result if not isinstance(result, dict) else next(iter(result.values()), None))
         if not day:
             return result
         if _QSLastCloseState.stamp != day:
