@@ -196,6 +196,10 @@ def _is_hex64(v: Any) -> bool:
     return isinstance(v, str) and bool(re.fullmatch(r"[0-9a-f]{64}", v))
 
 
+def _is_hex_commit(v: Any) -> bool:
+    return isinstance(v, str) and bool(re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", v))
+
+
 def _is_iso_date(v: Any) -> bool:
     if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
         return False
@@ -354,7 +358,7 @@ def _git_head_commit(repo_root: Path) -> str:
         )
         if proc.returncode == 0:
             value = proc.stdout.strip()
-            if _is_hex64(value):
+            if _is_hex_commit(value):
                 return value
     except Exception:  # noqa: BLE001
         pass
@@ -2304,6 +2308,59 @@ def _shadow_export_warnings(orig_dir: Any, conv_dir: Any) -> list[str]:
     return warnings
 
 
+def _shadow_export_path_guard(raw_path: str, base_cwd: Path, side_root: Path,
+                              out_root: Path) -> tuple[Path | None, str | None]:
+    try:
+        raw = Path(raw_path)
+        resolved = (raw if raw.is_absolute() else base_cwd / raw).resolve()
+        sr, orr = side_root.resolve(), out_root.resolve()
+        if sr not in resolved.parents or orr not in resolved.parents:
+            return None, "SHADOW_EXPORT_PATH_OUTSIDE_ALLOWED_ROOTS"
+        probe = resolved
+        while True:
+            if _is_symlink_or_reparse(probe):
+                return None, "SHADOW_EXPORT_PATH_SYMLINK_OR_REPARSE"
+            if probe == orr or probe.parent == probe:
+                break
+            probe = probe.parent
+        return (resolved, None) if resolved.is_dir() else (None, "SHADOW_EXPORT_PATH_NOT_DIRECTORY")
+    except OSError:
+        return None, "SHADOW_EXPORT_PATH_RESOLVE_FAILED"
+
+
+def _persist_shadow_exports(src_dir: Path, exports_dir: Path, side: str,
+                            out_root: Path) -> tuple[list[dict[str, Any]] | None, str | None]:
+    src_res, out_res = src_dir.resolve(), out_root.resolve()
+    pending: list[tuple[Path, Path]] = []
+    try:
+        for dirpath, dirnames, filenames in os.walk(src_dir, followlinks=False):
+            here = Path(dirpath)
+            if any(_is_symlink_or_reparse(here / d) for d in dirnames):
+                return None, "SHADOW_EXPORT_SYMLINK_OR_REPARSE"
+            for name in sorted(filenames):
+                p = here / name
+                rp = p.resolve()
+                if _is_symlink_or_reparse(p):
+                    return None, "SHADOW_EXPORT_SYMLINK_OR_REPARSE"
+                if src_res not in rp.parents or out_res not in rp.parents:
+                    return None, "SHADOW_EXPORT_PATH_OUTSIDE_ALLOWED_ROOTS"
+                if not rp.is_file():
+                    return None, "SHADOW_EXPORT_NOT_REGULAR_FILE"
+                pending.append((p, p.relative_to(src_dir)))
+        exports_dir.mkdir(parents=True, exist_ok=True)
+        files_info: list[dict[str, Any]] = []
+        for p, rel in sorted(pending, key=lambda x: x[1].as_posix()):
+            raw = p.read_bytes()
+            dst = exports_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(raw)
+            files_info.append({"path": f"shadow/{side}/exports/{rel.as_posix()}",
+                               "bytes": len(raw), "sha256": _sha256_bytes(raw)})
+    except OSError:
+        return None, "SHADOW_EXPORT_COPY_FAILED"
+    return files_info, None
+
+
 def _run_shadow_cell(
     ctx: Mapping[str, Any],
     cell_dir: Path,
@@ -2343,8 +2400,8 @@ def _run_shadow_cell(
             side = next(side_order)
         except StopIteration:
             side = f"extra_{len(side_records)}"
-        side_root = work_root / side / "root"
-        side_cwd = work_root / side / "cwd"
+        side_root = work_root / side
+        side_cwd = side_root / "cwd"
         side_root.mkdir(parents=True, exist_ok=True)
         side_cwd.mkdir(parents=True, exist_ok=True)
         _shadow_safety_check(
@@ -2360,7 +2417,7 @@ def _run_shadow_cell(
         proc_result = _execute_shadow_worker(
             input_doc, env, side_cwd, input_file, int(ctx.get("shadow_timeout_seconds", 1800))
         )
-        rc = int(proc_result.get("returncode", 127))
+        raw_rc = int(proc_result.get("returncode", 127))
         stdout = proc_result.get("stdout", b"") or b""
         stderr = proc_result.get("stderr", b"") or b""
         side_dir = shadow_dir / side
@@ -2369,22 +2426,29 @@ def _run_shadow_cell(
         (side_dir / "stderr.txt").write_bytes(stderr)
         text = stdout.decode("utf-8", errors="replace")
         m = re.search(r"结果导出:\s*(.+)", text)
-        out_dir = Path(m.group(1).strip()) if m else None
-        if out_dir is not None:
-            try:
-                out_res = out_dir.resolve()
-                side_root_res = side_root.resolve()
-                t1_res = out_root.resolve()
-                if not (out_res == side_root_res or side_root_res in out_res.parents) or not (
-                    out_res == t1_res or t1_res in out_res.parents
-                ):
-                    out_dir = None
-                    rc = rc or 2
-            except OSError:
-                out_dir = None
+        raw_out = m.group(1).strip() if m else None
+        exports_dir = shadow_dir / side / "exports"
+        export_files: list[dict[str, Any]] = []
+        guard_error: str | None = None
+        out_dir: Path | None = None
+        if raw_out is None:
+            if raw_rc == 0:
+                guard_error = "SHADOW_EXPORT_PATH_MISSING"
+        else:
+            kept_dir, guard_error = _shadow_export_path_guard(raw_out, side_cwd, side_root, out_root)
+            if kept_dir is not None:
+                persisted, copy_error = _persist_shadow_exports(kept_dir, exports_dir, side, out_root)
+                if copy_error is not None or persisted is None:
+                    guard_error = copy_error or "SHADOW_EXPORT_COPY_FAILED"
+                else:
+                    export_files = persisted
+                    out_dir = exports_dir
         side_records[side] = {
-            "returncode": rc,
+            "returncode": raw_rc,
+            "raw_returncode": raw_rc,
+            "path_guard_error": guard_error,
             "out_dir": out_dir,
+            "exports": export_files,
             "stdout_rel": f"{ctx['strategy_id']}/{ctx['target']}/shadow/{side}/stdout.txt",
             "stderr_rel": f"{ctx['strategy_id']}/{ctx['target']}/shadow/{side}/stderr.txt",
             "input_doc": input_doc,
@@ -2392,7 +2456,7 @@ def _run_shadow_cell(
             "cwd": str(side_cwd),
         }
         tail = text[-300:]
-        return rc, tail, (out_dir if rc == 0 and out_dir is not None else None)
+        return raw_rc, tail, (out_dir if raw_rc == 0 and out_dir is not None else None)
 
     orig_run_engine = cr._run_engine
     cr._run_engine = _safe_run_engine
@@ -2413,33 +2477,15 @@ def _run_shadow_cell(
         cr._run_engine = orig_run_engine
     if not isinstance(compare, dict):
         compare = {"status": "ENGINE_ERROR", "summary": "compare_roundtrip returned non-dict"}
-    # Copy exports
-    export_info: dict[str, list[dict[str, Any]]] = {}
-    export_dirs: dict[str, Path | None] = {}
-    for side in ("original", "converted"):
-        rec = side_records.get(side) or {}
-        out_dir = rec.get("out_dir")
-        exports_dir = shadow_dir / side / "exports"
-        exports_dir.mkdir(parents=True, exist_ok=True)
-        files_info: list[dict[str, Any]] = []
-        if isinstance(out_dir, Path) and out_dir.is_dir():
-            for p in sorted(out_dir.rglob("*")):
-                if not p.is_file():
-                    continue
-                rel = p.relative_to(out_dir)
-                dst = exports_dir / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                raw = p.read_bytes()
-                dst.write_bytes(raw)
-                files_info.append({
-                    "path": f"shadow/{side}/exports/{rel.as_posix()}",
-                    "bytes": len(raw),
-                    "sha256": _sha256_bytes(raw),
-                })
-            export_dirs[side] = out_dir
-        else:
-            export_dirs[side] = None
-        export_info[side] = files_info
+    # Persistent exports are copied during each side run and consumed by compare/derive/manifest.
+    export_info: dict[str, list[dict[str, Any]]] = {
+        side: list((side_records.get(side) or {}).get("exports") or [])
+        for side in ("original", "converted")
+    }
+    export_dirs: dict[str, Path | None] = {
+        side: (side_records.get(side) or {}).get("out_dir")
+        for side in ("original", "converted")
+    }
     # W-02 false-PASS advisory warnings (never changes status PASS/FAIL semantics).
     shadow_warnings = _shadow_export_warnings(
         export_dirs.get("original"), export_dirs.get("converted")
@@ -2532,6 +2578,8 @@ def _run_shadow_cell(
         "sides": {
             side: {
                 "returncode": rec.get("returncode"),
+                "raw_returncode": rec.get("raw_returncode"),
+                "path_guard_error": rec.get("path_guard_error"),
                 "stdout_path": rec.get("stdout_rel"),
                 "stderr_path": rec.get("stderr_rel"),
             }
@@ -2842,7 +2890,13 @@ def _shadow_engine_main(input_path: Path) -> int:
     bare_expected = str(doc["benchmark"]).strip().upper().split(".")[0]
     if bare_api != bare_expected:
         sys.stderr.write(f"ERROR: shadow engine benchmark mismatch: api={bare_api} expected={bare_expected}\n"); return 3
-    print(f"结果导出: {output_dir}", flush=True)
+    resolved_out, guard_err = _shadow_export_path_guard(
+        str(output_dir), Path.cwd(), Path(doc["out_root"]), Path(doc["t1_root"])
+    )
+    if resolved_out is None or guard_err is not None:
+        sys.stderr.write(f"ERROR: shadow export path rejected: {guard_err}\n")
+        return 3
+    print(f"结果导出: {resolved_out}", flush=True)
     return 0
 
 

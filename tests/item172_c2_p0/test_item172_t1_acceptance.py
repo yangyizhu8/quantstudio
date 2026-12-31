@@ -1234,7 +1234,8 @@ def test_t1_c4b_14_shadow_engine_worker_uses_suite_params(tmp_path, monkeypatch,
     def fake_run_backtest(strategy_path, start, end, **kwargs):
         captured.update({"strategy_path": strategy_path, "start": start, "end": end,
                          "kwargs": kwargs, "root_at_call": rps.ROOT})
-        output_dir = Path(kwargs["db_path"]).parent  # dummy existing dir path for printing
+        output_dir = out_root / "output" / "backtest_results"
+        output_dir.mkdir(parents=True, exist_ok=True)
         engine = types.SimpleNamespace(cost=kwargs["cost"])
         return types.SimpleNamespace(), output_dir, engine
 
