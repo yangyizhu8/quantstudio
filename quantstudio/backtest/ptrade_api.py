@@ -968,8 +968,8 @@ class PtradeAPI:
         返回：DataFrame，索引为 Ptrade 格式代码。无数据时返回空 DataFrame（Ptrade 语义）。
         """
         # ---- 当日查询缓存（同一天内相同参数只查一次，大幅加速 score_stocks 等逐只查询场景）----
-        # D4 修复（2026-08-28）：缓存键须含 start_year/end_year/report_types——
-        # 否则不同过滤参数（如同比两期 vs 单期）互相污染命中早前空结果（F-Score 取数 bug）。
+        # D4 修复（2026-08-28）：缓存键须含 start_year/end_year/report_types——否则不同过滤参数（如同比两期 vs 单期）互相污染命中早前空结果（F-Score 取数 bug）。
+        table, fields = _qs_platform_fund_alias(table, fields)  # e6917 平台别名本地兼容（缓存键/取数/筛选前规范化去重）
         cache_key = ("fund", tuple(sorted([str(s) for s in (security if isinstance(security, list) else [security])])),
                      str(table), str(fields), str(date), str(start_year), str(end_year), str(report_types))
         if hasattr(self, '_query_cache') and cache_key in self._query_cache:
@@ -3416,3 +3416,35 @@ load_research_signals = _api.load_research_signals
 # ===== ORM 查询（query/valuation，模块级函数/对象）=====
 # query 和 valuation 是模块级定义的，非 PtradeAPI 实例方法，已在上方定义
 # 此处显式声明确保 ptrade_import 可导入（Python 模块顶层名称自动可见，无需赋值）
+
+
+# e6917：平台字段别名本地兼容（仅本地 get_fundamentals 入参规范，不改平台 wrapper 翻译表）
+_QS_FUND_FIELD_ALIAS = {
+    "eps": {"basic_eps": "eps"},
+    "growth_ability": {"operating_revenue_grow_rate": "or_yoy"},
+}
+
+
+def _qs_platform_fund_alias(table, fields):
+    """平台字段别名→本地列名规范化（构建 cache_key/调用 provider/字段筛选前）。
+
+    仅对包含别名的请求做映射并按首次出现顺序去重；本地原生列名调用原样返回，
+    不改变本地语义列与缓存键字符串。"""
+    _tbl = str(table).strip()
+    _alias = _QS_FUND_FIELD_ALIAS.get(_tbl)
+    if not _alias or fields is None:
+        return _tbl, fields
+    if isinstance(fields, str):
+        return _tbl, _alias.get(fields, fields)
+    if isinstance(fields, (list, tuple)):
+        if not any(isinstance(_f, str) and _f in _alias for _f in fields):
+            return _tbl, fields
+        _seen = set()
+        _out = []
+        for _f in fields:
+            _nf = _alias.get(_f, _f) if isinstance(_f, str) else _f
+            if _nf not in _seen:
+                _seen.add(_nf)
+                _out.append(_nf)
+        return _tbl, _out
+    return _tbl, fields

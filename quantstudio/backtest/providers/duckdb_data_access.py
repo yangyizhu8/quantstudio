@@ -200,6 +200,9 @@ class DuckDBDataAccess:
         # 与 ptrade_api _query_cache 每日清空的 PIT 纪律同构
         self._bars_window_cache: Dict[tuple, Optional[pd.DataFrame]] = {}
         self._bars_window_ms: Optional[int] = None
+        # T1-B e6917：单码窗口缓存已请求的最大 count（短历史码按库内真实行数返回，
+        # 避免每次更高 count 重复补取；绝不补零/不降阈值）
+        self._bars_window_need: Dict[tuple, int] = {}
         # 全池共享（2026-09-26）：A 通道写入的当日池 + 预取状态
         # 池 = 「同一份窗口缓存」的**批量填充范围**（非第二缓存，T2 单一真相源）
         self._bars_pool: list = []
@@ -858,7 +861,8 @@ class DuckDBDataAccess:
                 table, loaded, len(missing),
                 (len(missing) + chunk_size - 1) // chunk_size, elapsed)
 
-    # T1（2026-09-26）：窗口缓存哨兵与最小窗口（覆盖本场景最大 count=27 并留余量）
+    # T1（2026-09-26）：窗口缓存哨兵与最小窗口（覆盖本场景最大 count=27 并留余量；
+    # e6917：短于 need 时按 max(need, _BARS_WINDOW_MIN) 按需扩容，不截断/不补零）
     _BARS_MISS = object()          # 「未入缓存」哨兵（区别于 None=已入缓存但无数据）
     _BARS_WINDOW_MIN = 60
     # 全池共享（2026-09-26）：池预取最小窗口 / 扩窗上限 / 超限后的固定窗口
@@ -895,6 +899,10 @@ class DuckDBDataAccess:
         - 缓存键 = **(code, before_ms, use_qfq)**：按**时间窗**缓存足量窗口（≥ 本场景最大 count），
           count 经 `tail(count)` **内存切片**返回 —— 同一 (code, before_ms) 下不同 count
           共享同一份底层数据（选项①「复用批量结果」在单码路径的落地形态）；
+        - **e6917 按需扩容不截断**：缓存短于 need（池空/池锁定/扩窗后仍不足）时以
+          `max(need, _BARS_WINDOW_MIN)` 经 `_query_bars_by_count_batch_impl` 补取并更新
+          `(code, bms, qfq)` 缓存，记录已请求最大 need 避免短历史码反复重查；真实上市
+          不足返回库内实际行数（不补零、不降低 MIN_HISTORY_BARS/窗口阈值）；
         - **切片后 reset_index(drop=True)**：对齐逐次 SQL 的 0-based index 契约
           （预证首次 FAIL 的唯一实差即 index，非值差异 —— 该纪律性停止避免了 index 契约漂移）；
         - **R3 按日回收**：`before_ms` 变化（新交易日）即整体清空 —— 与 ptrade_api
@@ -911,6 +919,7 @@ class DuckDBDataAccess:
         qfq = bool(use_qfq)
         if bms != self._bars_window_ms:          # R3：日/窗口切换 → 整体回收（PIT 隔离）
             self._bars_window_cache = {}
+            self._bars_window_need = {}
             self._bars_window_ms = bms
             self._bars_pool_seeded = None        # 池状态同步回收（绝不跨日复用）
             self._bars_pool_w = 0
@@ -922,7 +931,9 @@ class DuckDBDataAccess:
         if self._bars_pool_set and self._bars_pool_seeded != (bms, qfq):
             W = max(need, self._POOL_W_MIN)
             for _c, _df in self._query_bars_window_sql(list(self._bars_pool), W, bms, qfq).items():
-                self._bars_window_cache[(_c, bms, qfq)] = _df
+                _pk = (_c, bms, qfq)
+                self._bars_window_cache[_pk] = _df
+                self._bars_window_need[_pk] = max(self._bars_window_need.get(_pk, 0), W)
             self._bars_pool_seeded = (bms, qfq)
             self._bars_pool_w = W
         wide = self._bars_window_cache.get(key, self._BARS_MISS)
@@ -934,7 +945,9 @@ class DuckDBDataAccess:
                 self._bars_pool_expand_locked = True
             W = self._POOL_FIXED_W if self._bars_pool_expand_locked else max(need, self._bars_pool_w + 30)
             for _c, _df in self._query_bars_window_sql(list(self._bars_pool), W, bms, qfq).items():
-                self._bars_window_cache[(_c, bms, qfq)] = _df
+                _pk = (_c, bms, qfq)
+                self._bars_window_cache[_pk] = _df
+                self._bars_window_need[_pk] = max(self._bars_window_need.get(_pk, 0), W)
             self._bars_pool_w = W
             wide = self._bars_window_cache.get(key, self._BARS_MISS)
         # 按需填充路径（池缺失 / 非池 code）：填「同一份缓存」
@@ -942,8 +955,22 @@ class DuckDBDataAccess:
             _need = max(need, self._BARS_WINDOW_MIN)
             wide = self._query_bars_by_count_batch_impl([code], _need, bms, qfq).get(code)
             self._bars_window_cache[key] = wide
+            self._bars_window_need[key] = max(_need, need)
         if wide is None or len(wide) == 0:
             return {}
+        # e6917：缓存短于 need（池空/池锁/扩窗后仍不足）时不得截断返回：
+        # 记录已请求最大 need，未达该 need 则按 max(need, _BARS_WINDOW_MIN) 经 impl 补取，
+        # 更新 (code,bms,qfq) 缓存；真实上市不足返回库内实际行数（不补零、不降阈值）。
+        if len(wide) < need:
+            _req_need = self._bars_window_need.get(key, 0)
+            if need > _req_need:
+                _fetch_need = max(need, self._BARS_WINDOW_MIN)
+                wide = self._query_bars_by_count_batch_impl(
+                    [code], _fetch_need, bms, qfq).get(code)
+                self._bars_window_cache[key] = wide
+                self._bars_window_need[key] = max(_fetch_need, need)
+                if wide is None or len(wide) == 0:
+                    return {}
         return {code: wide.tail(need).reset_index(drop=True)}
 
     def _query_bars_window_sql(self, codes, count, before_ms, use_qfq: bool = False) -> Dict[str, pd.DataFrame]:

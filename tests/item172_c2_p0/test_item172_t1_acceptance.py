@@ -67,6 +67,35 @@ T1B_HARDENING_WRITESET = [
     "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
     "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
 ]
+# T1-B 三标杆保真缺陷三文件合包（Item 172 e6917）：合法写集（生产 3 M + 新增测试/夹具 + 文档 2 M + 本适配）
+E6917_FIDELITY_MERGED_WRITESET = [
+    "quantstudio/strategy_compiler/source_import.py",
+    "quantstudio/backtest/providers/duckdb_data_access.py",
+    "quantstudio/backtest/ptrade_api.py",
+    "tests/item172_c2_p0/test_t1b_fidelity_merged.py",
+    "tests/item172_c2_p0/fixtures/t1b_fidelity_merged/dirty_slices.json",
+    "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
+]
+ALLOWED_EXCLUSIVE_BATCHES = (
+    tuple(T1B_HARDENING_WRITESET),
+    tuple(E6917_FIDELITY_MERGED_WRITESET),
+)
+
+
+def _assert_exclusive_batch_writeset(changed_paths, batches=ALLOWED_EXCLUSIVE_BATCHES):
+    """Zero-relaxation gate: empty or strictly subset of a single allowed batch.
+
+    Mixing exclusive files from two batches is always rejected; batches may only
+    share common files explicitly listed in both tuples.
+    """
+    changed_set = set(changed_paths)
+    assert (not changed_set) or any(
+        changed_set <= set(ws) for ws in batches
+    ), ("changed paths must be empty or contained in a single allowed exclusive batch; "
+        "mixed-batch changes rejected: %s" % sorted(changed_set))
+    return True
 
 
 def _load_mod(name: str, path: Path):
@@ -1747,10 +1776,13 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
             continue
         path = line[3:].strip()
         changed.append(path)
-    # T1-B hardening（e6391/e6469）：允许干净树（changed 为空）或仅本批合法写集内的未提交改动
-    extra = sorted(set(changed) - set(T1B_HARDENING_WRITESET))
-    assert not extra, extra
-    assert set(changed) <= set(T1B_HARDENING_WRITESET)
+    # e6917 总控裁定回派：彻底删除并集，改为严格互斥分批校验（零放宽）
+    # 未提交变更集合必须为空，或严格属于单一合法批次写集的子集，跨批混改必拦
+    changed_set = set(changed)
+    assert (not changed_set) or any(
+        changed_set <= set(ws) for ws in ALLOWED_EXCLUSIVE_BATCHES
+    ), sorted(changed_set)
+    _assert_exclusive_batch_writeset(changed_set)
     # 红线（不因“干净树 allowed”而削弱）：本批不得改动禁碰路径的已跟踪/未跟踪文件
     forbidden_prefixes = (
         "quantstudio/backtest/strategies/",

@@ -1234,36 +1234,37 @@ def _qs_cash_budget(security):
 
 def _qs_check_order_state(order_id):
     """PD-0018 F3(b)：单笔受理核验（三态）。返回 (state, px)，绝不抛异常。
-
-    平台依据（Context7 /kay-ou/ptradeapi）：get_order(order_id) → Order
-    （order_id/filled/status）；get_all_orders 不能查待报/未报 ⇒「已报」不可由
-    平台直接证明 ⇒ 三态保守判定：
-      'final_ok'      终态非废单（str(status) ∈ 5/6/9——F6 归一：int/str 版本兼容）
-      'final_reject'  终态废单（str(status) == '8'）
-      'pending'       平台可见但未终态（已报未终态 / status 不可读）
-      'missing'       平台未出现（None/异常/空——未受理或未暴露待报态，保守告警）"""
+    平台依据（Context7 /kay-ou/ptradeapi）：get_order(order_id) → Order（order_id/filled/status）；get_all_orders 不能查待报/未报 ⇒「已报」不可由平台直接证明 ⇒ 三态保守判定：
+    本地 Order 对象按 status 直判（filled→final_ok；rejected/cancelled→final_reject；
+    其余→pending）；字符串/平台订单号仍走 get_order 三态（5/6/9→final_ok、8→final_reject、
+    其余→pending，None/异常→missing）。"""
     try:
+        if (order_id is not None and not isinstance(order_id, (str, bytes, int))
+                and (hasattr(order_id, 'status') or hasattr(order_id, 'filled'))):
+            _ost = str(getattr(order_id, 'status', '') or '').strip().lower()
+            _opx = None
+            try:
+                _raw = getattr(order_id, 'price', None)
+                _opx = float(_raw) if _raw is not None and float(_raw) > 0 else None
+            except Exception:
+                _opx = None
+            if _ost == 'filled':
+                return ('final_ok', _opx)
+            if _ost in ('rejected', 'cancelled', 'canceled'):
+                return ('final_reject', _opx)
+            return ('pending', _opx)
         _od = get_order(order_id)
-        if _od is None:
-            return ('missing', None)
-        _ob = _od
-        if isinstance(_od, (list, tuple)):
-            _ob = _od[0] if len(_od) > 0 else None
+        _ob = _od[0] if isinstance(_od, (list, tuple)) and len(_od) > 0 else _od
         if _ob is None:
             return ('missing', None)
-        _stt = ''
-        try:
-            if isinstance(_ob, dict):
-                _stt = str(_ob.get('status', ''))
-            else:
-                _stt = str(getattr(_ob, 'status', ''))
-        except Exception:
-            _stt = ''
+        if isinstance(_ob, dict):
+            _stt = str(_ob.get('status', ''))
+        else:
+            _stt = str(getattr(_ob, 'status', ''))
         _px = None
         try:
             _raw = _ob.get('price') if isinstance(_ob, dict) else getattr(_ob, 'price', None)
-            if _raw is not None and float(_raw) > 0:
-                _px = float(_raw)
+            _px = float(_raw) if _raw is not None and float(_raw) > 0 else None
         except Exception:
             _px = None
         if _stt in ('5', '6', '8', '9'):
@@ -1949,7 +1950,7 @@ def _qs_status_prefetch_closes(codes):
     if not codes:
         return
     try:
-        missing = [c for c in codes if c not in cache]
+        missing = [c for c in codes if _qs_bare(c) not in cache]
     except Exception:
         missing = list(codes)
     if not missing:
@@ -1970,7 +1971,7 @@ def _qs_status_prefetch_closes(codes):
                 except Exception:
                     continue
                 if v > 0:
-                    cache[str(vals[i])] = v
+                    cache[_qs_bare(str(vals[i]))] = v
         else:
             # 无 code 列（单码形状）：从 kwargs 无法回填多码 → 跳过（由逐码路径兜底）
             pass
@@ -1985,8 +1986,8 @@ def _qs_status_history_close(code):
         cache = {{}}
         _QSFilterStatusState.cache = cache
     try:
-        if code in cache:
-            return cache[code]
+        if _qs_bare(code) in cache:
+            return cache[_qs_bare(code)]
     except Exception:
         pass
     try:
@@ -1995,7 +1996,7 @@ def _qs_status_history_close(code):
         if df is not None and hasattr(df, "iloc") and len(df) > 0:
             v = float(df.iloc[-1].get("close", 0) or 0)
             if v > 0:
-                cache[code] = v
+                cache[_qs_bare(code)] = v
                 return v
     except Exception:
         pass
@@ -5499,7 +5500,7 @@ class SourceConverter:
         # 时注入一行；任何不匹配（无 handle_data / 签名异常 / 多重歧义）→ 不注入 + 告警，
         # 钳制沿用 fail-open（与不接线等价的现状），禁止半注入。
         if _order_ext_injected:
-            out = self._inject_handle_data_capture(out)
+            out = self._inject_handle_data_capture(out, code)
         # v10（data[code] 分钟 bar 捕获与合成）：分钟策略在 handle_data 入口注入
         # _qs_capture_data(data)（O(1) 引用捕获，wrapper 分钟合成数据来源）。
         # 机械安全门控同 D4-S7 #5：无 def handle_data(context, data) → 不注入 + 告警。
@@ -5534,34 +5535,34 @@ class SourceConverter:
         self.coverage["injected_helpers"].append("handle_data_capture_data")
         return out
 
-    def _inject_handle_data_capture(self, code: str) -> str:
-        """D4-S7 #5：在 handle_data 入口注入 _qs_capture_ctx(context)（方案 A 机械安全门控）。"""
-        import re as _re
-        # 匹配 def handle_data(context, data): 或带任意参数但首参位 context 的签名
-        _m = _re.search(
-            r'^def handle_data\(\s*(context)\s*[,)]', code, _re.MULTILINE)
-        if not _m:
-            self.warnings.append(
-                "D4-S7 #5: handle_data 入口捕获未注入（无 def handle_data(context,...)"
-                "——钳制沿用 fail-open，QS_CASH_AVAIL_UNAVAILABLE 一次性告警不变）")
-            return code
-        # 定位函数体首行（def 行后第一个缩进行）
-        _def_end = code.index('\n', _m.start())
-        _body_prefix = '\n'
-        _body = code[_def_end + 1:]
-        _m2 = _re.match(r'(\s+)\S', _body)
-        if not _m2:
-            self.warnings.append(
-                "D4-S7 #5: handle_data 函数体为空/异常——不注入（fail-open）")
-            return code
-        _indent = _m2.group(1)
-        _capture_line = _indent + '_qs_capture_ctx(context)\n'
-        # 幂等：已有捕获行则跳过
-        if '_qs_capture_ctx(context)' in _body.split('\n', 1)[0]:
-            return code
-        out = code[:_def_end + 1] + _capture_line + _body
-        self.coverage["injected_helpers"].append("handle_data_capture_ctx")
-        return out
+    def _inject_handle_data_capture(self, code: str, source_code: str = None) -> str:
+        """D4-S7 #5 泛化：生命周期/回调入口注入 _qs_capture_ctx(context)（幂等、机械安全门控）。
+
+        覆盖范围（目标函数首参必须为 context）：
+          - 生命周期：before_trading_start / handle_data / after_trading_end；
+          - run_daily(context, <fn>, ...) 与 run_daily(<fn>, ...) 注册的回调函数。
+        注入行为：
+          - 在目标函数体首行注入 _qs_capture_ctx(context)；
+          - 幂等去重：首行已含 _qs_capture_ctx( 则跳过；
+          - 不注入 initialize（避免早期 context 不完整）；
+          - 保留 handle_data_capture_ctx 覆盖键兼容；
+          - 其余生命周期/回调写入对应覆盖键（覆盖键列表内去重）；
+          - 函数体为空/异常或无匹配目标：fail-open 仅告警，返回原代码不改写；
+          - 幂等：已有 _qs_capture_ctx(context) 首行时不重复追加注入行；
+          - 签名匹配：正则锚定 def <name>(context 且首参位 context，支持空白与后随参数；
+        覆盖键映射（保留既有键，新增键幂等去重）：
+          - handle_data -> handle_data_capture_ctx；
+          - before_trading_start -> before_trading_start_capture_ctx；
+          - after_trading_end -> after_trading_end_capture_ctx；
+          - run_daily 回调 -> run_daily_callback_capture_ctx；
+        平台/本地契约与边界：
+          - _qs_capture_ctx 仅由订单拆单扩展注入，调用点仅在订单扩展在位时启用；
+          - 仅作用于策略顶层 def 首参位 context，不触碰 helper/平台 API 定义；
+          - 同一回调经生命周期与 run_daily 多路径注册时按函数名去重只注入一次；
+          - run_daily 回调签名不符/未定义时跳过并告警，整体无目标时告警一次；
+          - 实现委托模块级 _qs_inject_lifecycle_ctx（定义于类体之后，不占行锚）。"""
+        return _qs_inject_lifecycle_ctx(
+            self, code, source_code if source_code is not None else code)
 
     def _shim_source(self, name: str) -> str:
         if name == "get_history_batch":
@@ -5864,3 +5865,93 @@ def convert_source(
     )
     conv.design_metadata_resolution = design_resolution
     return conv.convert(source_code, source_path=str(path))
+
+
+def _qs_inject_lifecycle_ctx(converter, injected_code, source_code=None):
+    """D4-S7 #5 泛化实现：生命周期/回调入口 ctx 捕获注入（幂等、fail-open）。
+
+    注入目标（顶层 def 且首参位为 context）：
+      - before_trading_start / handle_data / after_trading_end；
+      - run_daily(context, <fn>, ...) 与 run_daily(<fn>, ...) 注册的回调。
+    不注入 initialize；保留 handle_data_capture_ctx 覆盖键，新增
+    before_trading_start_capture_ctx / after_trading_end_capture_ctx /
+    run_daily_callback_capture_ctx（列表内去重）。函数体已含 _qs_capture_ctx(
+    首行则跳过（幂等）；无匹配/签名不符不破坏策略，仅告警（fail-open）。
+    """
+    import re as _re
+
+    src_scan = source_code if source_code is not None else injected_code
+
+    def _append_cov(key):
+        _helpers = converter.coverage.get("injected_helpers")
+        if isinstance(_helpers, list) and key not in _helpers:
+            _helpers.append(key)
+
+    def _inject_one(text, func_name):
+        pat = r'^def ' + _re.escape(func_name) + r'\(\s*context\s*[,)]'
+        matches = list(_re.finditer(pat, text, _re.MULTILINE))
+        if not matches:
+            return text, False, False
+        changed = False
+        for m in reversed(matches):
+            def_end = text.index('\n', m.start())
+            body = text[def_end + 1:]
+            m2 = _re.match(r'(\s+)\S', body)
+            if not m2:
+                converter.warnings.append(
+                    "D4-S7 #5: %s 函数体为空/异常——不注入（fail-open）" % func_name)
+                continue
+            first_line = body.split('\n', 1)[0]
+            if '_qs_capture_ctx(' in first_line:
+                continue
+            indent = m2.group(1)
+            text = text[:def_end + 1] + indent + '_qs_capture_ctx(context)\n' + body
+            changed = True
+        return text, changed, True
+
+    out = injected_code
+    target_seen = False
+    handled = set()
+    lifecycle_keys = (
+        ('before_trading_start', 'before_trading_start_capture_ctx'),
+        ('handle_data', 'handle_data_capture_ctx'),
+        ('after_trading_end', 'after_trading_end_capture_ctx'),
+    )
+    for name, key in lifecycle_keys:
+        out, changed, matched = _inject_one(out, name)
+        handled.add(name)
+        if matched:
+            target_seen = True
+        if changed:
+            _append_cov(key)
+
+    callbacks = []
+    for m in _re.finditer(r'run_daily\(\s*context\s*,\s*([A-Za-z_]\w*)', src_scan):
+        cb = m.group(1)
+        if cb not in ('context', 'data') and cb not in callbacks:
+            callbacks.append(cb)
+    for m in _re.finditer(r'run_daily\(\s*([A-Za-z_]\w*)\s*[,)]', src_scan):
+        cb = m.group(1)
+        if cb in ('context', 'data', 'time', 'security_list', 'stock_list'):
+            continue
+        if cb not in callbacks:
+            callbacks.append(cb)
+    for cb in callbacks:
+        if cb in handled or cb == 'initialize':
+            continue
+        handled.add(cb)
+        out, changed, matched = _inject_one(out, cb)
+        if not matched:
+            converter.warnings.append(
+                "D4-S7 #5: run_daily 回调 %s 未找到首参 context 的 def——跳过（fail-open）"
+                % cb)
+            continue
+        target_seen = True
+        if changed:
+            _append_cov('run_daily_callback_capture_ctx')
+
+    if not target_seen:
+        converter.warnings.append(
+            "D4-S7 #5: 生命周期/回调入口捕获未注入（无可注入的 context 首参目标）"
+            "——钳制沿用 fail-open，QS_CASH_AVAIL_UNAVAILABLE 一次性告警不变")
+    return out
