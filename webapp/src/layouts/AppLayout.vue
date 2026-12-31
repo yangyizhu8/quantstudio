@@ -16,7 +16,7 @@ const nav = [
   { to: '/backtest', label: '回测', eyebrow: 'BACKTEST' },
   { to: '/result', label: '回测结果', eyebrow: 'RESULT' },
   { to: '/kline', label: 'K 线', eyebrow: 'KLINE' },
-  { to: '/convert', label: 'QMT 转换', eyebrow: 'CONVERT' },
+  { to: '/convert', label: '平台转换', eyebrow: 'CONVERT' },
   { to: '/deploy', label: 'QMT 部署', eyebrow: 'DEPLOY' },
   { to: '/delivery', label: '交付校验', eyebrow: 'DELIVERY' },
   { to: '/agent', label: '智能体', eyebrow: 'AGENT' }

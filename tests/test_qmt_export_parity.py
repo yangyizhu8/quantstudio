@@ -58,7 +58,10 @@ def test_shell_purity_pyqt_and_cli_call_same_kernel():
 def test_tab_registered_in_main_window():
     """导航注册：_NAV_ITEMS 11 项 + 工厂链 row 10 → QmtExportTab。"""
     mw = (ROOT / "quantstudio" / "gui" / "main_window.py").read_text(encoding="utf-8")
-    assert "QMT 转换部署" in mw
+    assert re.search(
+        r'^\s*\("平台转换",\s+FluentIcon\.SYNC,\s+NavigationItemPosition\.TOP\),',
+        mw, re.M,
+    ), "导航第 11 项完整展示名应为「平台转换」"
     assert re.search(r"elif row == 10:.*\n\s*from \.tabs\.qmt_export_tab import QmtExportTab", mw)
     nav_block = re.search(r"_NAV_ITEMS = \[(.*?)\]", mw, re.S).group(1)
     # 导航项会随后续页面增加（specs/003 已加「数据交付」）；本用例只关心 QMT 已注册，不锁死总数

@@ -60,7 +60,7 @@ _NAV_ITEMS = [
     ("策略回测", FluentIcon.GAME,              NavigationItemPosition.TOP),
     ("导出PTrade", FluentIcon.SEND,            NavigationItemPosition.TOP),
     ("转模拟盘/实盘", FluentIcon.CLOUD,        NavigationItemPosition.TOP),  # M5 qs-deploy
-    ("QMT 转换部署", FluentIcon.SYNC,          NavigationItemPosition.TOP),  # M5.2 件6
+    ("平台转换", FluentIcon.SYNC,          NavigationItemPosition.TOP),  # M5.2 件6
     ("数据交付",   FluentIcon.SHARE,           NavigationItemPosition.TOP),  # specs/003 数据交付包
 ]
 

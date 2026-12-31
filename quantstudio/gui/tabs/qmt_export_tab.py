@@ -73,7 +73,7 @@ class QmtExportTab(QWidget):
     def _setup_ui(self):
         layout = QVBoxLayout(self)
         layout.addWidget(PageHeader(
-            "QMT EXPORT", "QMT 转换 / 部署",
+            "QMT EXPORT", "平台转换",
             "源码转换 · QMT 白名单门禁 · GBK 产物 · 一键部署"))
 
         # ---- 部署目录设置（件5：手选+持久化，无自动探测） ----
