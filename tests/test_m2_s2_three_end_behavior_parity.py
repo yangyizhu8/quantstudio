@@ -1099,7 +1099,8 @@ _W5_FUTURE_BLOCK_SOURCE = (
 _W5_PY35_BLOCK_SOURCE = (
     "# coding: utf-8\n"
     "def initialize(context):\n"
-    "    g.msg = f'{1}'\n\n"
+    "    n: int = 1\n"
+    "    g.msg = str(n)\n\n"
     "def handle_data(context, data):\n"
     "    pass\n"
 )
@@ -1367,7 +1368,7 @@ def test_w5_future_block(tmp_path: Path):
 
 
 def test_w5_py35_block(tmp_path: Path):
-    """[w5_ptrade_convert 3/3] 3.5 语法阻断：api_portability BLOCKED，无可发布成功。"""
+    """[w5_ptrade_convert 3/3] 3.5 语法阻断：api_portability BLOCKED，无可发布成功。 [SDD-SYNC: v1.0.5 SPEC-CONV-QMT-VIEW-001 SPEC-CONV-FILTER-BATCH-001 SPEC-CONV-FILTER-ONLY-001]"""
     r = _w5_run_three_ends(tmp_path, "w5_py35", _W5_PY35_BLOCK_SOURCE)
     sid = r["sid"]
 

@@ -39,8 +39,8 @@
       "name": "停牌/一字",
       "spec_keywords": ["停牌", "InstrumentStatus", "一字"],
       "anchors": [
-        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1556, "contains": "InstrumentStatus"},
-        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1581, "contains": "InstrumentStatus"},
+        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1568, "contains": "InstrumentStatus"},
+        {"path": "quantstudio/strategy_compiler/source_import_qmt.py", "line": 1593, "contains": "InstrumentStatus"},
         {"path": "tests/qmt_stub.py", "line": 608, "contains": "跨 bar 持久化同一 ContextInfo 对象"}
       ],
       "p0_verification": "static_halt_extract_and_stub_disclosure"
@@ -72,7 +72,7 @@
       "spec_keywords": ["无前视", "include", "get_index_day_bar", "scan_lookahead"],
       "anchors": [
         {"path": "quantstudio/strategy_compiler/orchestrator.py", "line": 276, "contains": "scan_lookahead"},
-        {"path": "quantstudio/strategy_compiler/source_import.py", "line": 5637, "contains": "include=True"},
+        {"path": "quantstudio/strategy_compiler/source_import.py", "line": 6580, "contains": "include=True"},
         {"path": "quantstudio/backtest/ptrade_api.py", "line": 1493, "contains": "include=False"}
       ],
       "p0_verification": "source_lookahead_counterexample_and_oracle"

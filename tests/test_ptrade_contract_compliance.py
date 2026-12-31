@@ -18,6 +18,7 @@
 import pathlib
 import sys
 import textwrap
+from types import SimpleNamespace
 
 import pytest
 
@@ -752,7 +753,8 @@ def test_split_wrapper_target_value_calls_split_order():
           "order_percent": lambda *a, **kw: None,
           "order_target_percent": lambda *a, **kw: None}
     exec(si._QS_ORDER_SPLIT_EXT.format(marker="# m"), ns)
-    # D4-S6：换算价走 current_price（② 层语义：当日撮合价）→ 命中 → 拆单走 order()
+    ns["_qs_capture_ctx"](SimpleNamespace(portfolio=SimpleNamespace(cash=100000.0)))
+    # D4-S6：换算价取 current_price（② 层语义：当日撮合价）；命中 → 拆单走 order()
     px_state["v"] = 0.15
     ns["_QSLastCloseState"].cache = {"300029": ("2026-07-01", 0.15)}
     ns["order_target_value"]("300029.SZ", 20000.0)
@@ -1114,6 +1116,7 @@ def test_wire_template_order_value_wrapper():
     exec(si._PTRADE_HELPERS.format(marker="# m"), ns)
     exec(si._QS_HISTORY_WRAPPER.format(marker="# m"), ns)
     exec(si._QS_ORDER_SPLIT_EXT.format(marker="# m"), ns)
+    ns["_qs_capture_ctx"](SimpleNamespace(portfolio=SimpleNamespace(cash=100000.0)))
     ns["_QSLastCloseState"].cache = {"300029": ("2026-07-01", 0.15)}
     ns["order_value"]("300029.SZ", 20000.0)
     assert captured["order"], "px 命中应拆单走 order()"
@@ -1168,6 +1171,7 @@ def test_wire_local_vs_template_homology(monkeypatch):
         exec(si._PTRADE_HELPERS.format(marker="# m"), ns)
         exec(si._QS_HISTORY_WRAPPER.format(marker="# m"), ns)
         exec(si._QS_ORDER_SPLIT_EXT.format(marker="# m"), ns)
+        ns["_qs_capture_ctx"](SimpleNamespace(portfolio=SimpleNamespace(cash=100000.0)))
         ns["_QSLastCloseState"].cache = px_cache
         ns["order_target_value"]("300029.SZ", 20000.0)
         return captured
@@ -1197,7 +1201,7 @@ def test_wire_local_vs_template_homology(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def _filter_status_ns(native_return, closes=None):
-    """exec _QS_FILTER_STATUS_EXT → 命名空间（fake 原生 filter + get_history close）。"""
+    """exec _QS_FILTER_STATUS_EXT → 命名空间（fake 原生 filter + get_history close）。 [SDD-SYNC: v1.0.5 SPEC-CONV-QMT-VIEW-001 SPEC-CONV-FILTER-BATCH-001 SPEC-CONV-FILTER-ONLY-001]"""
     import quantstudio.strategy_compiler.source_import as si
 
     calls = {"native": [], "history": []}
@@ -1206,22 +1210,39 @@ def _filter_status_ns(native_return, closes=None):
         calls["native"].append((tuple(stocks), filter_type))
         return list(native_return)
 
+    def _lookup_px(code):
+        data = closes or {}
+        for k in (code, str(code), str(code).split(".")[0]):
+            if k in data:
+                return data[k]
+        target = str(code).split(".")[0]
+        for k in data.keys():
+            if str(k).split(".")[0] == target:
+                return data[k]
+        return 5.0
+
     def _fake_history(*a, **kw):
         calls["history"].append(dict(kw))
         code = kw.get("security_list") or kw.get("security")
         import pandas as pd
-        import numpy as np
-        px = (closes or {}).get(code, 5.0)
-        df = pd.DataFrame([(str(code), pd.Timestamp("2026-07-01 15:00:00"), px)],
-                          columns=["code", "time", "close"])
-        return df
+        if isinstance(code, (list, tuple)):
+            rows = [(str(c), pd.Timestamp("2026-07-01 15:00:00"), _lookup_px(c))
+                    for c in code]
+            return pd.DataFrame(rows, columns=["code", "time", "close"])
+        px = _lookup_px(code)
+        return pd.DataFrame([(str(code), pd.Timestamp("2026-07-01 15:00:00"), px)],
+                            columns=["code", "time", "close"])
 
     ns = {"filter_stock_by_status": _fake_native,
           "get_history": _fake_history,
           "log": type("L", (), {"warning": staticmethod(lambda *a, **k: None),
                                 "info": staticmethod(lambda *a, **k: None)})()}
     exec(_shape_check_def(), ns)
+    exec(si._PTRADE_HELPERS.format(marker="# m"), ns)
     exec(si._QS_FILTER_STATUS_EXT.format(marker="# m"), ns)
+    import pandas as pd
+    ns["_QSContextHolder"] = type("_QSContextHolder", (), {
+        "ctx": SimpleNamespace(current_dt=pd.Timestamp("2026-07-01"))})
     ns["_calls"] = calls
     return ns
 
@@ -1306,6 +1327,7 @@ def test_pd9_failopen_on_history_failure():
               lambda msg, *a: warned.append(msg)),
               "info": staticmethod(lambda *a: None)})()}
     exec(_shape_check_def(), ns)
+    exec(si._PTRADE_HELPERS.format(marker="# m"), ns)
     exec(si._QS_FILTER_STATUS_EXT.format(marker="# m"), ns)
     out = ns["filter_stock_by_status"](["000004.SZ", "600000.SS"], ["ST"])
     # 单码失败 → _qs_is_delisting_risk 返回 False（fail-open）→ 原生结果保留
@@ -1363,6 +1385,7 @@ def test_pd9_batch_prefetch_writes_cache():
           "log": type("L", (), {"warning": staticmethod(lambda *a, **k: None),
                                 "info": staticmethod(lambda *a, **k: None)})()}
     exec(_shape_check_def(), ns)
+    exec(si._PTRADE_HELPERS.format(marker="# m"), ns)
     exec(si._QS_FILTER_STATUS_EXT.format(marker="# m"), ns)
     out = ns["filter_stock_by_status"](["000004.SZ", "002808.SZ", "600000.SS"],
                                        ["ST", "HALT", "DELISTING"])

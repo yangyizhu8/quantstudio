@@ -327,7 +327,7 @@ def _qs_progress(func, done, total, t0=None, phase='tick', extra=None):
     print(line)
 '''
 
-# ---- context 视图 + C 捕获底座（机制①；_qs_pick_ctx 为机制② wrapper 的 C 捕获源）----
+# ---- context 视图 + C 捕获底座（机制①；_qs_pick_ctx 为机制② wrapper 的 C 捕获源）---- [SDD-SYNC: v1.0.5 SPEC-CONV-QMT-VIEW-001 SPEC-CONV-FILTER-BATCH-001 SPEC-CONV-FILTER-ONLY-001]
 _QS_QMT_CONTEXT_VIEW_EXT = '''
 # ---- QS-QMT context view shim（机制①别名注入式视图）------------------------
 # PTrade context → QMT ContextInfo 视图：portfolio 经持仓明细实现（行级依据见
@@ -429,6 +429,18 @@ class _QmtPortfolioView(object):
     @property
     def market_value(self):
         return self.positions_value  # PTrade portfolio.market_value 别名（持仓市值）
+
+    # T2 统一修复（v1.0.5）：补齐 PTrade portfolio 只读别名，不新增独立语义
+    # portfolio_value → total_value；available_cash → cash
+    @property
+    def portfolio_value(self):
+        """PTrade portfolio.portfolio_value 标准别名（等同 total_value）。"""
+        return self.total_value
+
+    @property
+    def available_cash(self):
+        """可用资金别名（与 cash 同源，不独立取值）。"""
+        return self.cash
 
     def __getattr__(self, name):
         # getattr 回退链：未映射属性显式 None（getattr(portfolio,'x',默认) 不抛错，

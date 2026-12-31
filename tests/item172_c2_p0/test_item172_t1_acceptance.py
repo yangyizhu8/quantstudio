@@ -86,10 +86,27 @@ E7158_TAIL_FIX_WRITESET = [
     "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
     "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
 ]
+# T2 统一修复批（Item 172 e7813 / L2-Heavy v1.0.5）：精确 13 文件写集（生产仅 2 文件）
+T2_UNIFIED_FIX_WRITESET = [
+    "quantstudio/strategy_compiler/source_import.py",
+    "quantstudio/strategy_compiler/source_import_qmt.py",
+    "tests/item172_c2_p0/test_item172_t2_unified_fix.py",
+    "tests/test_ptrade_contract_compliance.py",
+    "tests/test_m2_s2_three_end_behavior_parity.py",
+    "tests/item172_c2_p0/test_item172_t1_acceptance.py",
+    "tests/item172_c2_p0/fixtures/qmt_static_anchors.json",
+    "tests/item172_c2_p0/fixtures/edge_seven_categories.json",
+    "tests/item172_c2_p0/test_source_lookahead_and_whitelist.py",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/spec.md",
+    "docs/item172-ptrade-qmt-recon-sdd-20261229/未完成与独立登记清单.md",
+    "docs/evidence/fundamentals-contract-matrix.yaml",
+    "docs/evidence/fundamentals-contract-matrix.md",
+]
 ALLOWED_EXCLUSIVE_BATCHES = (
     tuple(T1B_HARDENING_WRITESET),
     tuple(E6917_FIDELITY_MERGED_WRITESET),
     tuple(E7158_TAIL_FIX_WRITESET),
+    tuple(T2_UNIFIED_FIX_WRITESET),
 )
 
 
@@ -97,13 +114,30 @@ def _assert_exclusive_batch_writeset(changed_paths, batches=ALLOWED_EXCLUSIVE_BA
     """Zero-relaxation gate: empty or strictly subset of a single allowed batch.
 
     Mixing exclusive files from two batches is always rejected; batches may only
-    share common files explicitly listed in both tuples.
+    share common files explicitly listed in both tuples. source_import_qmt.py is
+    allowed only when the whole changed set is a T2 single-batch subset.
     """
     changed_set = set(changed_paths)
     assert (not changed_set) or any(
         changed_set <= set(ws) for ws in batches
     ), ("changed paths must be empty or contained in a single allowed exclusive batch; "
         "mixed-batch changes rejected: %s" % sorted(changed_set))
+    if "quantstudio/strategy_compiler/source_import_qmt.py" in changed_set:
+        t2_set = set(T2_UNIFIED_FIX_WRITESET)
+        t2_registered = any(tuple(ws) == tuple(T2_UNIFIED_FIX_WRITESET) for ws in batches)
+        assert changed_set <= t2_set and t2_registered, (
+            "source_import_qmt.py only allowed in a T2 single-batch subset; "
+            "mixed-batch changes rejected: %s" % sorted(changed_set))
+    return True
+
+
+def _assert_delivery_exact_t2_writeset(changed_paths):
+    """E19 delivery exact gate: in-flight union must equal the 13-file T2 writeset."""
+    changed_set = set(changed_paths)
+    assert changed_set == set(T2_UNIFIED_FIX_WRITESET), (
+        "delivery writeset must equal T2_UNIFIED_FIX_WRITESET (13 files); "
+        "mixed-batch or missing/extra paths rejected: %s" % sorted(changed_set))
+    _assert_exclusive_batch_writeset(changed_set)
     return True
 
 
@@ -1788,9 +1822,6 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     # e6917 总控裁定回派：彻底删除并集，改为严格互斥分批校验（零放宽）
     # 未提交变更集合必须为空，或严格属于单一合法批次写集的子集，跨批混改必拦
     changed_set = set(changed)
-    assert (not changed_set) or any(
-        changed_set <= set(ws) for ws in ALLOWED_EXCLUSIVE_BATCHES
-    ), sorted(changed_set)
     _assert_exclusive_batch_writeset(changed_set)
     # 红线（不因“干净树 allowed”而削弱）：本批不得改动禁碰路径的已跟踪/未跟踪文件
     forbidden_prefixes = (
@@ -1801,7 +1832,6 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
         "config/item172_test_suite.json",
         "scripts/item172_acceptance_report.py",
         "scripts/w5_platform_reconcile.py",
-        "quantstudio/strategy_compiler/source_import_qmt.py",
         "quantstudio/strategy_compiler/render_qmt.py",
         "quantstudio/strategy_compiler/render.py",
         "quantstudio/strategy_compiler/validators/validate_ptrade_portability.py",
@@ -1817,13 +1847,22 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     )
     assert diff_proc.returncode == 0
     changed_vs_head = [p for p in diff_proc.stdout.splitlines() if p.strip()]
+    union_set = set(changed) | set(changed_vs_head)
+    _assert_exclusive_batch_writeset(union_set)
+    t2_set = set(T2_UNIFIED_FIX_WRITESET)
     for path in changed + changed_vs_head:
         assert path not in forbidden_exact, path
         assert not path.startswith(forbidden_prefixes), path
         if path != "scripts/item172_conversion_acceptance.py":
             assert not (path.startswith("scripts/item172_") and path.endswith(".py")), path
         assert not path.endswith(".rs"), path
-        assert "source_import_qmt" not in path and "render_qmt" not in path, path
+        if path == "quantstudio/strategy_compiler/source_import_qmt.py":
+            assert union_set <= t2_set, path
+            assert any(tuple(ws) == tuple(T2_UNIFIED_FIX_WRITESET)
+                       for ws in ALLOWED_EXCLUSIVE_BATCHES), path
+        else:
+            assert "source_import_qmt" not in path, path
+        assert "render_qmt" not in path, path
         if path != "quantstudio/backtest/ptrade_api.py":
             assert "backtest_engine" not in path and "ptrade_api" not in path and "ptrade_metrics" not in path, path
     for path in changed:
@@ -1853,6 +1892,7 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     impl_before = {
         rel: sha256_bytes((REPO / rel).read_bytes())
         for rel in ("quantstudio/strategy_compiler/source_import.py",
+                    "quantstudio/strategy_compiler/source_import_qmt.py",
                     "quantstudio/strategy_compiler/py35_syntax.py")
     }
     code, acc, out = run_fake_acceptance(tmp_path)
@@ -1871,9 +1911,11 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     # R1-R15 scan on new files + generated evidence text（含本批新增/改动文件，强化红线）
     scan_paths = [ACC_PATH, REPORT_PATH, Path(__file__),
                   REPO / "tests/item172_c2_p0/test_item172_t1b_hardening.py",
+                  REPO / "tests/item172_c2_p0/test_item172_t2_unified_fix.py",
                   REPO / "quantstudio/backtest/ptrade_api.py",
                   REPO / "quantstudio/strategy_compiler/py35_syntax.py",
                   REPO / "quantstudio/strategy_compiler/source_import.py",
+                  REPO / "quantstudio/strategy_compiler/source_import_qmt.py",
                   SPEC_DOC, LIST_DOC]
     scan_paths.extend(p for p in out.rglob("*") if p.is_file() and p.suffix in (".json", ".html", ".csv", ".md", ".txt"))
     counts = scan_rules(scan_paths)
@@ -1882,3 +1924,95 @@ def test_t1_c4b_25_redline_writeset_credentials_readonly(tmp_path):
     assert P0_LABEL == "P0_SYNTHETIC_SMOKE"
     assert REPORT.build_sample_acceptance()["formal_w5_pass"] is False
     assert acc["formal_w5_pass"] is False
+
+
+# ---------------------------------------------------------------- T2 统一修复批门禁（E1/E2/E19）
+# [SDD-SYNC: v1.0.5 SPEC-CONV-QMT-VIEW-001 SPEC-CONV-FILTER-BATCH-001 SPEC-CONV-FILTER-ONLY-001]
+
+
+def _t2_pollution_paths():
+    return {
+        "P1": "quantstudio/backtest/providers/duckdb_data_access.py",
+        "P2": "scripts/item172_conversion_acceptance.py",
+        "P3": "tests/item172_c2_p0/test_t1b_fidelity_merged.py",
+        "P4": "tests/item172_c2_p0/fixtures/t1b_fidelity_merged/dirty_slices.json",
+        "P5": "tests/item172_c2_p0/test_t1b_tail_fix.py",
+        "P6": "tests/item172_c2_p0/test_item172_t1b_hardening.py",
+        "P7": "quantstudio/backtest/ptrade_api.py",
+        "P8": "quantstudio/strategy_compiler/render_qmt.py",
+        "P9": "quantstudio/strategy_compiler/render.py",
+        "P10": "quantstudio/backtest/strategies/sample_quantstudio.py",
+        "P11": "ptrade/sample_strategy.py",
+        "P12": "docs/item172-unknown-unlisted.md",
+    }
+
+
+def test_t2_matrix_36_mixed_batch_negatives():
+    p = _t2_pollution_paths()
+    a = "tests/test_ptrade_contract_compliance.py"
+    b = "tests/test_m2_s2_three_end_behavior_parity.py"
+    assert a in T2_UNIFIED_FIX_WRITESET and b in T2_UNIFIED_FIX_WRITESET
+    s1, s2, s3 = [a], [b], [a, b]
+    order_first6 = ["P1", "P4", "P2", "P6", "P3", "P5"]
+    order_last6 = ["P8", "P9", "P10", "P11", "P7", "P12"]
+    all12 = order_first6 + order_last6
+    cases = []
+    for key in all12:
+        cases.append((s1, p[key]))
+    for key in order_first6:
+        cases.append((s3, p[key]))
+    for key in all12:
+        cases.append((s2, p[key]))
+    for key in order_last6:
+        cases.append((s3, p[key]))
+    assert len(cases) == 36
+    for i, (subset, bad) in enumerate(cases, 1):
+        with pytest.raises(AssertionError) as excinfo:
+            _assert_exclusive_batch_writeset(list(subset) + [bad])
+        assert "mixed-batch" in str(excinfo.value), ("N%02d" % i, bad)
+
+
+def test_t2_extra_cases_e01_to_e19():
+    p = _t2_pollution_paths()
+    qmt = "quantstudio/strategy_compiler/source_import_qmt.py"
+    t2 = list(T2_UNIFIED_FIX_WRITESET)
+    assert len(t2) == 13 and len(set(t2)) == 13
+    # E01 / E02 / E03
+    assert _assert_exclusive_batch_writeset(t2) is True
+    assert _assert_exclusive_batch_writeset([]) is True
+    assert _assert_exclusive_batch_writeset([qmt]) is True
+    # E04..E09, E17: T2 + old exclusive / forbidden / unknown / ptrade_api
+    for key in ("P1", "P2", "P8", "P10", "P11", "P12", "P7"):
+        with pytest.raises(AssertionError) as excinfo:
+            _assert_exclusive_batch_writeset(t2 + [p[key]])
+        assert "mixed-batch" in str(excinfo.value), key
+    # E10..E12: old batches must not carry source_import_qmt.py
+    for old in (E7158_TAIL_FIX_WRITESET, E6917_FIDELITY_MERGED_WRITESET,
+                T1B_HARDENING_WRITESET):
+        with pytest.raises(AssertionError) as excinfo:
+            _assert_exclusive_batch_writeset(list(old) + [qmt])
+        assert "mixed-batch" in str(excinfo.value)
+    # E13..E15: QMT mixed with old exclusive / forbidden / unknown
+    for key in ("P1", "P8", "P12"):
+        with pytest.raises(AssertionError) as excinfo:
+            _assert_exclusive_batch_writeset([qmt, p[key]])
+        assert "mixed-batch" in str(excinfo.value), key
+    # E16: non-exact QMT path still rejected
+    with pytest.raises(AssertionError) as excinfo:
+        _assert_exclusive_batch_writeset(
+            ["quantstudio/strategy_compiler/source_import_qmt_backup.py"])
+    assert "mixed-batch" in str(excinfo.value)
+    # E18: existing four cross-batch negative tests preserved in their files
+    tail_src = (REPO / "tests/item172_c2_p0/test_t1b_tail_fix.py").read_text(encoding="utf-8")
+    fid_src = (REPO / "tests/item172_c2_p0/test_t1b_fidelity_merged.py").read_text(encoding="utf-8")
+    assert "def test_e7158_exclusive_batch_registration_and_cross_batch_mix_rejected" in tail_src
+    assert "def test_exclusive_batch_gate_rejects_cross_batch_mix" in fid_src
+    assert tail_src.count("mixed-batch") >= 1 and fid_src.count("mixed-batch") >= 1
+    # E19: delivery exact equality gate + union guard
+    assert _assert_delivery_exact_t2_writeset(t2) is True
+    with pytest.raises(AssertionError):
+        _assert_delivery_exact_t2_writeset(t2[:-1])
+    with pytest.raises(AssertionError):
+        _assert_delivery_exact_t2_writeset(t2 + [p["P12"]])
+    with pytest.raises(AssertionError):
+        _assert_exclusive_batch_writeset(set(t2) | {p["P7"]})

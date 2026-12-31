@@ -294,10 +294,10 @@ def test_get_index_day_bar_include_true_whitelist_boundary_current_gap(tmp_path)
     assert_synthetic_smoke(data)
     source_import = read_repo_text("quantstudio/strategy_compiler/source_import.py")
     assert_line_contains(
-        "quantstudio/strategy_compiler/source_import.py", 5611, "def get_index_day_bar"
+        "quantstudio/strategy_compiler/source_import.py", 6554, "def get_index_day_bar"
     )
     assert_line_contains(
-        "quantstudio/strategy_compiler/source_import.py", 5637, "include=True"
+        "quantstudio/strategy_compiler/source_import.py", 6580, "include=True"
     )
     scanner = read_repo_text(
         "quantstudio/strategy_compiler/validators/scan_lookahead.py"
@@ -454,7 +454,7 @@ def test_get_index_day_bar_include_true_whitelist_boundary_current_gap(tmp_path)
 
     synthetic = make_synthetic_result(
         case="get_index_day_bar_include_true_boundary",
-        shim_line=5637,
+        shim_line=6580,
         shim_exception_documented=True,
         scanner_has_whitelist=True,
         generic_include_true_blocked=True,

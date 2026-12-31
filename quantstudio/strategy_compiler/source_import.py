@@ -1913,7 +1913,7 @@ def current_price(security):
 
 
 # ============================================================================
-# P-D9 注入模板：filter_stock_by_status('ST') 转换语义一致化（2026-08-22，方案 v3）
+# P-D9 注入模板：filter_stock_by_status('ST') 转换语义一致化（2026-08-22，方案 v3） [SDD-SYNC: v1.0.5 SPEC-CONV-QMT-VIEW-001 SPEC-CONV-FILTER-BATCH-001 SPEC-CONV-FILTER-ONLY-001]
 # 平台实证（probe_pd9_filter_ptrade.py，测试456 2026-08-22 05:15）：
 #   - 平台 'ST' 仅官方 ST 标记（文档 L5556）→ 退市整理期仙股（无 ST 标记）留池；
 #   - 平台 get_history(count=1) 在 before_trading_start 已返回 T 日 close（E 时点差不存在，
@@ -1927,90 +1927,1031 @@ def current_price(security):
 _QS_FILTER_STATUS_EXT = '''
 {marker}
 # [qs-import-generated] filter_stock_by_status('ST') 退市风险兜底注入（P-D9，2026-08-22）
-# 平台 'ST' 仅官方 ST 标记 → 补本地同款 is_delisting_risk（close<1，当日 T close）。
+# 平台 'ST' 仅官方 ST 标记 → 补本地同构 is_delisting_risk（close<1，当日 T close）。
 # fail-open：取数失败 log.warning + 保持平台原生结果（与本地 except: return result 同语义）。
-# 性能（A 条三级）：批量优先（多码一次 get_history）→ 幸存者兜底（仅对原生过滤幸存池判）
-# → 当日缓存复用（探针实证批量 8 码 0.007s vs 逐码 8 次 0.018s）。
-_QSFilterStatusState = type("_QSFilterStatusState", (), {{"orig": None, "cache": None}})
+# 性能（A 条三级）：批量优先（500 码分批 get_history）→ 局部 miss 阻断单股回退。
+_QSFilterStatusState = type("_QSFilterStatusState", (), {{"orig": None, "cache": None, "day": ""}})
 _QSFilterStatusState.orig = filter_stock_by_status
 _QS_FILTER_DELISTING_THRESHOLD = 1.0  # 面值退市线（元）
+_QS_STATUS_BATCH = 500
+_QS_STATUS_CODE_FIELDS = ("code", "security_code", "stock_code", "secu_code", "security")
+_QS_STATUS_DATE_FIELDS = ("trade_date", "time", "datetime", "date")
+import math as _qs_math
+import re as _qs_re
 
 
-def _qs_status_prefetch_closes(codes):
-    """批量预取多码 close（一次 get_history 多码调用，探针实证 8 码 0.007s）→ 写入缓存。
-
-    平台返回形态：DataFrame（code/close 或 time/close 列）。fail-open：异常/空返回不写缓存。
-    缓存命中短路：codes 全部已缓存 → 跳过批量（同日重复调用零取数）。
-    """
-    cache = _QSFilterStatusState.cache
-    if cache is None:
-        cache = {{}}
-        _QSFilterStatusState.cache = cache
-    if not codes:
-        return
+def _qs_status_warn(batch_idx, batch_total, gap, reason, exc=None):
     try:
-        missing = [c for c in codes if _qs_bare(c) not in cache]
+        detail = "none"
+        if exc is not None:
+            try:
+                raw = type(exc).__name__ + ": " + str(exc)
+            except Exception:
+                raw = "exception"
+            try:
+                raw = _qs_re.sub(r"[A-Za-z][A-Za-z0-9+.-]*://[^\\s]+", "<url>", raw)
+                raw = _qs_re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]+", "<email>", raw)
+                raw = _qs_re.sub(r"(?i)(password|passwd|pwd|token|secret|api_key|apikey|authorization|cookie|session)\\s*[:=]\\s*[^\\s,;]+", "<cred>", raw)
+                raw = _qs_re.sub(r"[0-9][0-9]*\\.[0-9][0-9]*\\.[0-9][0-9]*\\.[0-9][0-9]*", "<ip>", raw)
+                raw = _qs_re.sub(r"[0-9][0-9][0-9][0-9][0-9]+", "<num>", raw)
+            except Exception:
+                raw = "exception"
+            raw = raw.replace(chr(13), " ").replace(chr(10), " ").replace(chr(9), " ")
+            if len(raw) > 120:
+                raw = raw[:120]
+            detail = raw
+        msg = "QS_FILTER_PREFETCH_FAIL batch=%d/%d gap=%d reason=%s exc=%s" % (
+            batch_idx, batch_total, gap, reason, detail)
+        log.warning(msg)
     except Exception:
-        missing = list(codes)
-    if not missing:
-        return
+        pass
+
+
+def _qs_status_day_valid(s):
+    if len(s) != 10 or s[4] != "-" or s[7] != "-":
+        return False
+    if not (s[:4].isdigit() and s[5:7].isdigit() and s[8:10].isdigit()):
+        return False
     try:
-        df = get_history(count=1, frequency="1d", field=["close"],
-                         security_list=list(missing), fq="pre", include=False)
+        m = int(s[5:7])
+        d = int(s[8:10])
+        if m < 1 or m > 12 or d < 1 or d > 31:
+            return False
     except Exception:
-        return
-    if df is None or not hasattr(df, "iloc") or len(df) == 0:
-        return
+        return False
+    return True
+
+
+def _qs_status_norm_day(value):
+    if value is None:
+        return ""
     try:
-        if "code" in getattr(df, "columns", []):
-            vals = df["code"].values
-            for i in range(len(df)):
+        if isinstance(value, float) and value != value:
+            return ""
+    except Exception:
+        pass
+    s = ""
+    try:
+        if hasattr(value, "strftime"):
+            s = value.strftime("%Y-%m-%d")
+        else:
+            s = str(value).strip()
+    except Exception:
+        try:
+            s = str(value).strip()
+        except Exception:
+            return ""
+    if not s:
+        return ""
+    low = s.lower()
+    if low in ("nan", "nat", "none", "null"):
+        return ""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            f = float(value)
+            if f == f and _qs_math.isfinite(f) and f > 100000000000.0:
+                import datetime as _qs_dt
+                s = _qs_dt.datetime.fromtimestamp(f / 1000.0).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        cand = s[:10]
+        if _qs_status_day_valid(cand):
+            return cand
+    if len(s) >= 10 and s[4] == "/" and s[7] == "/":
+        cand = s[:4] + "-" + s[5:7] + "-" + s[8:10]
+        if _qs_status_day_valid(cand):
+            return cand
+    t = s.replace("-", "").replace("/", "")
+    if len(t) >= 8 and t[:8].isdigit():
+        cand = t[:4] + "-" + t[4:6] + "-" + t[6:8]
+        if _qs_status_day_valid(cand):
+            return cand
+    return ""
+
+
+def _qs_status_extract_day(obj):
+    if obj is None:
+        return ""
+    try:
+        if isinstance(obj, (str, int, float)) or hasattr(obj, "strftime"):
+            return _qs_status_norm_day(obj)
+        if isinstance(obj, (list, tuple)):
+            if len(obj) == 0:
+                return ""
+            d = _qs_status_extract_day(obj[-1])
+            if d:
+                return d
+            return _qs_status_extract_day(obj[0])
+        if isinstance(obj, dict):
+            low = dict()
+            for k in obj.keys():
+                low[str(k).strip().lower()] = k
+            for f in _QS_STATUS_DATE_FIELDS:
+                if f in low:
+                    d = _qs_status_extract_day(obj[low[f]])
+                    if d:
+                        return d
+            for k in obj.keys():
+                v = obj[k]
+                if v is None:
+                    continue
+                d = _qs_status_extract_day(v)
+                if d:
+                    return d
+            return ""
+        dt = getattr(obj, "dtype", None)
+        names = getattr(dt, "names", None) if dt is not None else None
+        if names:
+            try:
+                row = obj[-1]
+            except Exception:
+                return ""
+            for nm in names:
+                if str(nm).strip().lower() in _QS_STATUS_DATE_FIELDS:
+                    try:
+                        v = row[nm]
+                    except Exception:
+                        v = None
+                    d = _qs_status_norm_day(v)
+                    if d:
+                        return d
+            return ""
+        if hasattr(obj, "iloc"):
+            try:
+                n = len(obj)
+            except Exception:
+                n = 0
+            if n == 0:
+                return ""
+            cols = getattr(obj, "columns", None)
+            if cols is not None:
+                col_list = list(cols)
+                target = None
+                for c in col_list:
+                    if isinstance(c, tuple):
+                        for part in c:
+                            if str(part).strip().lower() in _QS_STATUS_DATE_FIELDS:
+                                target = c
+                                break
+                    else:
+                        if str(c).strip().lower() in _QS_STATUS_DATE_FIELDS:
+                            target = c
+                    if target is not None:
+                        break
+                if target is not None:
+                    try:
+                        row = obj.iloc[-1]
+                        v = row[target]
+                        d = _qs_status_norm_day(v)
+                        if d:
+                            return d
+                    except Exception:
+                        pass
+            idx = getattr(obj, "index", None)
+            if idx is not None:
                 try:
-                    v = float(df.iloc[i].get("close", 0) or 0)
+                    if len(idx) > 0:
+                        d = _qs_status_norm_day(idx[-1])
+                        if d:
+                            return d
+                except Exception:
+                    pass
+            try:
+                d = _qs_status_norm_day(obj.iloc[-1])
+                if d:
+                    return d
+            except Exception:
+                pass
+            return ""
+        return _qs_status_norm_day(obj)
+    except Exception:
+        return ""
+
+
+def _qs_status_probe_day():
+    try:
+        cls = globals().get("_QSLastCloseState")
+        if cls is not None:
+            stamp = getattr(cls, "stamp", None)
+            if stamp:
+                d = _qs_status_norm_day(stamp)
+                if d:
+                    return d
+    except Exception:
+        pass
+    try:
+        holder = globals().get("_QSContextHolder")
+        if holder is not None:
+            ctx = getattr(holder, "ctx", None)
+            if ctx is not None:
+                dt = getattr(ctx, "current_dt", None)
+                if dt is not None:
+                    d = _qs_status_norm_day(dt)
+                    if d:
+                        return d
+    except Exception:
+        pass
+    return ""
+
+
+def _qs_status_parse_close(value):
+    if value is None:
+        return None, "missing_price"
+    try:
+        if isinstance(value, str) and not value.strip():
+            return None, "missing_price"
+        if isinstance(value, float) and value != value:
+            return None, "nan"
+        f = float(value)
+    except Exception:
+        return None, "missing_price"
+    if f != f:
+        return None, "nan"
+    if not _qs_math.isfinite(f):
+        return None, "nan"
+    if f <= 0:
+        return None, "nonpositive"
+    return f, ""
+
+
+def _qs_status_col_lower(col):
+    return str(col).strip().lower()
+
+
+def _qs_status_close_col_index(cols):
+    for idx in range(len(cols)):
+        c = cols[idx]
+        if isinstance(c, tuple):
+            for part in c:
+                if _qs_status_col_lower(part) == "close":
+                    return idx
+        else:
+            if _qs_status_col_lower(c) == "close":
+                return idx
+    return -1
+
+
+def _qs_status_code_col_index(cols):
+    for idx in range(len(cols)):
+        c = cols[idx]
+        if isinstance(c, tuple):
+            for part in c:
+                if _qs_status_col_lower(part) in _QS_STATUS_CODE_FIELDS:
+                    return idx
+        else:
+            if _qs_status_col_lower(c) in _QS_STATUS_CODE_FIELDS:
+                return idx
+    return -1
+
+
+def _qs_status_time_col_index(cols):
+    for idx in range(len(cols)):
+        c = cols[idx]
+        if isinstance(c, tuple):
+            for part in c:
+                if _qs_status_col_lower(part) in ("time", "datetime", "trade_date", "date"):
+                    return idx
+        else:
+            if _qs_status_col_lower(c) in ("time", "datetime", "trade_date", "date"):
+                return idx
+    return -1
+
+
+def _qs_status_sort_key(v):
+    if v is None:
+        return ""
+    try:
+        if hasattr(v, "strftime"):
+            return v.strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        pass
+    try:
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
+            return "%.12f" % float(v)
+    except Exception:
+        pass
+    try:
+        return str(v)
+    except Exception:
+        return ""
+
+
+def _qs_status_looks_like_code(label):
+    try:
+        s = str(label).strip().upper()
+    except Exception:
+        return False
+    if "." in s:
+        parts = s.split(".")
+        if len(parts) == 2 and len(parts[0]) == 6 and parts[0].isdigit() and parts[1] in ("SH", "SZ", "SS", "BJ"):
+            return True
+    return len(s) == 6 and s.isdigit()
+
+
+def _qs_status_cell(df, ri, ci):
+    try:
+        return df.iloc[ri, ci]
+    except Exception:
+        return df.iloc[ri].iloc[ci]
+
+
+def _qs_status_structured_to_df(arr):
+    _pd = globals().get("_qs_pd")
+    if _pd is None:
+        import pandas as _pd_imp
+        _pd = _pd_imp
+    return _pd.DataFrame(arr)
+
+
+def _qs_status_fail_reasons(req_bares, reason):
+    reasons = dict()
+    for b in req_bares:
+        reasons[b] = reason
+    return reasons
+
+
+def _qs_status_finalize_missing(prices, reasons, req_bares):
+    for b in req_bares:
+        if b not in prices and b not in reasons:
+            reasons[b] = "missing_price"
+
+
+def _qs_status_last_close(value):
+    if value is None:
+        return None, "missing_price"
+    if isinstance(value, (int, float, str)) or hasattr(value, "strftime"):
+        return _qs_status_parse_close(value)
+    if isinstance(value, dict):
+        low = dict()
+        for k in value.keys():
+            low[str(k).strip().lower()] = k
+        if "close" in low:
+            return _qs_status_last_close(value[low["close"]])
+        cand_keys = []
+        for k in value.keys():
+            if str(k).strip().lower() not in _QS_STATUS_DATE_FIELDS:
+                cand_keys.append(k)
+        if len(cand_keys) == 1:
+            return _qs_status_last_close(value[cand_keys[0]])
+        return None, "missing_price"
+    if isinstance(value, (list, tuple)):
+        if len(value) == 0:
+            return None, "missing_price"
+        return _qs_status_last_close(value[-1])
+    dt = getattr(value, "dtype", None)
+    names = getattr(dt, "names", None) if dt is not None else None
+    if names:
+        try:
+            if len(value) <= 0:
+                return None, "missing_price"
+            row = value[-1]
+            for nm in names:
+                if str(nm).strip().lower() == "close":
+                    try:
+                        cell = row[nm]
+                    except Exception:
+                        cell = None
+                    return _qs_status_parse_close(cell)
+        except Exception:
+            return None, "parse_error"
+        return None, "missing_price"
+    if hasattr(value, "iloc"):
+        cols = getattr(value, "columns", None)
+        if cols is not None:
+            cols_list = list(cols)
+            ci = _qs_status_close_col_index(cols_list)
+            try:
+                if len(value) <= 0:
+                    return None, "missing_price"
+            except Exception:
+                return None, "missing_price"
+            if ci >= 0:
+                return _qs_status_parse_close(_qs_status_cell(value, len(value) - 1, ci))
+            return None, "missing_price"
+        try:
+            if len(value) <= 0:
+                return None, "missing_price"
+            idx = getattr(value, "index", None)
+            if idx is not None:
+                labels = list(idx)
+                for i in range(len(labels)):
+                    if _qs_status_col_lower(labels[i]) == "close":
+                        return _qs_status_parse_close(value.iloc[i])
+            return _qs_status_parse_close(value.iloc[-1])
+        except Exception:
+            return None, "parse_error"
+    return None, "missing_price"
+
+
+def _qs_status_parse_structured_raw(arr, req_bares):
+    prices = dict()
+    reasons = dict()
+    names = list(getattr(getattr(arr, "dtype", None), "names", None) or [])
+    code_name = None
+    close_name = None
+    for nm in names:
+        nl = str(nm).strip().lower()
+        if nl in _QS_STATUS_CODE_FIELDS and code_name is None:
+            code_name = nm
+        if nl == "close" and close_name is None:
+            close_name = nm
+    n_req = len(req_bares)
+    if close_name is None:
+        for b in req_bares:
+            reasons[b] = "missing_price"
+        return prices, reasons, True
+    if code_name is not None:
+        last = dict()
+        for i in range(len(arr)):
+            row = arr[i]
+            try:
+                kb = _bare_code(row[code_name])
+            except Exception:
+                kb = ""
+            if kb in req_bares:
+                v, r = _qs_status_parse_close(row[close_name])
+                last[kb] = (v, r)
+        for b in req_bares:
+            if b in last and last[b][0] is not None:
+                prices[b] = last[b][0]
+            elif b in last:
+                reasons[b] = last[b][1]
+            else:
+                reasons[b] = "missing_price"
+        return prices, reasons, True
+    if n_req == 1:
+        v, r = _qs_status_parse_close(arr[-1][close_name])
+        if v is not None:
+            prices[req_bares[0]] = v
+        else:
+            reasons[req_bares[0]] = r
+        return prices, reasons, True
+    return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+
+
+def _qs_status_parse_response(resp, chunk):
+    req_bares = []
+    for c in chunk:
+        try:
+            b = _bare_code(c)
+        except Exception:
+            b = str(c)
+        if b not in req_bares:
+            req_bares.append(b)
+    n_req = len(req_bares)
+    prices = dict()
+    reasons = dict()
+    if resp is None:
+        return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+    try:
+        if isinstance(resp, dict) and len(resp) == 0:
+            return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+        if isinstance(resp, (list, tuple)) and len(resp) == 0:
+            return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+        if hasattr(resp, "dtype") and getattr(getattr(resp, "dtype", None), "names", None) is not None:
+            if len(resp) == 0:
+                return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+        elif hasattr(resp, "iloc"):
+            if len(resp) == 0:
+                return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+    except Exception:
+        pass
+    dt = getattr(resp, "dtype", None)
+    names = getattr(dt, "names", None) if dt is not None else None
+    if names is not None:
+        try:
+            resp = _qs_status_structured_to_df(resp)
+        except Exception:
+            return _qs_status_parse_structured_raw(resp, req_bares)
+    elif (hasattr(resp, "shape") and not hasattr(resp, "iloc")
+          and not isinstance(resp, (str, bytes, dict, list, tuple, int, float, bool))):
+        try:
+            if len(resp) == 0:
+                return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+        except Exception:
+            pass
+        if n_req > 1:
+            return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+        try:
+            v, r = _qs_status_parse_close(resp[-1])
+            if v is not None:
+                prices[req_bares[0]] = v
+            else:
+                reasons[req_bares[0]] = r
+            return prices, reasons, True
+        except Exception:
+            reasons[req_bares[0]] = "missing_price"
+            return prices, reasons, True
+    if isinstance(resp, dict):
+        low = dict()
+        for k in resp.keys():
+            low[str(k).strip().lower()] = k
+        matched = dict()
+        for k in resp.keys():
+            try:
+                kb = _bare_code(k)
+            except Exception:
+                kb = ""
+            if kb in req_bares:
+                matched[kb] = k
+        if matched:
+            for b in req_bares:
+                if b in matched:
+                    v, r = _qs_status_last_close(resp[matched[b]])
+                    if v is not None:
+                        prices[b] = v
+                    else:
+                        reasons[b] = r
+                else:
+                    reasons[b] = "missing_price"
+            return prices, reasons, True
+        if "close" in low:
+            if n_req == 1:
+                v, r = _qs_status_last_close(resp[low["close"]])
+                if v is not None:
+                    prices[req_bares[0]] = v
+                else:
+                    reasons[req_bares[0]] = r
+                return prices, reasons, True
+            return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+        for b in req_bares:
+            reasons[b] = "missing_price"
+        return prices, reasons, True
+    if isinstance(resp, (list, tuple)):
+        if n_req == 1:
+            v, r = _qs_status_last_close(resp)
+            if v is not None:
+                prices[req_bares[0]] = v
+            else:
+                reasons[req_bares[0]] = r
+            return prices, reasons, True
+        rows_seen = False
+        for item in resp:
+            if not isinstance(item, dict):
+                continue
+            low = dict()
+            for k in item.keys():
+                low[str(k).strip().lower()] = k
+            code_key = None
+            for f in _QS_STATUS_CODE_FIELDS:
+                if f in low:
+                    code_key = low[f]
+                    break
+            if code_key is None:
+                continue
+            try:
+                kb = _bare_code(item[code_key])
+            except Exception:
+                kb = ""
+            rows_seen = True
+            if kb not in req_bares:
+                continue
+            if "close" in low:
+                v, r = _qs_status_last_close(item[low["close"]])
+            else:
+                v, r = None, "missing_price"
+            if v is not None:
+                prices[kb] = v
+                if kb in reasons:
+                    del reasons[kb]
+            else:
+                if kb in prices:
+                    del prices[kb]
+                reasons[kb] = r
+        if rows_seen:
+            _qs_status_finalize_missing(prices, reasons, req_bares)
+            return prices, reasons, True
+        return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+    if hasattr(resp, "iloc") and getattr(resp, "columns", None) is None:
+        labels = []
+        try:
+            labels = list(resp.index)
+        except Exception:
+            labels = []
+        if n_req == 1:
+            for i in range(len(labels)):
+                if _qs_status_col_lower(labels[i]) == "close":
+                    v, r = _qs_status_parse_close(resp.iloc[i])
+                    if v is not None:
+                        prices[req_bares[0]] = v
+                    else:
+                        reasons[req_bares[0]] = r
+                    return prices, reasons, True
+            try:
+                v, r = _qs_status_parse_close(resp.iloc[-1])
+                if v is not None:
+                    prices[req_bares[0]] = v
+                else:
+                    reasons[req_bares[0]] = r
+                return prices, reasons, True
+            except Exception:
+                return prices, _qs_status_fail_reasons(req_bares, "parse_error"), False
+        matched_any = False
+        for i in range(len(labels)):
+            try:
+                kb = _bare_code(labels[i])
+            except Exception:
+                kb = ""
+            if kb in req_bares:
+                matched_any = True
+                v, r = _qs_status_parse_close(resp.iloc[i])
+                if v is not None:
+                    prices[kb] = v
+                else:
+                    reasons[kb] = r
+        if matched_any:
+            _qs_status_finalize_missing(prices, reasons, req_bares)
+            return prices, reasons, True
+        return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+    if hasattr(resp, "iloc"):
+        cols = list(resp.columns)
+        n_rows = len(resp)
+        if n_rows == 0 or len(cols) == 0:
+            return prices, _qs_status_fail_reasons(req_bares, "empty"), False
+        close_ci = _qs_status_close_col_index(cols)
+        code_ci = _qs_status_code_col_index(cols)
+        time_ci = _qs_status_time_col_index(cols)
+        if time_ci == code_ci:
+            time_ci = -1
+        idx_labels = []
+        try:
+            idx_labels = list(resp.index)
+        except Exception:
+            idx_labels = []
+        idx_name = ""
+        try:
+            idx_name = _qs_status_col_lower(getattr(resp.index, "name", "") or "")
+        except Exception:
+            idx_name = ""
+        if code_ci >= 0:
+            order = list(range(n_rows))
+            try:
+                if time_ci >= 0 and n_rows > 1:
+                    order = sorted(range(n_rows), key=lambda ri: _qs_status_sort_key(_qs_status_cell(resp, ri, time_ci)))
+                elif n_rows > 1 and _qs_status_norm_day(idx_labels[0]):
+                    order = sorted(range(n_rows), key=lambda ri: _qs_status_sort_key(idx_labels[ri]))
+            except Exception:
+                order = list(range(n_rows))
+            seen = dict()
+            for ri in order:
+                try:
+                    cval = _qs_status_cell(resp, ri, code_ci)
                 except Exception:
                     continue
-                if v > 0:
-                    cache[_qs_bare(str(vals[i]))] = v
+                try:
+                    kb = _bare_code(cval)
+                except Exception:
+                    kb = ""
+                if kb not in req_bares:
+                    continue
+                if close_ci >= 0:
+                    v, r = _qs_status_parse_close(_qs_status_cell(resp, ri, close_ci))
+                else:
+                    v = None
+                    r = "missing_price"
+                    for ci in range(len(cols) - 1, -1, -1):
+                        if ci == code_ci or ci == time_ci:
+                            continue
+                        vv, rr = _qs_status_parse_close(_qs_status_cell(resp, ri, ci))
+                        if vv is not None:
+                            v = vv
+                            r = ""
+                            break
+                        if rr and r == "missing_price":
+                            r = rr
+                seen[kb] = (v, r)
+            for b in req_bares:
+                if b in seen and seen[b][0] is not None:
+                    prices[b] = seen[b][0]
+                elif b in seen:
+                    reasons[b] = seen[b][1]
+                else:
+                    reasons[b] = "missing_price"
+            return prices, reasons, True
+        idx_match = dict()
+        for ri in range(n_rows):
+            try:
+                kb = _bare_code(idx_labels[ri])
+            except Exception:
+                kb = ""
+            if kb in req_bares:
+                idx_match[kb] = ri
+        if idx_match or idx_name in _QS_STATUS_CODE_FIELDS:
+            for b in req_bares:
+                if b in idx_match:
+                    ri = idx_match[b]
+                    v = None
+                    r = "missing_price"
+                    if close_ci >= 0:
+                        v, r = _qs_status_parse_close(_qs_status_cell(resp, ri, close_ci))
+                    else:
+                        for ci in range(len(cols) - 1, -1, -1):
+                            vv, rr = _qs_status_parse_close(_qs_status_cell(resp, ri, ci))
+                            if vv is not None:
+                                v = vv
+                                r = ""
+                                break
+                            if rr and r == "missing_price":
+                                r = rr
+                    if v is not None:
+                        prices[b] = v
+                    else:
+                        reasons[b] = r
+                else:
+                    reasons[b] = "missing_price"
+            return prices, reasons, True
+        wide = dict()
+        for ci in range(len(cols)):
+            c = cols[ci]
+            if isinstance(c, tuple):
+                has_close = False
+                code_part = None
+                for part in c:
+                    if _qs_status_col_lower(part) == "close":
+                        has_close = True
+                    try:
+                        pb = _bare_code(part)
+                    except Exception:
+                        pb = ""
+                    if pb in req_bares:
+                        code_part = pb
+                if has_close and code_part is not None:
+                    wide[code_part] = ci
+            else:
+                try:
+                    cb = _bare_code(c)
+                except Exception:
+                    cb = ""
+                if cb in req_bares:
+                    wide[cb] = ci
+        if wide:
+            order = list(range(n_rows))
+            try:
+                if n_rows > 1 and _qs_status_norm_day(idx_labels[0]):
+                    order = sorted(range(n_rows), key=lambda ri: _qs_status_sort_key(idx_labels[ri]))
+            except Exception:
+                order = list(range(n_rows))
+            last_ri = order[-1]
+            for b in req_bares:
+                if b in wide:
+                    v, r = _qs_status_parse_close(_qs_status_cell(resp, last_ri, wide[b]))
+                    if v is not None:
+                        prices[b] = v
+                    else:
+                        reasons[b] = r
+                else:
+                    reasons[b] = "missing_price"
+            return prices, reasons, True
+        if n_req == 1:
+            if close_ci >= 0:
+                order = list(range(n_rows))
+                try:
+                    if n_rows > 1 and time_ci >= 0:
+                        order = sorted(range(n_rows), key=lambda ri: _qs_status_sort_key(_qs_status_cell(resp, ri, time_ci)))
+                except Exception:
+                    order = list(range(n_rows))
+                last_ri = order[-1]
+                v, r = _qs_status_parse_close(_qs_status_cell(resp, last_ri, close_ci))
+                if v is not None:
+                    prices[req_bares[0]] = v
+                else:
+                    reasons[req_bares[0]] = r
+                return prices, reasons, True
+            if len(cols) == 1 and not _qs_status_looks_like_code(cols[0]):
+                v, r = _qs_status_parse_close(_qs_status_cell(resp, n_rows - 1, 0))
+                if v is not None:
+                    prices[req_bares[0]] = v
+                else:
+                    reasons[req_bares[0]] = r
+                return prices, reasons, True
+            reasons[req_bares[0]] = "missing_price"
+            return prices, reasons, True
+        return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
+    if n_req == 1:
+        v, r = _qs_status_parse_close(resp)
+        if v is not None:
+            prices[req_bares[0]] = v
         else:
-            # 无 code 列（单码形状）：从 kwargs 无法回填多码 → 跳过（由逐码路径兜底）
-            pass
-    except Exception:
-        pass
+            reasons[req_bares[0]] = r
+        return prices, reasons, True
+    return prices, _qs_status_fail_reasons(req_bares, "unattributable_multi"), False
 
 
-def _qs_status_history_close(code):
-    """取单码当日 close（before_trading_start 平台已可返回 T close；批量缓存优先）。"""
+def _qs_status_cache_get():
     cache = _QSFilterStatusState.cache
     if cache is None:
-        cache = {{}}
+        cache = dict()
         _QSFilterStatusState.cache = cache
+    return cache
+
+
+def _qs_status_cache_clear():
+    _QSFilterStatusState.cache = dict()
+
+
+def _qs_status_chunks(items, size=500):
+    out = []
+    for i in range(0, len(items), size):
+        out.append(items[i:i + size])
+    return out
+
+
+def _qs_status_fetch_chunk(chunk, batch_idx, batch_total, miss):
+    resp = None
+    exc = None
     try:
-        if _qs_bare(code) in cache:
-            return cache[_qs_bare(code)]
+        resp = get_history(count=1, frequency="1d", field=["close"],
+                           security_list=list(chunk), fq="pre", include=False)
+    except Exception as e:
+        exc = e
+    if exc is not None:
+        prices = dict()
+        reasons = dict()
+        for c in chunk:
+            reasons[_bare_code(c)] = "exception"
+        _qs_status_warn(batch_idx, batch_total, len(chunk), "exception", exc)
+        for b in reasons.keys():
+            miss.add(b)
+        return prices, reasons, "", False
+    resp_day = _qs_status_extract_day(resp)
+    try:
+        prices, reasons, batch_ok = _qs_status_parse_response(resp, chunk)
+    except Exception as e:
+        prices = dict()
+        reasons = dict()
+        for c in chunk:
+            reasons[_bare_code(c)] = "parse_error"
+        _qs_status_warn(batch_idx, batch_total, len(chunk), "parse_error", e)
+        for b in reasons.keys():
+            miss.add(b)
+        return prices, reasons, "", False
+    if resp_day:
+        if _QSFilterStatusState.day != resp_day:
+            _qs_status_cache_clear()
+        _QSFilterStatusState.day = resp_day
+    cache = _qs_status_cache_get()
+    for b in prices.keys():
+        cache[b] = prices[b]
+    gap = 0
+    reason_set = set()
+    for c in chunk:
+        b = _bare_code(c)
+        if b in prices:
+            continue
+        gap += 1
+        r = reasons.get(b, "missing_price")
+        reasons[b] = r
+        miss.add(b)
+        reason_set.add(r)
+    if gap > 0:
+        overall = "mixed"
+        if len(reason_set) == 1:
+            overall = list(reason_set)[0]
+        _qs_status_warn(batch_idx, batch_total, gap, overall, None)
+    return prices, reasons, resp_day, batch_ok
+
+
+def _qs_status_prefetch_closes(codes, miss):
+    req_codes = []
+    seen = set()
+    for c in codes:
+        try:
+            b = _bare_code(c)
+        except Exception:
+            b = str(c)
+        if b in seen:
+            continue
+        seen.add(b)
+        req_codes.append(c)
+    n_req = len(req_codes)
+    if n_req == 0:
+        return
+    cache = _qs_status_cache_get()
+    probe_day = _qs_status_probe_day()
+    state_day = _QSFilterStatusState.day or ""
+    req_bares = []
+    for c in req_codes:
+        try:
+            req_bares.append(_bare_code(c))
+        except Exception:
+            req_bares.append(str(c))
+    if probe_day and state_day and probe_day == state_day:
+        missing = []
+        for c in req_codes:
+            b = _bare_code(c)
+            if b not in cache:
+                missing.append(c)
+        if missing:
+            chunks = _qs_status_chunks(missing, _QS_STATUS_BATCH)
+            total = len(chunks)
+            for i in range(len(chunks)):
+                _qs_status_fetch_chunk(chunks[i], i + 1, total, miss)
+    elif probe_day and probe_day != state_day:
+        _qs_status_cache_clear()
+        _QSFilterStatusState.day = ""
+        chunks = _qs_status_chunks(req_codes, _QS_STATUS_BATCH)
+        total = len(chunks)
+        for i in range(len(chunks)):
+            _qs_status_fetch_chunk(chunks[i], i + 1, total, miss)
+    elif state_day:
+        total = (n_req + _QS_STATUS_BATCH - 1) // _QS_STATUS_BATCH
+        first = req_codes[:_QS_STATUS_BATCH]
+        prices, reasons, resp_day, batch_ok = _qs_status_fetch_chunk(first, 1, total, miss)
+        rest_codes = req_codes[_QS_STATUS_BATCH:]
+        if not batch_ok:
+            _qs_status_cache_clear()
+            _QSFilterStatusState.day = ""
+            for b in req_bares:
+                miss.add(b)
+        elif resp_day and resp_day == state_day:
+            cache = _qs_status_cache_get()
+            rest_missing = []
+            for c in rest_codes:
+                b = _bare_code(c)
+                if b not in cache:
+                    rest_missing.append(c)
+            if rest_missing:
+                chunks = _qs_status_chunks(rest_missing, _QS_STATUS_BATCH)
+                total2 = 1 + len(chunks)
+                for i in range(len(chunks)):
+                    _qs_status_fetch_chunk(chunks[i], i + 2, total2, miss)
+        elif resp_day:
+            rest_chunks = _qs_status_chunks(rest_codes, _QS_STATUS_BATCH)
+            total2 = 1 + len(rest_chunks)
+            for i in range(len(rest_chunks)):
+                _qs_status_fetch_chunk(rest_chunks[i], i + 2, total2, miss)
+        else:
+            _qs_status_cache_clear()
+            _QSFilterStatusState.day = ""
+            cache = _qs_status_cache_get()
+            for b in prices.keys():
+                cache[b] = prices[b]
+            rest_chunks = _qs_status_chunks(rest_codes, _QS_STATUS_BATCH)
+            total2 = 1 + len(rest_chunks)
+            for i in range(len(rest_chunks)):
+                _qs_status_fetch_chunk(rest_chunks[i], i + 2, total2, miss)
+    else:
+        pd_mod = globals().get("_qs_pd")
+        np_mod = globals().get("_qs_np")
+        legacy = bool(cache) and pd_mod is None and np_mod is None
+        if legacy:
+            missing = []
+            for c in req_codes:
+                b = _bare_code(c)
+                if b not in cache:
+                    missing.append(c)
+            if missing:
+                chunks = _qs_status_chunks(missing, _QS_STATUS_BATCH)
+                total = len(chunks)
+                for i in range(len(chunks)):
+                    _qs_status_fetch_chunk(chunks[i], i + 1, total, miss)
+        else:
+            if cache:
+                _qs_status_cache_clear()
+            chunks = _qs_status_chunks(req_codes, _QS_STATUS_BATCH)
+            total = len(chunks)
+            for i in range(len(chunks)):
+                _qs_status_fetch_chunk(chunks[i], i + 1, total, miss)
+    cache = _qs_status_cache_get()
+    for b in req_bares:
+        if b not in cache:
+            miss.add(b)
+
+
+def _qs_status_history_close(code, miss=None):
+    cache = _qs_status_cache_get()
+    try:
+        b = _bare_code(code)
     except Exception:
-        pass
+        b = str(code)
+    if b in cache:
+        return cache[b]
+    if miss is not None:
+        return None
     try:
         df = get_history(count=5, frequency="1d", field=["close"],
                          security_list=code, fq="pre", include=False)
         if df is not None and hasattr(df, "iloc") and len(df) > 0:
-            v = float(df.iloc[-1].get("close", 0) or 0)
-            if v > 0:
-                cache[_qs_bare(code)] = v
+            try:
+                v = float(df.iloc[-1].get("close", 0) or 0)
+            except Exception:
+                v = 0.0
+            if _qs_math.isfinite(v) and v > 0:
+                cache[b] = v
                 return v
     except Exception:
         pass
     return None
 
 
-def _qs_is_delisting_risk(code):
-    """退市风险兜底（P-D9，price 分支）：当日 close < 1 元 → 剔除。
+def _qs_is_delisting_risk(code, miss=None):
+    """退市风险兜底（P-D9，price 分支）：当日 close < 1 → 剔除。
 
-    与本地 aligner 的 is_delisting_risk（close<1）同构；circ_mv 分支平台不可得
-    （probe 实证 KeyError）且本地零触发 → 降级 price-only（残余差异已登记 P-D9）。
-    取数失败返回 False（fail-open，与本地 except: return result 一致）。
+    本地对齐 is_delisting_risk（close<1）；取数失败返回 False（fail-open）。
     """
     try:
-        v = _qs_status_history_close(code)
+        v = _qs_status_history_close(code, miss)
         if v is None:
             return False
         return v < _QS_FILTER_DELISTING_THRESHOLD
@@ -2019,20 +2960,22 @@ def _qs_is_delisting_risk(code):
 
 
 def filter_stock_by_status(stocks, filter_type=None, query_date=None, *args, **kwargs):
-    """平台原生过滤后，'ST' 语义补退市风险兜底（close<1 剔除）→ 与本地候选池一致。
-
-    A 条三级：① 先批量预取幸存池 close（一次多码 get_history）→ ② 逐码判定（命中缓存
-    不再取数；批量未覆盖的码由单码路径兜底）→ ③ 当日缓存（跨调用复用）。
-    """
+    """平台原生过滤后，'ST' 语义补退市风险兜底（close<1 剔除）→ 与本地候选池一致。"""
     result = _QSFilterStatusState.orig(stocks, filter_type, query_date, *args, **kwargs)
     try:
         ft = filter_type if filter_type is not None else ["ST", "HALT", "DELISTING"]
         if "ST" in ft:
-            _qs_status_prefetch_closes(result)   # ① 批量预取（幸存者兜底：仅对 result 判）
-            result = [c for c in result if not _qs_is_delisting_risk(c)]  # ② 判定
+            _qs_status_cache_get()
+            miss = set()
+            _qs_status_prefetch_closes(result, miss)
+            result = [c for c in result if not _qs_is_delisting_risk(c, miss)]
     except Exception as exc:
-        log.warning("P-D9 filter fallback failed (keep native result): %s" % (exc,))
-    _qs_shape_check('filter_stock_by_status', 'list', result)
+        try:
+            gap = len(result) if result is not None else 0
+        except Exception:
+            gap = 0
+        _qs_status_warn(0, 0, gap, "wrapper_error", exc)
+    _qs_shape_check("filter_stock_by_status", "list", result)
     return result
 '''
 
